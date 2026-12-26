@@ -519,6 +519,37 @@ body.ingame .hmLogo,body.ingame .hmL2,body.ingame .hmL2 i,body.ingame #hmPlay::a
 @media (prefers-reduced-motion:reduce){
   .hmLogo,.hmL2 span,.hmL2 i,.hmRib,.hmPick,#hmPlay::after,#title .cGlow{animation:none!important}
 }
+
+/* Layar lari: HUD terpisah dan tombol berkontras tinggi. */
+#fwPause{display:none;position:fixed;z-index:7;top:10px;right:160px;width:42px;height:42px;border:1px solid #d3eeff65;border-radius:13px;background:#132c4be8;color:#fff;font:700 20px system-ui;box-shadow:0 4px 9px #07132950;touch-action:manipulation}
+body.ingame.fwMode #fwPause{display:block;font-size:0}
+body.ingame.fwMode #fwPause::before{content:"";display:block;margin:auto;width:13px;height:17px;border-left:4px solid #e9f6ff;border-right:4px solid #e9f6ff}
+body.ingame.fwMode.fwPaused #fwPause::before{width:0;height:0;border-top:9px solid transparent;border-bottom:9px solid transparent;border-left:14px solid #e9f6ff;border-right:0}
+body.ingame.fwMode #left .btn{font-size:0!important}
+body.ingame.fwMode #left .btn::before{content:"";display:block;width:0;height:0;border-top:10px solid transparent;border-bottom:10px solid transparent;border-left:15px solid #e8f5ff}
+body.ingame.fwMode #left .btn[data-k="L"]::before{transform:rotate(180deg)}
+body.ingame.fwMode #homeBtn{display:flex;top:10px;right:112px;border:1px solid #d3eeff65;background:#132c4be8;border-radius:13px;width:42px;height:42px}
+body.ingame.fwMode #mBtn,body.ingame.fwMode #fsBtn{top:10px;height:42px;min-width:42px;padding:6px;display:flex;align-items:center;justify-content:center;border:1px solid #d3eeff65;background:#132c4be8;border-radius:13px}
+body.ingame.fwMode #mBtn{right:12px}
+body.ingame.fwMode #fsBtn{right:62px}
+body.ingame.fwMode #sw,body.ingame.fwMode #skBtn,body.ingame.fwMode #pskB,body.ingame.fwMode #pskSel{display:none!important}
+body.ingame.fwMode #left .btn,body.ingame.fwMode #jump{border:2px solid #bfeeffb0;border-radius:22px;background:linear-gradient(160deg,#315e91ee,#14294be8);box-shadow:0 5px 0 #081b33cc,0 6px 14px #03132088;color:#f5fbff}
+body.ingame.fwMode #jump{background:linear-gradient(150deg,#ffcc68,#e97031);border-color:#fff1b7;color:#241b34;font-weight:800}
+body.ingame.fwMode #left .btn.on,body.ingame.fwMode #jump.on{transform:translateY(3px);box-shadow:0 1px 1px #06182a;filter:brightness(1.3)}
+body.ingame.fwMode .ctrl{bottom:max(16px,calc(env(safe-area-inset-bottom) + 10px))}
+body.ingame.fwMode #left{gap:10px}
+body.ingame.fwMode.fwPaused .ctrl{opacity:.35;pointer-events:none}
+body.portrait.ingame.fwMode{background:#10233b}
+body.portrait.ingame.fwMode #skyFill{background:linear-gradient(150deg,#183954,#101c35)}
+body.portrait.ingame.fwMode #skyFill::after{background:none}
+body.portrait.ingame.fwMode #padBg{background:linear-gradient(180deg,#103044,#101a30 70%);border-top:2px solid #64c4cd44}
+body.portrait.ingame.fwMode #padBg::before{background:none}
+body.portrait.ingame.fwMode #fwPause{top:max(8px,env(safe-area-inset-top));right:auto;left:62px}
+body.portrait.ingame.fwMode #homeBtn{top:max(8px,env(safe-area-inset-top));right:auto;left:12px}
+body.portrait.ingame.fwMode #mBtn,body.portrait.ingame.fwMode #fsBtn{top:max(8px,env(safe-area-inset-top))}
+body.portrait.ingame.fwMode #left>.btn{width:clamp(56px,19vw,80px);height:clamp(56px,19vw,80px)}
+body.portrait.ingame.fwMode #jump{width:clamp(74px,25vw,98px);height:clamp(66px,21vw,84px)}
+@media(max-height:350px) and (orientation:landscape){body.ingame.fwMode #fwPause,body.ingame.fwMode #homeBtn,body.ingame.fwMode #mBtn,body.ingame.fwMode #fsBtn{width:36px;height:36px;min-width:36px}body.ingame.fwMode #fwPause{right:136px}body.ingame.fwMode #homeBtn{right:94px}body.ingame.fwMode #fsBtn{right:52px}}
 </style>
 </head>
 <body>
@@ -530,6 +561,7 @@ body.ingame .hmLogo,body.ingame .hmL2,body.ingame .hmL2 i,body.ingame #hmPlay::a
 <div class="ctrl" id="left"><div class="btn" data-k="L">◀</div><div class="btn" data-k="R">▶</div></div>
 <div class="ctrl" id="right"><div class="btn" id="jump" data-k="J">LOMPAT</div></div>
 <div id="homeBtn" onclick="askHome()">🏠</div>
+<button id="fwPause" type="button" aria-label="Jeda tantangan" onclick="fwTogglePause()">Ⅱ</button>
 <div id="skBtn" onclick="openShop(true)">👕</div>
 <div id="profDlg" class="hide"></div>
 <div id="homeDlg" class="hide"><div class="hdBox"><div style="font-size:40px">🏠</div><b>Kembali ke beranda?</b><p>💾 Permainan disimpan otomatis. Kamu bisa melanjutkannya dari beranda dengan tombol ▶ Lanjutkan.</p><div><button class="big" onclick="goHome()">Ya, ke beranda</button> <button class="big hdNo" onclick="closeHome()">Lanjut main</button></div></div></div>
@@ -845,11 +877,20 @@ function resize() {
   document.body.classList.toggle("portrait", PT);
   if (PT) {
     VW = 400;
-    const s = innerWidth / VW, ch = 480 * s, top = Math.round(Math.max(0, Math.min(56 + 136 * s + 2, innerHeight - ch - 210)));
+    let s=innerWidth/VW, ch=480*s, top=Math.round(Math.max(0,Math.min(56+136*s+2,innerHeight-ch-210)));
+    if(document.body.classList.contains("fwMode")){
+      const safe=parseFloat(getComputedStyle(document.body).getPropertyValue("--safeT"))||0;
+      const reserved=Math.ceil(Math.max(52,safe+48)+106*(innerWidth/VW)+8);
+      const dock=Math.max(98,Math.min(84,innerWidth*.21)+28);
+      const fit=Math.min(s,(innerHeight-reserved-dock)/480);
+      // On a shorter HP keep the full playable image below the HUD,
+      // preserving its proportions rather than cropping the route.
+      if(fit>=s*.68){s=fit;ch=480*s;top=reserved;}
+    }
     DPR = Math.min(QCAP[QLV] || 2, (window.devicePixelRatio || 1) * s);
     cv.width = Math.round(VW * DPR);
     cv.height = Math.round(480 * DPR);
-    cv.style.width = innerWidth + "px";
+    cv.style.width = (VW*s) + "px";
     cv.style.height = ch + "px";
     wrap.style.alignItems = "flex-start";
     wrap.style.paddingTop = top + "px";
@@ -6370,12 +6411,18 @@ function fwPortal(F,o) {
 function fwCurve(z) {
   return Math.sin(z * 0.011) * 0.9 + Math.sin(z * 0.027 + 1) * 0.45;
 }
+function fwTogglePause(){
+  if(state!=="fwd"||!FW||FW.ph==="end")return;
+  FW.paused=!FW.paused; key.L=key.R=key.J=0;
+  document.querySelectorAll(".btn.on").forEach(b=>b.classList.remove("on"));
+}
 function fwUpdate() {
   const F = FW;
   if (!F) {
     state = "play";
     return;
   }
+  if(F.paused||!homeDlg.classList.contains("hide"))return;
   F.pt++;
   if(F.transition>0)F.transition--;
   if (F.ph == "in") {
@@ -6536,25 +6583,36 @@ function fwWall(da, db, x, y0, y1, col) {
   ctx.fill();
 }
 function fwPortalArt(o,d,s,p){
-  const t=STUDIO_MOTION.matches?0:tick*.06, x=p[0], y=p[1], h=2.8*s,w=1.38*s;
-  if(w<10)return;
-  const c=o.next.colors;
-  ctx.save(); ctx.translate(x,y-h*.49);
-  const grad=ctx.createRadialGradient(0,0,0,0,0,w*.88);
-  grad.addColorStop(0,c[0]);grad.addColorStop(.65,c[1]);grad.addColorStop(1,"#17153b");
-  ctx.fillStyle=grad;ctx.beginPath();ctx.ellipse(0,0,w*.52,h*.49,0,0,7);ctx.fill();
-  ctx.strokeStyle=c[2];ctx.lineWidth=Math.max(2,s*.09);ctx.stroke();
-  ctx.strokeStyle=c[1];ctx.lineWidth=Math.max(2,s*.055);
-  for(let j=0;j<3;j++){ctx.beginPath();ctx.ellipse(0,0,w*(.19+j*.105),h*(.22+j*.08),0,t+j,t+j+4.3);ctx.stroke();}
-  for(let j=0;j<10;j++){
-    const a=t+j*.628;ctx.fillStyle=j%2?"#ffffff":c[2];
-    ctx.beginPath();ctx.arc(Math.cos(a)*w*.49,Math.sin(a)*h*.48,Math.max(1,s*.045),0,7);ctx.fill();
+  if(s<8)return;
+  const t=STUDIO_MOTION.matches||FW.paused?0:tick*.045,x=p[0],y=p[1],h=Math.min(260,2.52*s),w=Math.min(h*.73,1.66*s),c=o.next.colors;
+  ctx.save();
+  // Lane beacon beneath the portal with arrow chevrons aligned to hit area.
+  ctx.globalAlpha=.50;fwQuad(Math.max(.97,d-10),d,o.x-.78,o.x+.78,.025,c[1]);
+  ctx.globalAlpha=.8;
+  for(let j=2;j<=8;j+=3){
+    const z=d-j;if(z<1)continue;
+    const l=fwP(z-.45,o.x-.47,.04),r=fwP(z-.45,o.x+.47,.04),v=fwP(z+.5,o.x,.04);
+    ctx.strokeStyle=c[2];ctx.lineWidth=Math.max(1,l[2]*.04);ctx.lineCap="round";
+    ctx.beginPath();ctx.moveTo(l[0],l[1]);ctx.lineTo(v[0],v[1]);ctx.lineTo(r[0],r[1]);ctx.stroke();
   }
-  ctx.fillStyle="#0d1738";ctx.fillRect(-w*.64,-h*.64,w*1.28,h*.14);
-  ctx.font="bold "+Math.max(9,Math.min(25,s*.23))+"px Fredoka";
-  ctx.textAlign="center";ctx.fillStyle="#fff";ctx.fillText("PORTAL "+(o.stage+1),0,-h*.54);
+  ctx.globalAlpha=1;ctx.translate(x,y-h*.49);
+  const aura=ctx.createRadialGradient(0,0,w*.1,0,0,w*.78);aura.addColorStop(0,c[1]+"bb");aura.addColorStop(1,c[1]+"00");
+  ctx.save();ctx.scale(1,h/w);ctx.fillStyle=aura;ctx.fillRect(-w*.8,-w*.8,w*1.6,w*1.6);ctx.restore();
+  const inner=ctx.createRadialGradient(-w*.1,-h*.13,w*.04,0,0,h*.58);
+  inner.addColorStop(0,"#211c49");inner.addColorStop(.47,c[0]);inner.addColorStop(.75,c[1]);inner.addColorStop(1,c[2]);
+  ctx.fillStyle=inner;ctx.beginPath();ctx.ellipse(0,0,w*.5,h*.48,0,0,7);ctx.fill();
+  // Two beveled rings and discrete arc runes.
+  ctx.lineWidth=Math.max(2,s*.15);ctx.strokeStyle="#24324c";ctx.stroke();
+  ctx.strokeStyle=c[2];ctx.lineWidth=Math.max(1.6,s*.063);ctx.stroke();
+  ctx.save();ctx.beginPath();ctx.ellipse(0,0,w*.45,h*.43,0,0,7);ctx.clip();
+  for(let j=0;j<5;j++){ctx.strokeStyle=j%2?c[1]:c[2];ctx.globalAlpha=.25+.09*j;ctx.lineWidth=Math.max(1,s*.025);ctx.beginPath();ctx.ellipse(0,0,w*(.12+j*.074),h*(.14+j*.052),t*.16,t+j,t+j+4.8);ctx.stroke();}
   ctx.restore();
-  fwQuad(Math.max(.95,d-5),d,o.x-.72,o.x+.72,.018,c[1]);
+  for(let j=0;j<8;j++){const a=j*Math.PI/4;ctx.save();ctx.translate(Math.cos(a)*w*.5,Math.sin(a)*h*.48);ctx.rotate(a);ctx.fillStyle=c[2];ctx.beginPath();ctx.moveTo(0,-Math.max(2,s*.07));ctx.lineTo(Math.max(2,s*.04),0);ctx.lineTo(0,Math.max(2,s*.07));ctx.lineTo(-Math.max(2,s*.04),0);ctx.closePath();ctx.fill();ctx.restore();}
+  const font=Math.max(9,Math.min(18,s*.21)), label="PORTAL "+(o.stage+1);
+  ctx.font="bold "+font+"px Fredoka,system-ui,sans-serif";ctx.textAlign="center";
+  const labelW=Math.min(130,Math.max(52,ctx.measureText(label).width+18)),ly=-h*.5-font-8;
+  rr(-labelW/2,ly,labelW,font+8,7,"#10243ce8");ctx.fillStyle="#f3ffff";ctx.fillText(label,0,ly+font+1);
+  ctx.restore();
 }
 function fwRiftArt(d){
   const a=Math.max(.95,d-1),b=d+1;
@@ -6564,58 +6622,71 @@ function fwRiftArt(d){
   for(let j=0;j<5;j++)fwQuad(a+.25,b-.25,-2.7+j*1.2,-2.5+j*1.2,.023,"#51516e");
 }
 function fwChaseArt(F){
-  const h=fwTrial(F),c=h.colors,t=STUDIO_MOTION.matches?0:tick*.065;
-  const pressure=1-Math.min(1,F.lead/14), crest=405+62*(1-pressure);
-  ctx.save();ctx.globalAlpha=.94;
-  const g=ctx.createLinearGradient(0,crest-60,0,480);
-  g.addColorStop(0,c[2]);g.addColorStop(.23,c[1]);g.addColorStop(1,c[0]);
-  ctx.fillStyle=g;
-  // Rounded curling crests, no flashing or high-frequency screen shake.
-  ctx.beginPath();ctx.moveTo(-20,480);ctx.lineTo(-20,crest);
-  const step=Math.max(52,VW/9);
-  for(let x=-20;x<VW+step;x+=step){
-    const yy=crest-8-Math.sin(x*.018+t)*9-pressure*14;
-    ctx.quadraticCurveTo(x+step*.28,yy-30-pressure*11,x+step*.55,yy);
-    ctx.quadraticCurveTo(x+step*.8,yy+12,x+step,yy-3);
+  const h=fwTrial(F),c=h.colors,t=STUDIO_MOTION.matches||F.paused?0:tick*.055;
+  const pressure=1-Math.max(0,Math.min(1,F.lead/14)),crest=455-pressure*43;
+  ctx.save();
+  const g=ctx.createLinearGradient(0,crest-34,0,480);
+  g.addColorStop(0,c[2]);g.addColorStop(.27,c[1]);g.addColorStop(1,c[0]);
+  const edge=ctx.createLinearGradient(0,0,0,480);
+  edge.addColorStop(0,"#00000000");edge.addColorStop(.66,"#00000000");edge.addColorStop(1,c[0]+"55");
+  ctx.fillStyle=edge;ctx.fillRect(0,0,VW,480);
+  ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(-24,480);ctx.lineTo(-24,crest);
+  const step=Math.max(45,VW/12);
+  for(let x=-24;x<VW+step;x+=step){
+    const z=Math.sin(x*.019+t),yy=crest-z*7;
+    if(h.kind==="wave")ctx.bezierCurveTo(x+step*.16,yy-35-pressure*13,x+step*.84,yy-28,x+step,yy+4);
+    else if(h.kind==="lava"){ctx.lineTo(x+step*.3,yy-18);ctx.lineTo(x+step*.65,yy-7);ctx.lineTo(x+step,yy-14);}
+    else if(h.kind==="snow"||h.kind==="sand")ctx.quadraticCurveTo(x+step*.5,yy-36-pressure*10,x+step,yy);
+    else ctx.quadraticCurveTo(x+step*.5,yy-15,x+step,yy);
   }
   ctx.lineTo(VW+step,480);ctx.closePath();ctx.fill();
-  ctx.strokeStyle=c[2];ctx.lineWidth=2;ctx.globalAlpha=.72;
-  for(let j=0;j<10;j++){
-    const x=(j*VW/9+Math.sin(t+j)*19+VW)%VW,y=crest+8+Math.sin(t*1.4+j)*10;
-    ctx.beginPath();ctx.ellipse(x,y,14+pressure*8,4,0,0,Math.PI*2);ctx.stroke();
+  // Each disaster uses its own readable particle/shape language.
+  const count=LOWFX?8:18;
+  for(let j=0;j<count;j++){
+    const x=((j*VW/count+Math.sin(t+j*1.9)*24)%VW+VW)%VW;
+    const a=(STUDIO_MOTION.matches||F.paused?(j*.17)%1:(tick*.009+j*.17)%1);
+    const y=crest+12-a*(18+pressure*22),r=2+hsh(j+33)*5;
+    ctx.globalAlpha=.65*(1-a)+.12;ctx.fillStyle=c[2];ctx.strokeStyle=c[2];ctx.lineWidth=1.5;
+    if(h.kind==="wave"){ctx.beginPath();ctx.ellipse(x,y,r*2,r*.6,0,0,7);ctx.stroke();ctx.beginPath();ctx.arc(x+r,y-8*a,r*.35,0,7);ctx.fill();}
+    else if(h.kind==="lava"){ctx.beginPath();ctx.arc(x,y,r*.65,0,7);ctx.fill();ctx.fillRect(x,y+10,r*1.6,1.5);}
+    else if(h.kind==="snow"){ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();ctx.beginPath();ctx.moveTo(x-4,y);ctx.lineTo(x+4,y);ctx.moveTo(x,y-4);ctx.lineTo(x,y+4);ctx.stroke();}
+    else if(h.kind==="sand"){ctx.beginPath();ctx.ellipse(x,y,r*2.9,r*.55,-.2,0,7);ctx.fill();}
+    else if(h.kind==="storm"){ctx.beginPath();ctx.moveTo(x,y-8);ctx.lineTo(x-4,y+2);ctx.lineTo(x+3,y-1);ctx.lineTo(x-1,y+10);ctx.stroke();}
+    else{ctx.beginPath();ctx.moveTo(x-r,y);ctx.lineTo(x-r*.5,y-r);ctx.lineTo(x+r,y-r*.4);ctx.lineTo(x+r*.6,y+r);ctx.closePath();ctx.fill();}
   }
+  ctx.globalAlpha=1;
   if(h.kind==="rock"){
-    const x=VW*.5+Math.sin(t)*VW*.16,r=19+pressure*19,y=crest+7;
-    ctx.fillStyle=c[0];ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
-    ctx.strokeStyle=c[2];ctx.beginPath();ctx.moveTo(x-r*.7,y-r*.4);ctx.lineTo(x,y+r*.1);ctx.lineTo(x+r*.7,y-r*.4);ctx.stroke();
+    const x=VW*.5+Math.sin(t)*VW*.12,r=28+pressure*24,y=crest+12;
+    ctx.save();ctx.translate(x,y);ctx.rotate(t*2);
+    const stone=ctx.createRadialGradient(-r*.36,-r*.3,1,0,0,r);
+    stone.addColorStop(0,c[2]);stone.addColorStop(.5,c[1]);stone.addColorStop(1,c[0]);ctx.fillStyle=stone;
+    ctx.beginPath();for(let j=0;j<11;j++){const a=j*Math.PI*2/11,rr=r*(.85+hsh(j+391)*.15);ctx.lineTo(Math.cos(a)*rr,Math.sin(a)*rr);}ctx.closePath();ctx.fill();
+    ctx.strokeStyle=c[0];ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-r*.7,-r*.42);ctx.lineTo(-r*.12,r*.06);ctx.lineTo(r*.14,-r*.22);ctx.lineTo(r*.64,r*.38);ctx.stroke();ctx.restore();
   }
-  if(h.kind==="storm"){
-    ctx.fillStyle=c[2];for(let j=0;j<4;j++){
-      const x=VW*(j+.5)/4;ctx.beginPath();ctx.moveTo(x,crest-9);ctx.lineTo(x-8,crest+9);ctx.lineTo(x+3,crest+6);ctx.lineTo(x-4,crest+24);ctx.lineTo(x+15,crest+1);ctx.lineTo(x+4,crest+4);ctx.closePath();ctx.fill();
-    }
+  // Foreground corners: pressure can be felt without hiding the player.
+  if(pressure>.68){
+    ctx.globalAlpha=(pressure-.68)*.8;const warn=ctx.createLinearGradient(0,0,VW,0);warn.addColorStop(0,c[2]);warn.addColorStop(.12,"#ffffff00");warn.addColorStop(.88,"#ffffff00");warn.addColorStop(1,c[2]);ctx.fillStyle=warn;ctx.fillRect(0,220,VW,260);
   }
   ctx.restore();
 }
 function fwDraw() {
   const F = FW;
   if (!F) return;
-  {
-    const hc = document.getElementById("hudC");
-    if (hc && hc.style.display != "none") hc.style.display = "none";
-  }
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   const P0 = FWPAL[F.sc] || FWPAL.hutan;
-  FWf = VW < 560 ? 290 : 360;
-  FWyH = VW < 560 ? 200 : 175;
-  FWch = 1.5 + (F.ph == "in" ? Math.max(0, 1 - F.pt / 70) * 3.5 : 0);
+  const narrow=VW<560;
+  FWf=narrow?Math.min(260,VW*.58):Math.min(425,VW*.405);
+  FWyH=narrow?180:156;
+  FWch=(narrow?2.10:1.50)+(F.ph==="in"?Math.max(0,1-F.pt/70)*1.2:0);
   ctx.save();
   if (F.shake > 0) {
-    F.shake--;
-    ctx.translate((Math.random() - 0.5) * F.shake, (Math.random() - 0.5) * F.shake * 0.5);
+    if(!F.paused)F.shake--;
+    if(!STUDIO_MOTION.matches)ctx.translate(Math.sin(tick*1.7)*F.shake*.25,Math.cos(tick*1.29)*F.shake*.15);
   }
   fwSky(F, P0);
-  fwGround(F, P0);
-  fwSprites(F, P0);
+  fwGround(F,P0);
+  fwAtmosphere(F);
+  fwSprites(F,P0);
   fwChaseArt(F);
   ctx.restore();
   if (F.night && F.sc != "gua") {
@@ -6623,6 +6694,12 @@ function fwDraw() {
     ctx.fillRect(0, 0, VW, 480);
   }
   fwHUD(F);
+  if(F.paused){
+    ctx.fillStyle="#0a18369c";ctx.fillRect(0,0,VW,480);
+    fwPanel(VW/2-Math.min(156,VW/2-16),181,Math.min(312,VW-32),106);
+    ctx.textAlign="center";ctx.fillStyle="#ecfcff";ctx.font="bold 27px Fredoka,system-ui,sans-serif";ctx.fillText("Dijeda",VW/2,226);
+    ctx.fillStyle="#b8dfef";ctx.font="bold 13px Fredoka,system-ui,sans-serif";ctx.fillText("Tekan ▶ untuk melanjutkan",VW/2,254);ctx.textAlign="left";
+  }
   if(F.transition>0&&!STUDIO_MOTION.matches){
     ctx.fillStyle="rgba(153,230,255,"+(.25*F.transition/36)+")";ctx.fillRect(0,0,VW,480);
   }
@@ -6635,14 +6712,23 @@ function fwDraw() {
     ctx.fillRect(0, 0, VW, 480);
   }
 }
+const FWLOOK={
+  wave:{sky:["#367da4","#a7e7ef"],far:"#5d9caf",near:"#387e83",light:"#fff1be",road:["#bd9867","#c5a471"]},
+  lava:{sky:["#392b4c","#ea9b6a"],far:"#995c63",near:"#694454",light:"#ffd189",road:["#71605e","#7e6b65"]},
+  snow:{sky:["#5688bf","#e7f5ff"],far:"#a6c9e0",near:"#7297bf",light:"#f6feff",road:["#9ebbd1","#b3cbda"]},
+  sand:{sky:["#bb734d","#f7d6a0"],far:"#cc9863",near:"#a7774f",light:"#fff4c7",road:["#bb9669","#c5a575"]},
+  rock:{sky:["#131a32","#42536a"],far:"#4c5970",near:"#28394d",light:"#c6bafb",road:["#657381","#708392"]},
+  storm:{sky:["#413c74","#9b9ddd"],far:"#6f70ac",near:"#4d5386",light:"#e4eaff",road:["#9b92d0","#b2a8e0"]}
+};
+function fwLook(F){return FWLOOK[fwTrial(F).kind];}
 function fwSky(F, P0) {
-  const th = THEMES[(level - 1) % THEMES.length], yH = FWyH, t = tick, g = ctx.createLinearGradient(0, 0, 0, yH);
+  const th=fwLook(F), yH=FWyH, t=STUDIO_MOTION.matches?0:tick, g=ctx.createLinearGradient(0,0,0,yH);
   if (F.sc == "gua") {
     g.addColorStop(0, "#05080a");
     g.addColorStop(1, "#1c2a30");
   } else {
-    g.addColorStop(0, F.night ? "#0d1440" : th[0]);
-    g.addColorStop(1, F.night ? "#5c6bc0" : th[1]);
+    g.addColorStop(0,F.night?"#171b46":th.sky[0]);
+    g.addColorStop(1,F.night?th.far:th.sky[1]);
   }
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, VW, yH + 2);
@@ -6661,11 +6747,9 @@ function fwSky(F, P0) {
     ctx.fill();
   } else {
     const sx = ((VW * 0.75 + F.bgX * 0.08) % (VW * 1.3) + VW * 1.3) % (VW * 1.3) - VW * 0.15;
-    ctx.fillStyle = "#fff59d66";
-    ctx.beginPath();
-    ctx.arc(sx, 70, 44, 0, 7);
-    ctx.fill();
-    ctx.fillStyle = "#ffee58";
+    const halo=ctx.createRadialGradient(sx,70,8,sx,70,66);halo.addColorStop(0,th.light);halo.addColorStop(1,"#ffffff00");
+    ctx.fillStyle=halo;ctx.fillRect(sx-66,4,132,132);
+    ctx.fillStyle=th.light;
     ctx.beginPath();
     ctx.arc(sx, 70, 28, 0, 7);
     ctx.fill();
@@ -6691,7 +6775,7 @@ function fwSky(F, P0) {
   }
   [[0.25, 0.55, 90, 70], [0.5, 1, 70, 45]].forEach(([par, al, per, hh], L) => {
     ctx.globalAlpha = al;
-    ctx.fillStyle = P0.m;
+    ctx.fillStyle = L?th.near:th.far;
     ctx.beginPath();
     ctx.moveTo(0, yH + 2);
     const st = per / 2, sh = F.bgX * par;
@@ -6797,7 +6881,14 @@ function fwGround(F, P0) {
     if (sc == "langit") {
       const C = ["#ef5350", "#ffa726", "#ffee58", "#66bb6a", "#42a5f5", "#ab47bc"];
       for (let c = 0; c < 6; c++) fwQuad(da, db, -RW + c * RW / 3, -RW + (c + 1) * RW / 3 + 0.01, 0, C[c]);
-    } else fwQuad(da, db, -RW, RW, 0, P0.r[odd]);
+    } else {
+      fwQuad(da,db,-RW,RW,0,fwLook(F).road[odd]);
+      // Beveled soft edges and center-lane material, sampled at road depth.
+      fwQuad(da,db,-RW,-RW+.22,.006,"#102c4545");
+      fwQuad(da,db,RW-.22,RW,.006,"#102c4545");
+      fwQuad(da,db,-.96,.96,.007,"#fff8d40c");
+      if(k%3===0&&db>4){const x=(hsh(k*13+5)-.5)*4.8;fwQuad(da+.1*(db-da),da+.3*(db-da),x,x+.11,.011,"#fff6d642");}
+    }
     fwQuad(da, db, -RW - 0.25, -RW, 0, odd ? P0.e : "#fff");
     fwQuad(da, db, RW, RW + 0.25, 0, odd ? P0.e : "#fff");
     if (!odd && sc != "langit") {
@@ -6805,6 +6896,23 @@ function fwGround(F, P0) {
       fwQuad(da, db, 0.85, 0.95, 0, "rgba(255,255,255,.35)");
     }
   }
+}
+function fwAtmosphere(F){
+  const m=fwLook(F), y=FWyH;
+  ctx.save();
+  const mist=ctx.createLinearGradient(0,y-14,0,y+68);
+  mist.addColorStop(0,"#ffffff00");mist.addColorStop(.21,F.sc==="gua"?"#b7cdf92a":"#eaf5ff36");mist.addColorStop(1,"#ffffff00");
+  ctx.fillStyle=mist;ctx.fillRect(0,y-14,VW,82);
+  if(!LOWFX&&!STUDIO_MOTION.matches){
+    const t=tick*.025;
+    for(let j=0;j<11;j++){
+      const x=((hsh(j*43)*VW+Math.sin(t+j)*24)%VW+VW)%VW;
+      const yy=y-20+Math.sin(t*.7+j)*48,rad=1+hsh(j+91)*2;
+      ctx.fillStyle=m.light;ctx.globalAlpha=.25+.2*Math.sin(t+j);
+      ctx.beginPath();ctx.arc(x,yy,rad,0,7);ctx.fill();
+    }
+  }
+  ctx.restore();
 }
 const FWSP = { hutan: 3, kebun: 2.5, sungai: 3, gurun: 4, desa: 6, kastil: 4, salju: 3, lava: 4, langit: 5, gua: 3, dino: 3.5 };
 function fwSide(sc, j, sd, h1, h2, z, out) {
@@ -7739,83 +7847,75 @@ function fwHeroShadow(F) {
   ctx.ellipse(p[0], p[1], (0.42 - F.jy * 0.08) * s, 0.1 * s, 0, 0, 7);
   ctx.fill();
 }
-function fwHUD(F) {
-  const pt = VW < 560, prog = Math.min(1, F.z / F.L);
-  rr(10, 10, pt ? VW - 20 : 400, 32, 12, "rgba(0,0,0,.55)");
-  ctx.font = "bold 14px Fredoka";
-  ctx.textAlign = "left";
-  ctx.fillStyle = "#fff";
-  ctx.fillText(fwTrial(F).icon+" "+fwTrial(F).name+" • Dunia "+(F.sector+1)+"/3",20,31);
-  const bw = pt ? VW - 20 : 300, bx = pt ? 10 : VW - bw - 14, by = pt ? 48 : 16;
-  rr(bx, by, bw, 16, 8, "rgba(0,0,0,.5)");
-  rr(bx + 2, by + 2, Math.max(8, (bw - 4) * prog), 12, 6, "#ffd600");
-  ctx.font = "13px sans-serif";
-  ctx.fillText("🏁", bx + bw - 18, by + 13);
-  rr(10, pt ? 70 : 48, 150, 28, 10, "rgba(0,0,0,.5)");
-  ctx.font = "bold 14px Fredoka";
-  ctx.fillStyle = "#fff";
-  ctx.fillText("💰 "+F.got+"  •  Portal "+F.gates+"/2",20,pt?89:67);
-  const mx=pt?170:170,my=pt?70:48,mw=Math.min(pt?VW-180:218,218);
-  if(mw>40){
-    rr(mx,my,mw,28,10,"rgba(0,0,0,.64)");
-    const f=Math.max(0,F.lead/14);
-    rr(mx+5,my+17,Math.max(1,(mw-10)*f),6,3,f<.28?"#ff6b62":"#60edcd");
-    ctx.font="bold 11px Fredoka";ctx.fillStyle="#fff";ctx.fillText("Jarak aman "+Math.round(f*100)+"%",mx+6,my+13);
+function fwPanel(x,y,w,h){
+  const g=ctx.createLinearGradient(0,y,0,y+h);g.addColorStop(0,"#24445fec");g.addColorStop(1,"#101d34f2");
+  rr(x,y,w,h,13,g);ctx.strokeStyle="#c1ecff50";ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x+.5,y+.5,w-1,h-1,13);ctx.stroke();
+}
+function fwStatus(F,x,y,w,compact){
+  const trial=fwTrial(F),lead=Math.max(0,Math.min(1,F.lead/14)),prog=Math.max(0,Math.min(1,F.z/F.L));
+  ctx.save();fwPanel(x,y,w,102);
+  ctx.textAlign="left";ctx.fillStyle="#d1edfc";ctx.font="bold 12px Fredoka,system-ui,sans-serif";ctx.fillText("PETUALANGAN LARI  •  LEVEL "+level,x+13,y+16);
+  ctx.font="bold "+(compact?20:24)+"px Fredoka,system-ui,sans-serif";ctx.fillStyle="#fff";ctx.fillText(trial.icon+" "+trial.name,x+12,y+41,w-135);
+  ctx.textAlign="right";ctx.fillStyle="#ffe1a2";ctx.font="bold 14px Fredoka,system-ui,sans-serif";ctx.fillText("🪙 "+F.got,x+w-14,y+21);
+  ctx.fillStyle="#b6eafa";ctx.font="bold 13px Fredoka,system-ui,sans-serif";ctx.fillText("DUNIA "+(F.sector+1)+"/3  •  "+F.gates+"/2 portal",x+w-14,y+40);
+  // route progress and pursuer distance separated by labels.
+  const bx=x+13,bw=w-26;
+  ctx.textAlign="left";ctx.fillStyle="#a4c8de";ctx.font="bold 12px Fredoka,system-ui,sans-serif";ctx.fillText("RUTE",bx,y+56);
+  ctx.textAlign="right";ctx.fillText(Math.floor(prog*100)+"%",x+w-14,y+56);
+  rr(bx,y+61,bw,7,3.5,"#061329");
+  if(prog>.001)rr(bx,y+61,Math.max(1,bw*prog),7,3.5,"#f7c971");
+  for(const f of [1/3,2/3]){ctx.fillStyle="#fff";ctx.fillRect(bx+bw*f-1,y+60,2,9);}
+  ctx.textAlign="left";ctx.fillStyle=lead<.28?"#ffb3a3":"#c3f4eb";ctx.fillText(lead<.28?"PENGEJAR DEKAT!":"JARAK AMAN",bx,y+82);
+  ctx.textAlign="right";ctx.fillText(Math.round(lead*100)+"%",x+w-14,y+82);
+  rr(bx,y+86,bw,8,4,"#061329");
+  if(lead>.001)rr(bx,y+86,Math.max(1,bw*lead),8,4,lead<.28?"#ff7461":lead<.55?"#ffca68":"#59ddc1");
+  ctx.restore();
+}
+function fwHUD(F){
+  const pt=VW<560,hc=document.getElementById("hudC"),s=innerWidth/VW;
+  const portrait=document.body.classList.contains("portrait"),canvasTop=cv.getBoundingClientRect().top;
+  // Wide/tall portrait: use otherwise-unused space above the playing field.
+  const navY=Math.max(52, (parseFloat(getComputedStyle(document.body).getPropertyValue("--safeT"))||0)+48);
+  const separate=portrait&&hc&&canvasTop>=navY+106*s;
+  if(separate){
+    const dw=Math.round(VW*DPR),dh=Math.round(106*DPR);
+    if(hc.width!==dw||hc.height!==dh){hc.width=dw;hc.height=dh;HUDX=hc.getContext("2d");}
+    hc.style.display="block";hc.style.width=innerWidth+"px";hc.style.height=(106*s)+"px";hc.style.top=navY+"px";
+    const saved=ctx;ctx=HUDX||hc.getContext("2d");ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);ctx.clearRect(0,0,VW,106);fwStatus(F,7,2,VW-14,true);ctx.restore();ctx=saved;
+  } else {
+    if(hc)hc.style.display="none";
+    const w=portrait?VW-16:Math.min(540,VW-260);
+    fwStatus(F,8,portrait?54:8,Math.max(220,w),pt);
   }
-  const next=F.obs.find(o=>o.k==="portal"&&!o.dead);
-  if(F.ph==="run"&&next&&next.z-F.z<33){
-    const dir=next.x<0?"KIRI":next.x>0?"KANAN":"TENGAH";
-    ctx.textAlign="center";rr(VW/2-110,pt?102:82,220,26,10,"#241c56e8");
-    ctx.fillStyle="#fff";ctx.font="bold 13px Fredoka";ctx.fillText("Portal di jalur "+dir,VW/2,pt?119:99);
+  const next=F.obs.find(o=>o.k==="portal"&&!o.dead),near=next&&next.z-F.z<38;
+  const hintY=separate?12:portrait?162:115;
+  if(F.ph==="run"&&near){
+    const dir=next.x<0?"KIRI":next.x>0?"KANAN":"TENGAH",box=Math.min(280,VW-24),cx=portrait?VW/2:8+box/2;
+    fwPanel(cx-box/2,hintY,box,43);ctx.textAlign="center";ctx.fillStyle="#d0edff";ctx.font="bold 12px Fredoka,system-ui,sans-serif";ctx.fillText("PORTAL "+(next.stage+1)+" • "+next.next.name,cx,hintY+15);
+    ctx.fillStyle="#ffe4a1";ctx.font="bold 17px Fredoka,system-ui,sans-serif";ctx.fillText("⇢  JALUR "+dir,cx,hintY+35);
   }
-  ctx.textAlign = "center";
-  if (F.ph == "in") {
-    ctx.save();
-    ctx.font = "bold " + (pt ? 21 : 32) + "px Fredoka";
-    ctx.lineWidth = 7;
-    ctx.strokeStyle = "#000";
-    ctx.fillStyle = "#ffd600";
-    const s = "Lari! "+fwTrial(F).name+" mengejar!";
-    ctx.strokeText(s, VW / 2, 170);
-    ctx.fillText(s, VW / 2, 170);
-    ctx.restore();
+  ctx.textAlign="center";
+  if(F.ph==="in"){
+    const w=Math.min(360,VW-24);fwPanel(VW/2-w/2,209,w,82);
+    ctx.fillStyle="#fada8d";ctx.font="bold "+(pt?21:26)+"px Fredoka,system-ui,sans-serif";ctx.fillText("SIAP LARI!",VW/2,238);
+    ctx.fillStyle="#e4f8ff";ctx.font="bold 14px Fredoka,system-ui,sans-serif";ctx.fillText(fwTrial(F).name+" mengejar!",VW/2,260);
+    ctx.fillStyle="#b7d8e7";ctx.font="12px Fredoka,system-ui,sans-serif";ctx.fillText("◀ ▶ pilih jalur  •  LOMPAT",VW/2,279);
   }
-  if (F.ph == "in" || F.ph == "run" && F.pt < 180) {
-    ctx.save();
-    ctx.globalAlpha = F.ph == "run" ? Math.min(1, (180 - F.pt) / 40) : 1;
-    rr(VW / 2 - (pt ? 180 : 220), pt ? 118 : 94, pt ? 360 : 440, 30, 12, "rgba(0,0,0,.55)");
-    ctx.font = "bold " + (pt ? 12 : 14) + "px Fredoka";
-    ctx.fillStyle = "#fff";
-    ctx.fillText("◀ ▶ pilih jalur  •  LOMPAT melewati rintangan", VW / 2, pt ? 138 : 114);
-    ctx.restore();
+  if(F.ph==="run"&&F.tx.length&&!near){
+    const t=F.tx[F.tx.length-1],w=Math.min(365,VW-24);
+    ctx.save();ctx.globalAlpha=Math.min(1,t.life/18);fwPanel(VW/2-w/2,hintY,w,37);
+    ctx.font="bold 14px Fredoka,system-ui,sans-serif";ctx.fillStyle="#fff";ctx.fillText(t.s,VW/2,hintY+24,w-18);ctx.restore();
   }
-  F.tx.forEach((t, i) => {
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, t.life / 20);
-    ctx.font = "bold 20px Fredoka";
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = "#000";
-    ctx.fillStyle = "#fff";
-    const y = (pt ? 175 : 150) - i * 26 - (60 - t.life) * 0.4;
-    ctx.strokeText(t.s, VW / 2, y);
-    ctx.fillText(t.s, VW / 2, y);
-    ctx.restore();
-  });
-  if (F.ph == "end" && F.endS) {
-    ctx.save();
-    rr(VW / 2 - (pt ? 180 : 230), 140, pt ? 360 : 460, 120, 16, "rgba(0,0,0,.6)");
-    ctx.fillStyle = "#ffd600";
-    ctx.font = "bold " + (pt ? 24 : 30) + "px Fredoka";
-    ctx.fillText(F.endS[0], VW / 2, 182);
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold 17px Fredoka";
-    ctx.fillText(F.endS[1], VW / 2, 214);
-    ctx.font = (pt?"11px":"13px")+" Fredoka";
-    ctx.fillStyle = "#e0e0e0";
-    ctx.fillText(F.endS[2], VW / 2, 240, Math.min(VW-24,440));
-    ctx.restore();
+  if(F.ph==="end"&&F.endS){
+    const w=Math.min(410,VW-24),x=VW/2-w/2;
+    ctx.fillStyle="#09132285";ctx.fillRect(0,0,VW,480);fwPanel(x,169,w,151);
+    ctx.font="bold "+(pt?25:29)+"px Fredoka,system-ui,sans-serif";ctx.fillStyle="#ffe2a3";ctx.fillText(F.endS[0],VW/2,210,w-22);
+    ctx.fillStyle="#e9f9ff";ctx.font="bold 16px Fredoka,system-ui,sans-serif";ctx.fillText(F.endS[1],VW/2,237,w-20);
+    ctx.fillStyle="#c2e0ec";ctx.font="bold 13px Fredoka,system-ui,sans-serif";ctx.fillText("Portal "+F.gates+"/2  •  Koin "+F.got+"  •  Tabrakan "+F.hits,VW/2,261,w-20);
+    ctx.font="12px Fredoka,system-ui,sans-serif";ctx.fillText(F.endS[2],VW/2,284,w-20);
+    ctx.fillStyle="#9dd6dc";ctx.font="11px Fredoka,system-ui,sans-serif";ctx.fillText("Kembali ke petualangan…",VW/2,305);
   }
-  ctx.textAlign = "left";
+  ctx.textAlign="left";
 }
 const NONSOLID = /* @__PURE__ */ new Set([30, 32, 33, 35]);
 let MSLOT = [];
@@ -22512,6 +22612,17 @@ function loop(ts) {
   {
     const ig = title.classList.contains("hide");
     document.body.classList.toggle("ingame", ig);
+    const runner=ig&&state==="fwd"&&!!FW;
+    const wasRunner=document.body.classList.contains("fwMode");
+    document.body.classList.toggle("fwMode",runner);
+    if(wasRunner!==!!runner&&document.body.classList.contains("portrait"))resize();
+    document.body.classList.toggle("fwPaused",runner&&!!FW.paused);
+    const pause=document.getElementById("fwPause");
+    if(runner&&pause){
+      const label=FW.paused?"Lanjutkan tantangan":"Jeda tantangan";
+      if(pause.getAttribute("aria-label")!==label){pause.setAttribute("aria-label",label);pause.textContent=FW.paused?"▶":"Ⅱ";}
+      pause.disabled=FW.ph==="end";
+    }
     if (ig && document.body.classList.contains("portrait") && (window._skyK !== level + "|" + curArea + "|" + (room || "") && tick % 10 == 5)) {
       window._skyK = level + "|" + curArea + "|" + (room || "");
       try {
