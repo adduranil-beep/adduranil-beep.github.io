@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Create local Android-only assets from the exact game checkout; no downloads."""
+from pathlib import Path
+import shutil, sys
+
+root=Path(__file__).resolve().parent.parent
+out=Path(sys.argv[1]).resolve()
+web=out/"web"
+web.mkdir(parents=True,exist_ok=True)
+(web/"legenda").mkdir(exist_ok=True)
+(web/"alb").mkdir(exist_ok=True)
+
+def only(s, before, after):
+    if s.count(before)!=1:
+        raise SystemExit("Game changed, review Android adapter anchor: "+before[:60])
+    return s.replace(before,after,1)
+
+p=(root/"index.html").read_text(encoding="utf-8")
+# App has no network permission: use the already vendored Three.js library.
+p=only(p,'s.src = "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";',
+         's.src = "legenda/three.min.js";')
+# Stay inside the local origin on portal navigation, with the existing save call.
+p=only(p,'if (IN_CLAUDE || IS_APP || !/^https?:$/.test(location.protocol)) {',
+         'if (IN_CLAUDE || !/^https?:$/.test(location.protocol)) {')
+# Offline-player safety: public MQTT is never contacted by the bundled app.
+p=only(p,'function autoJoin(n) {\n  if (CO.autoOff) return;',
+         'function autoJoin(n) {\n  if (IS_APP || CO.autoOff) return;')
+p=only(p,'async function coopStart(code, role) {',
+         'async function coopStart(code, role) {\n  if (IS_APP) { CO.status = "Main bersama tersedia dari versi web online di menu APK."; return; }')
+# Always use local navigation independent of the user agent so a portal never opens
+# an external page. This is only the packaged asset; production HTML stays intact.
+p=only(p,'if (IN_CLAUDE || !/^https?:$/.test(location.protocol)) {',
+         'if (false) { // APK: portal always opens here, not a new window.')
+(web/"index.html").write_text(p,encoding="utf-8")
+r=(root/"legenda/index.html").read_text(encoding="utf-8")
+# Remove the old Claude-dependent wording in the offline edition, while preserving
+# all RPG logic and storage.
+r=only(r,'❌ Mode berdua tidak tersedia di sini. Buka game lewat link Claude (bukan APK), dan login Claude di kedua HP.',
+        'Mode berdua tidak tersedia dalam edisi offline ini.')
+(web/"legenda/index.html").write_text(r,encoding="utf-8")
+shutil.copy2(root/"legenda/three.min.js",web/"legenda/three.min.js")
+for n in range(1,18):
+    name=f"n{n:02}.webp"
+    shutil.copy2(root/"alb"/name,web/"alb"/name)
+# Copy original user-provided game asset unchanged.
+shutil.copy2(root/"tumbuhlah.mp3",web/"tumbuhlah.mp3")
+print("Prepared local HTML and",len(list(web.rglob("*.*"))),"files")
