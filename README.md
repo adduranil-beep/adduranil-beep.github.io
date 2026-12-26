@@ -1,0 +1,25 @@
+# Game keluarga Sofia & Ali
+
+Kumpulan game web buatan Arif Firman, dihosting lewat GitHub Pages.
+
+| Folder | Isi | Alamat |
+|---|---|---|
+| `index.html` | **Petualangan Super Sofia & Ali**: platformer 30 level, main bersama online | https://adduranil-beep.github.io/ |
+| `legenda/` | **Legenda Kakak & Adik**: RPG 20 level | https://adduranil-beep.github.io/legenda/ |
+| `tetris/` | Neon Tetris | https://adduranil-beep.github.io/tetris/ |
+| `proyek/` | Halaman daftar proyek | https://adduranil-beep.github.io/proyek/ |
+| `desain/beranda/` | 10 usulan tampilan beranda (gambar rancangan, bukan bagian game) | |
+| `alb/`, `tumbuhlah.mp3` | Foto album dan lagu untuk platformer | |
+
+## Menjalankan di komputer
+
+```
+python3 -m http.server 8000
+```
+
+Lalu buka http://localhost:8000/ atau http://localhost:8000/legenda/.
+Tidak ada proses build dan tidak ada paket yang perlu dipasang.
+
+## Melanjutkan dengan asisten AI
+
+Panduan teknis lengkap ada di [AGENTS.md](AGENTS.md). Minta asisten membacanya sebelum mengubah apa pun.
