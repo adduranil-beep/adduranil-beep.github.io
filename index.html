@@ -571,7 +571,7 @@ body.ingame .hmLogo,body.ingame .hmL2,body.ingame .hmL2 i,body.ingame #hmPlay::a
     <div id="hmHelp"><h2>📖 Cara Main</h2>
       <p id="tDesc">Selamatkan teman-teman di 30 level penuh cerita & teka-teki! Ganti pemain kapan saja dengan 🔄, cari 3 Kunci Emas 🔑, temui Kakek &amp; Nenek, lalu kalahkan bos jahat. Ada 7 nyawa &amp; banyak checkpoint.</p>
       <div class="hmKeys"><span>◀ ▶ Jalan</span><span>LOMPAT</span><span>👣 Injak saklar</span><span>🐸 Lompati rintangan</span><span>⚡ Skill peliharaan</span></div>
-      <div class="villains"><span>Bos:</span><img id="cMan"><span>Raja Usil</span><img id="cWoman"><span>Ratu Jahil</span></div>
+      <div class="villains"><span>Penjaga:</span><span>🐍 Ular Zamrud • 🐯 Harimau Senja • 🦂 Kalajengking Pasir • dan banyak lainnya!</span><img id="cMan" hidden><img id="cWoman" hidden></div>
       <div class="villains helpers"><span>Penolong:</span><img id="cOldman"><span>Kakek<br><small>beri perisai</small></span><img id="cOldwoman"><span>Nenek<br><small>beri nyawa</small></span></div>
       <p style="font-size:12px;opacity:.8">Keyboard: ← → jalan, Spasi / ↑ lompat, E skill.</p></div>
     <div id="hmCoop"><h2>👨‍👩‍👧‍👦 Main Bersama</h2><div id="coopBox"></div></div>
@@ -2504,7 +2504,7 @@ function f3SkinTex(kind, col) {
   });
   return F3TX[key2] = { map, bump: bump2 };
 }
-const F3SKIN = { lizard: "scale", dragon: "scale", tri: "scale", gorilla: "rock", crab: "chitin", robot: "metal", octo: "skin", wolf: "fur" };
+const F3SKIN = { snake: "scale", tiger: "fur", lizard: "scale", dragon: "scale", tri: "scale", gorilla: "rock", crab: "chitin", robot: "metal", octo: "skin", wolf: "fur" };
 function f3Real(kind, col, rep, opt) {
   opt = opt || {};
   const t = f3SkinTex(kind, col);
@@ -2517,14 +2517,14 @@ function f3Real(kind, col, rep, opt) {
   return m;
 }
 const F3MON = [
-  { n: "Kadal Raksasa Rexo", k: "lizard", c: "#43a047", c2: "#c5e1a5", c3: "#1b5e20", hp: 120, dmg: 8, spd: 0.035, at: ["swipe", "breath", "stomp"], bc: "#76ff03", d: "Kadal raksasa penyembur api hijau!" },
+  { n: "Ular Raksasa Sera", k: "snake", c: "#43a047", c2: "#c5e1a5", c3: "#1b5e20", hp: 120, dmg: 8, spd: 0.038, at: ["breath", "charge", "swipe"], bc: "#76ff03", d: "Ular raksasa dengan serangan meluncur dan sihir daun!" },
   { n: "Gorila Batu Gorok", k: "gorilla", c: "#78909c", c2: "#b0bec5", c3: "#37474f", hp: 145, dmg: 9, spd: 0.04, at: ["swipe", "stomp", "charge"], bc: "#ffab40", d: "Tinjunya sekeras batu gunung!" },
   { n: "Kepiting Lava Kreb", k: "crab", c: "#e53935", c2: "#ffab91", c3: "#7f0000", hp: 165, dmg: 10, spd: 0.045, at: ["swipe", "breath", "charge"], bc: "#ff6d00", d: "Capitnya panas membara!" },
   { n: "Naga Es Frosta", k: "dragon", c: "#4fc3f7", c2: "#e1f5fe", c3: "#0277bd", hp: 185, dmg: 11, spd: 0.045, at: ["breath", "swipe", "stomp"], bc: "#80d8ff", d: "Napasnya membekukan segalanya!" },
   { n: "Robot Besi Bolt-X", k: "robot", c: "#90a4ae", c2: "#eceff1", c3: "#455a64", hp: 205, dmg: 12, spd: 0.05, at: ["beam", "charge", "stomp"], bc: "#ff1744", d: "Mata lasernya sangat berbahaya!" },
   { n: "Gurita Kabut Okto", k: "octo", c: "#8e24aa", c2: "#e1bee7", c3: "#4a148c", hp: 225, dmg: 12, spd: 0.04, at: ["swipe", "breath", "stomp"], bc: "#ea80fc", d: "Delapan tentakel siap menyambar!" },
-  { n: "Serigala Bulan Lunar", k: "wolf", c: "#3949ab", c2: "#c5cae9", c3: "#1a237e", hp: 245, dmg: 13, spd: 0.06, at: ["charge", "swipe", "howl"], bc: "#b3e5fc", d: "Larinya secepat angin malam!" },
-  { n: "Raja Monster Tri-Naga", k: "tri", c: "#ffb300", c2: "#fff8e1", c3: "#3e2723", hp: 300, dmg: 14, spd: 0.05, at: ["breath", "swipe", "stomp", "charge", "beam"], bc: "#ffd600", d: "Monster terkuat dengan tiga kepala!" }
+  { n: "Harimau Bulan Tora", k: "tiger", c: "#ee8c23", c2: "#fff1b8", c3: "#3d2820", hp: 245, dmg: 13, spd: 0.06, at: ["charge", "swipe", "howl"], bc: "#ffe18a", d: "Larinya secepat angin malam!" },
+  { n: "Hidra Emas Tri-Naga", k: "tri", c: "#ffb300", c2: "#fff8e1", c3: "#3e2723", hp: 300, dmg: 14, spd: 0.05, at: ["breath", "swipe", "stomp", "charge", "beam"], bc: "#ffd600", d: "Monster terkuat dengan tiga kepala!" }
 ];
 const F3ARENA = [
   { sky: "#7ec8f0", fog: "#bfe6ff", floor: "#7cb342", rim: "#558b2f", deco: "#2e7d32" },
@@ -2903,7 +2903,17 @@ function f3Monster(M) {
     p.position.set(x, y, z);
     return p;
   };
-  if (k == "lizard" || k == "dragon" || k == "tri") {
+  if (k == "snake") {
+    // Curved hose-like body with taper, raised head and no legs.
+    const path = new T3.CatmullRomCurve3([new T3.Vector3(-2.3,.28,-.2),new T3.Vector3(-1.3,.34,.85),new T3.Vector3(.2,.4,-.5),new T3.Vector3(.72,.9,0),new T3.Vector3(.5,2.15,0),new T3.Vector3(1,2.85,0)]);
+    const body = new T3.Mesh(new T3.TubeGeometry(path,32,.38,10,false),m(C));
+    g.add(body);
+    for(let i=1;i<7;i++){const spot=new T3.Mesh(SG(.26,10,8),m(i%2?C2:C3));const q=path.getPoint(i/8);spot.position.set(q.x,q.y+.2,q.z+.22);g.add(spot);}
+    const hg=new T3.Group();hg.position.set(1,2.85,0);
+    const hd=new T3.Mesh(SG(.62,14,10),m(C));hd.scale.set(1.45,.77,1);hg.add(hd);
+    const chin=new T3.Mesh(SG(.53,12,8),m(C2));chin.scale.set(1.35,.45,.8);chin.position.set(.38,-.28,0);hg.add(chin);
+    eye(hg,.4,.21,.47,.14);eye(hg,.4,.21,-.47,.14);g.add(hg);u.heads.push(hg);
+  } else if (k == "lizard" || k == "dragon" || k == "tri") {
     const body = new T3.Mesh(SG(1, 16, 12), m(C));
     body.scale.set(1.05, 1.35, 0.9);
     body.position.y = 2.2;
@@ -3113,7 +3123,7 @@ function f3Monster(M) {
       }
       u.tent.push({ arr, a });
     }
-  } else if (k == "wolf") {
+  } else if (k == "wolf" || k == "tiger") {
     const body = new T3.Mesh(SG(1, 14, 10), m(C));
     body.scale.set(1.5, 0.85, 0.8);
     body.position.y = 2;
@@ -3126,17 +3136,24 @@ function f3Monster(M) {
     hg.position.set(1.5, 3, 0);
     const hd = new T3.Mesh(SG(0.5, 12, 8), m(C));
     hg.add(hd);
-    const sn = new T3.Mesh(KG(0.28, 0.75, 8), m(C));
+    const sn = new T3.Mesh(k == "tiger" ? SG(.32,12,8) : KG(0.28, 0.75, 8), m(k == "tiger" ? C2 : C));
     sn.rotation.z = -Math.PI / 2;
     sn.position.set(0.55, -0.12, 0);
     hg.add(sn);
     const nose = new T3.Mesh(SG(0.09, 8, 6), m("#111111"));
-    nose.position.set(0.92, -0.1, 0);
+    nose.position.set(k == "tiger" ? .83 : .92, -0.1, 0);
     hg.add(nose);
     for (const s of [-1, 1]) {
-      const ea = new T3.Mesh(KG(0.16, 0.45, 6), m(C3));
+      const ea = new T3.Mesh(k == "tiger" ? SG(.18,10,8) : KG(0.16, 0.45, 6), m(C3));
       ea.position.set(-0.1, 0.5, s * 0.25);
       hg.add(ea);
+    }
+    if(k=="tiger") {
+      for(let i=-2;i<=2;i++) {
+        const stripe=new T3.Mesh(new T3.BoxGeometry(.08,.68,.07),m(C3));
+        stripe.position.set(i*.35,2.15,.74*Math.sqrt(1-i*i*.055));stripe.rotation.z=.4;g.add(stripe);
+        const stripe2=stripe.clone();stripe2.position.z*=-1;g.add(stripe2);
+      }
     }
     eye(hg, 0.32, 0.12, 0.25, 0.09, "#ffeb3b");
     eye(hg, 0.32, 0.12, -0.25, 0.09, "#ffeb3b");
@@ -3582,7 +3599,7 @@ function f3Step(W2) {
   f3Anim(W2);
 }
 function f3MW(W2) {
-  return { lizard: 1.1, dragon: 1.1, tri: 1.2, gorilla: 1.2, crab: 1.4, robot: 0.9, octo: 1.2, wolf: 1.3 }[W2.M.k] * (1 + f3Idx() * 0.06);
+  return { snake: 1.1, tiger: 1.3, lizard: 1.1, dragon: 1.1, tri: 1.2, gorilla: 1.2, crab: 1.4, robot: 0.9, octo: 1.2, wolf: 1.3 }[W2.M.k] * (1 + f3Idx() * 0.06);
 }
 function f3AtkDef(W2, k) {
   const D = W2.M.dmg * (1 + ((W2.lv || 1) - 1) * 8e-3), i = f3Idx();
@@ -8890,13 +8907,13 @@ function gen(n) {
   flagX = (W - 4) * T;
   checkpoint = (a0 - 2) * T;
   const mid = (arena.x0 + arena.x1) / 2, extra = Math.floor((n - 1) / 4);
-  const ratu = (x2) => mkBoss("woman", "Ratu Jahil", x2, 3 + Math.round((n - 1) * 0.21), "#c2185b"), raja = (x2) => mkBoss("man", "Raja Usil", x2, 3 + Math.round((n - 1) * 0.21), "#5e35b1");
+  const ratu = (x2) => mkBoss("woman", "Penjaga", x2, 3 + Math.round((n - 1) * 0.21), "#c2185b"), raja = (x2) => mkBoss("man", "Penjaga", x2, 3 + Math.round((n - 1) * 0.21), "#5e35b1");
   {
-    const V = BOSSV[n] || [["w", "Ratu Jahil", "classic", "#c2185b", "#111", ["shoot"], "bubble", "slime"]];
+    const V = BOSSV[n] || BOSSV[1];
     V.forEach((v, i) => {
       const bx = V.length > 1 ? mid + (i ? 120 : -120) : mid;
       const b = v[0] == "w" ? ratu(bx) : raja(bx);
-      applyBossV(b, v);
+      applyBossV(b, v, n, i, V.length);
       bosses.push(b);
     });
   }
@@ -10200,7 +10217,7 @@ function update() {
         b.awake = 1;
         if (!bossTalk) {
           bossTalk = 1;
-          story(STORY[level] && STORY[level].pre || [["man", "Hahaha!"]]);
+          story([[null, "Kabut Jahil menciptakan penjaga: " + bosses.map(q => q.name).join(" & ") + ". Perhatikan tanda serangannya, lalu lompat saat penjaga lelah!"], ...(STORY[level] && STORY[level].pre || [])]);
         }
         SFX.boss();
         musPlay("boss", level > 5 ? level > 15 ? 4 : 2 : 0);
@@ -10208,7 +10225,7 @@ function update() {
       } else continue;
     }
     bossSkills(b);
-    const sp = 1.1 + (b.max - b.hp) * 0.4;
+    const sp = Math.min(4.6, (1.1 + (b.max - b.hp) * 0.4) * (b.speedFactor || 1));
     b.vx = b.ovx != null ? b.ovx : Math.sign(b.vx || 1) * sp;
     moveBody(b);
     if (b.x < arena.x0) {
@@ -10222,7 +10239,7 @@ function update() {
     if (Math.random() < 0.01 && !b.cast && !(b.daze > 0)) b.vx *= -1;
     if (--b.jumpT <= 0 && b.ground && !b.cast && !(b.daze > 0)) {
       b.vy = -10 - Math.random() * 3;
-      b.jumpT = 110 + Math.random() * 100;
+      b.jumpT = (110 + Math.random() * 100) / (b.jumpFactor || 1);
     }
     if (b.hurt > 0) b.hurt--;
     if ((b.alpha == null || b.alpha > 0.5) && over(P, b)) {
@@ -16319,6 +16336,88 @@ function equipSkin() {
   }
   renderShop();
 }
+function drawBeastBoss(b, x, y, t) {
+  ctx.save();
+  ctx.translate(x + 30, y + 42);
+  const c = b.col, d = b.cape == "rainbow" ? "#5e35b1" : b.cape;
+  const hi = "#fff1b8", kind = b.species;
+  function oval(a, h, rx, ry, fill) {
+    ctx.beginPath(); ctx.ellipse(a, h, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = fill; ctx.fill();
+    ctx.strokeStyle = "#182b40"; ctx.lineWidth = 1.5; ctx.stroke();
+  }
+  function line(pts, color, width) {
+    ctx.beginPath(); ctx.moveTo(...pts[0]);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(...pts[i]);
+    ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = ctx.lineCap = "round";ctx.stroke();
+  }
+  function poly(pts, fill) {
+    ctx.beginPath(); ctx.moveTo(...pts[0]); for(let i=1;i<pts.length;i++)ctx.lineTo(...pts[i]);
+    ctx.closePath(); ctx.fillStyle=fill;ctx.fill();ctx.strokeStyle="#182b40";ctx.lineWidth=1.5;ctx.stroke();
+  }
+  const stride = Math.sin(t*1.5)*3;
+  if(kind=="snake") {
+    // Coiled body and raised head: no humanoid face or limbs.
+    oval(-2,27,28,10,d);oval(1,20,25,8,c);
+    line([[-22,26],[-11,9],[8,1],[11,-17],[4,-26]],d,23);
+    line([[-22,26],[-11,9],[8,1],[11,-17],[4,-26]],c,17);
+    for(let i=0;i<3;i++)oval(9-i*3,-15+i*8,5,2,hi);
+    oval(4,-29,17,12,c);
+  } else if(kind=="claw"||kind=="bug"||kind=="octo") {
+    for(let side of [-1,1])for(let k=0;k<4;k++) {
+      line([[side*11,4+k*4],[side*(23+k*2),7+k*5],[side*(30+k),20+k*5+stride]],d,kind=="octo"?7:4);
+    }
+    oval(0,11,24,22,c);
+    if(kind=="claw") {
+      for(let side of [-1,1]) {line([[side*13,0],[side*29,-9]],c,8);oval(side*30,-12,10,12,d);poly([[side*24,-17],[side*36,-29],[side*36,-12]],hi);}
+      if(b.symbol=="🦂") {line([[0,22],[-22,13],[-26,-13],[-20,-34],[-7,-37]],d,9);poly([[-9,-43],[4,-37],[-9,-30]],hi);}
+    }
+    if(kind=="bug")for(let side of [-1,1]) {oval(side*20,-4,16,20,hi);oval(side*10,-17,7,7,d);}
+    if(kind=="octo")oval(0,-16,24,23,c);
+    else oval(0,-13,17,15,c);
+  } else if(kind=="bird"||kind=="bat"||kind=="dragon"||kind=="hydra") {
+    for(let side of [-1,1]) {
+      poly([[side*9,-8],[side*30,-28+stride],[side*41,-13],[side*27,-5],[side*35,12],[side*12,18]],d);
+    }
+    oval(0,10,19,24,c); oval(0,16,12,15,hi);
+    if(kind=="hydra")for(let side of [-1,1]) {line([[side*9,4],[side*21,-25]],c,11);oval(side*23,-27,12,12,c);}
+    oval(0,-23,19,19,c);
+    if(kind=="dragon"||kind=="hydra") {
+      poly([[-15,-35],[-23,-45],[-5,-37]],hi);poly([[15,-35],[23,-45],[5,-37]],hi);
+      line([[0,26],[15,31],[29,23]],d,7);
+    }else poly([[-8,-17],[8,-17],[0,-5]],"#ffb948");
+  } else {
+    // Distinct quadruped, armoured, and biped characters.
+    if(kind=="cat"||kind=="reptile"||kind=="horn")line([[14,14],[27,7],[29,-9+stride]],d,7);
+    for(let side of [-1,1]) {
+      oval(side*14,29+side*stride,9,11,d);
+      if(kind=="bear"||kind=="robot")oval(side*24,9+side*stride,8,17,c);
+    }
+    oval(0,10,25,24,c);
+    if(kind=="shell"||kind=="spike") {
+      oval(0,13,26,23,d);
+      for(let i=-1;i<=1;i++)oval(i*13,11,6,8,hi);
+      if(kind=="spike")for(let i=-2;i<=2;i++)poly([[i*10-5,2],[i*10,-15],[i*10+5,2]],hi);
+    }
+    if(kind=="robot") {rr(-23,-6,46,36,5,d);rr(-14,1,28,15,4,c);}
+    if(kind=="reptile")for(let i=0;i<4;i++)poly([[18,20-i*11],[31,15-i*11],[18,9-i*11]],hi);
+    if(kind=="cat"||kind=="bear")for(let side of [-1,1])oval(side*14,-34,8,8,d);
+    if(kind=="horn")for(let side of [-1,1])poly([[side*11,-26],[side*18,-45],[side*24,-27]],hi);
+    oval(0,-21,kind=="reptile"?26:21,20,c);
+    oval(0,-9,13,8,hi);
+    if(kind=="cat")for(let i=0;i<3;i++) {
+      poly([[-20, -28+i*7],[-7,-25+i*7],[-20,-22+i*7]],d);
+      poly([[20,-28+i*7],[7,-25+i*7],[20,-22+i*7]],d);
+    }
+  }
+  // Recognizable illustrated face + species insignia; same hitbox as before.
+  const ey=kind=="snake"?-30:kind=="octo"?-16:kind=="claw"||kind=="bug"?-15:-23;
+  for(let side of [-1,1]) {oval(side*7,ey,4.5,6,"#ffffff");oval(side*7+1,ey+1,2.4,3.5,"#172239");}
+  oval(0,6,13,13,"#fff5d9");
+  ctx.font="20px 'Noto Color Emoji',sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";
+  ctx.fillText(b.symbol,0,7);
+  ctx.restore();
+}
 function drawBoss(b) {
   const x = b.x, y = b.y, flash = b.hurt > 0 && Math.floor(b.hurt / 4) % 2;
   ctx.save();
@@ -16333,6 +16432,8 @@ function drawBoss(b) {
   ctx.scale(1 + Math.sin(bt * 2) * 0.03, 1 - Math.sin(bt * 2) * 0.03);
   ctx.translate(-x - 30, -y - 84 + bb);
   bossBack(b, x, y);
+  if (b.species) drawBeastBoss(b, x, y, bt);
+  else {
   if (b.cape == "rainbow") {
     const g = ctx.createLinearGradient(x, y + 34, x, y + 80);
     ["#ff5252", "#ffeb3b", "#69f0ae", "#40c4ff", "#7c4dff"].forEach((c, i) => g.addColorStop(i / 4, c));
@@ -16373,10 +16474,11 @@ function drawBoss(b) {
     npcBossAcc(npcO(), x, y, tick * 0.05);
   } catch (e) {
   }
+  }
   ctx.restore();
   if (!b.dead && b.awake && (tick + b.x | 0) % 300 < 70) {
     ctx.font = "bold 13px Fredoka";
-    const s = b.hurt ? "Aduh!" : b.cast ? SKN[b.cast.k] : b.f == "man" ? "Hahaha!" : "Hihihi!", w = ctx.measureText(s).width + 14;
+    const s = b.hurt ? "Aduh!" : b.cast ? SKN[b.cast.k] : "Ayo hadapi aku!", w = ctx.measureText(s).width + 14;
     rr(x + 40, y - 62, w, 22, 10, "#fff");
     ctx.fillStyle = "#c62828";
     ctx.textAlign = "left";
@@ -18394,39 +18496,50 @@ function drawChest(gm) {
   ctx.fillText("✨", x + 16, y - 30 + Math.sin(tick * 0.2) * 3);
 }
 const BOSSV = {
-  1: [["w", "Ratu Jahil", "classic", "#c2185b", "#111", ["shoot"], "bubble", "slime"]],
-  2: [["m", "Raja Usil Senja", "kite", "#e64a19", "#4e342e", ["dash", "shoot"], "leaf", "slime"]],
-  3: [["w", "Ratu Dino", "forest", "#43a047", "#1b5e20", ["dash", "summon"], "leaf", "dino"]],
-  4: [["m", "Raja Pasir", "desert", "#c8a165", "#8d6e63", ["shock", "rain"], "sand", "hedge"]],
-  5: [["w", "Ratu Malam", "night", "#4a148c", "#1a0033", ["teleport", "shoot"], "star", "bat"], ["m", "Raja Kelelawar", "bat", "#311b92", "#000", ["summon", "dash"], "star", "bat"]],
-  6: [["w", "Ratu Salju", "snow", "#81d4fa", "#e1f5fe", ["shoot", "rain"], "snow", "slime"]],
-  7: [["m", "Raja Hutan", "forest", "#2e7d32", "#1b5e20", ["summon", "shock"], "leaf", "frog"]],
-  8: [["w", "Ratu Api", "fire", "#d84315", "#bf360c", ["rain", "dash"], "fire", "plant"]],
-  9: [["m", "Raja Bintang", "star", "#283593", "#0d1b4d", ["rain", "teleport"], "star", "bat"]],
-  10: [["w", "Ratu Benteng", "knight", "#ad1457", "#424242", ["shield", "shoot"], "bubble", "robot"], ["m", "Raja Benteng", "knight", "#4527a0", "#424242", ["dash", "shock"], "bubble", "robot"]],
-  11: [["w", "Ratu Mawar", "rose", "#c2185b", "#880e4f", ["shoot", "summon"], "thorn", "bee"]],
-  12: [["m", "Raja Kristal", "crystal", "#00838f", "#004d40", ["shield", "rain"], "crystal", "slime"]],
-  13: [["w", "Ratu Jamur", "mushroom", "#d32f2f", "#6d4c41", ["summon", "shoot"], "spore", "slime"]],
-  14: [["m", "Raja Bajak Laut", "pirate", "#3e2723", "#212121", ["shoot", "dash", "summon"], "cannon", "crab"]],
-  15: [["w", "Ratu Awan", "cloud", "#90caf9", "#ffffff", ["wind", "shoot"], "bubble", "bee"], ["m", "Raja Awan", "cloud", "#64b5f6", "#e3f2fd", ["wind", "rain"], "bolt", "bee"]],
-  16: [["m", "Raja Pelangi", "rainbow", "#7b1fa2", "rainbow", ["rain", "dash", "shock"], "star", "frog"]],
-  17: [["w", "Ratu Es Abadi", "ice", "#4fc3f7", "#b3e5fc", ["rain", "shield", "shoot"], "ice", "robot"]],
-  18: [["m", "Raja Kabut", "fog", "#455a64", "#263238", ["teleport", "summon", "shoot"], "fog", "ghost"]],
-  19: [["w", "Ratu Petir", "storm", "#1a237e", "#ffd600", ["rain", "dash", "teleport"], "bolt", "bee"]],
-  20: [["w", "Ratu Kabut Hitam", "dark", "#4a148c", "#120024", ["teleport", "rain", "shoot", "shield"], "fog", "ghost"], ["m", "Raja Kabut Hitam", "dark", "#1a237e", "#120024", ["dash", "shock", "summon", "wind"], "bolt", "ghost"]],
-  21: [["m", "Bayangan Raja Mainan", "knight", "#f57c00", "#3e2723", ["dash", "summon", "shoot"], "bubble", "robot"]],
-  22: [["w", "Bayangan Ratu Kristal", "crystal", "#7e57c2", "#311b92", ["teleport", "shoot", "shield"], "crystal", "slime"]],
-  23: [["m", "Bayangan Raja Angin", "kite", "#00897b", "#004d40", ["wind", "dash", "shoot"], "leaf", "bee"]],
-  24: [["w", "Bayangan Ratu Hujan", "sea", "#0288d1", "#01579b", ["rain", "shoot", "dash"], "bubble", "frog"]],
-  25: [["m", "Bayangan Raja Bulan", "star", "#90a4ae", "#263238", ["teleport", "rain", "summon"], "star", "bat"]],
-  26: [["w", "Bayangan Ratu Gurun", "desert", "#ffb300", "#6d4c41", ["shock", "shoot", "summon"], "sand", "hedge"]],
-  27: [["m", "Bayangan Raja Jam", "knight", "#5d4037", "#ffd54f", ["dash", "shield", "shock"], "bolt", "robot"]],
-  28: [["w", "Bayangan Ratu Kabut", "fog", "#607d8b", "#263238", ["teleport", "summon", "shoot"], "fog", "ghost"]],
-  29: [["m", "Bayangan Raja Badai", "storm", "#283593", "#ffd600", ["wind", "dash", "shock"], "bolt", "bee"], ["w", "Bayangan Ratu Petir", "storm", "#1a237e", "#ffd600", ["rain", "teleport", "shoot"], "bolt", "bee"]],
-  30: [["w", "Badai Kacau (Ratu)", "dark", "#311b92", "#000000", ["teleport", "rain", "shoot", "shield"], "bolt", "ghost"], ["m", "Badai Kacau (Raja)", "storm", "#1a237e", "#000000", ["dash", "shock", "summon", "wind"], "bolt", "ghost"]]
+  1: [["w", "Ular Zamrud", "classic", "#35a968", "#1b5e46", ["shoot"], "bubble", "slime", "snake", "🐍"]],
+  2: [["m", "Harimau Senja", "kite", "#e64a19", "#4e342e", ["dash", "shoot"], "leaf", "slime", "cat", "🐯"]],
+  3: [["w", "Dinosaurus Lumut", "forest", "#43a047", "#1b5e20", ["dash", "summon"], "leaf", "dino", "reptile", "🦕"]],
+  4: [["m", "Kalajengking Pasir", "desert", "#c8a165", "#8d6e63", ["shock", "rain"], "sand", "hedge", "claw", "🦂"]],
+  5: [["w", "Burung Hantu Malam", "night", "#4a148c", "#1a0033", ["teleport", "shoot"], "star", "bat", "bird", "🦉"], ["m", "Kelelawar Bayangan", "bat", "#311b92", "#000", ["summon", "dash"], "star", "bat", "bat", "🦇"]],
+  6: [["w", "Beruang Salju", "snow", "#81d4fa", "#e1f5fe", ["shoot", "rain"], "snow", "slime", "bear", "🐻‍❄️"]],
+  7: [["m", "Badak Rimba", "forest", "#2e7d32", "#1b5e20", ["summon", "shock"], "leaf", "frog", "horn", "🦏"]],
+  8: [["w", "Naga Bara", "fire", "#d84315", "#bf360c", ["rain", "dash"], "fire", "plant", "dragon", "🐉"]],
+  9: [["m", "Elang Bintang", "star", "#283593", "#0d1b4d", ["rain", "teleport"], "star", "bat", "bird", "🦅"]],
+  10: [["w", "Kura-kura Benteng", "knight", "#ad1457", "#424242", ["shield", "shoot"], "bubble", "robot", "shell", "🐢"], ["m", "Golem Besi", "knight", "#4527a0", "#424242", ["dash", "shock"], "bubble", "robot", "robot", "🤖"]],
+  11: [["w", "Lebah Mawar", "rose", "#c2185b", "#880e4f", ["shoot", "summon"], "thorn", "bee", "bug", "🐝"]],
+  12: [["m", "Buaya Kristal", "crystal", "#00838f", "#004d40", ["shield", "rain"], "crystal", "slime", "reptile", "🐊"]],
+  13: [["w", "Landak Jamur", "mushroom", "#d32f2f", "#6d4c41", ["summon", "shoot"], "spore", "slime", "spike", "🦔"]],
+  14: [["m", "Kepiting Laut", "pirate", "#3e2723", "#212121", ["shoot", "dash", "summon"], "cannon", "crab", "claw", "🦀"]],
+  15: [["w", "Kupu-kupu Awan", "cloud", "#90caf9", "#ffffff", ["wind", "shoot"], "bubble", "bee", "bug", "🦋"], ["m", "Rajawali Biru", "cloud", "#64b5f6", "#e3f2fd", ["wind", "rain"], "bolt", "bee", "bird", "🦅"]],
+  16: [["m", "Singa Pelangi", "rainbow", "#7b1fa2", "rainbow", ["rain", "dash", "shock"], "star", "frog", "cat", "🦁"]],
+  17: [["w", "Mamut Es", "ice", "#4fc3f7", "#b3e5fc", ["rain", "shield", "shoot"], "ice", "robot", "horn", "🦣"]],
+  18: [["m", "Serigala Kabut", "fog", "#455a64", "#263238", ["teleport", "summon", "shoot"], "fog", "ghost", "cat", "🐺"]],
+  19: [["w", "Cheetah Petir", "storm", "#1a237e", "#ffd600", ["rain", "dash", "teleport"], "bolt", "bee", "cat", "🐆"]],
+  20: [["w", "Laba-laba Hitam", "dark", "#4a148c", "#120024", ["teleport", "rain", "shoot", "shield"], "fog", "ghost", "bug", "🕷️"], ["m", "Gorila Gelap", "dark", "#1a237e", "#120024", ["dash", "shock", "summon", "wind"], "bolt", "ghost", "bear", "🦍"]],
+  21: [["m", "Robot Pegas", "knight", "#f57c00", "#3e2723", ["dash", "summon", "shoot"], "bubble", "robot", "robot", "🤖"]],
+  22: [["w", "Rubah Kristal", "crystal", "#7e57c2", "#311b92", ["teleport", "shoot", "shield"], "crystal", "slime", "cat", "🦊"]],
+  23: [["m", "Kuda Angin", "kite", "#00897b", "#004d40", ["wind", "dash", "shoot"], "leaf", "bee", "horn", "🐎"]],
+  24: [["w", "Katak Hujan", "sea", "#0288d1", "#01579b", ["rain", "shoot", "dash"], "bubble", "frog", "bear", "🐸"]],
+  25: [["m", "Burung Hantu Bulan", "star", "#90a4ae", "#263238", ["teleport", "rain", "summon"], "star", "bat", "bird", "🦉"]],
+  26: [["w", "Unta Gurun", "desert", "#ffb300", "#6d4c41", ["shock", "shoot", "summon"], "sand", "hedge", "horn", "🐪"]],
+  27: [["m", "Kumbang Jam", "knight", "#5d4037", "#ffd54f", ["dash", "shield", "shock"], "bolt", "robot", "shell", "🪲"]],
+  28: [["w", "Gurita Kabut", "fog", "#607d8b", "#263238", ["teleport", "summon", "shoot"], "fog", "ghost", "octo", "🐙"]],
+  29: [["m", "Griffin Badai", "storm", "#283593", "#ffd600", ["wind", "dash", "shock"], "bolt", "bee", "dragon", "🦅"], ["w", "Naga Petir", "storm", "#1a237e", "#ffd600", ["rain", "teleport", "shoot"], "bolt", "bee", "dragon", "🐲"]],
+  30: [["w", "Hidra Kegelapan", "dark", "#311b92", "#000000", ["teleport", "rain", "shoot", "shield"], "bolt", "ghost", "hydra", "🐲"], ["m", "Phoenix Pelangi", "storm", "#1a237e", "#000000", ["dash", "shock", "summon", "wind"], "bolt", "ghost", "bird", "🔥"]]
 };
 const SKN = { shoot: "Lemparan Sihir!", rain: "Hujan Serangan!", dash: "Terjangan Kilat!", shock: "Hentakan Gempa!", summon: "Panggil Anak Buah!", shield: "Perisai Sihir!", teleport: "Menghilang!", wind: "Angin Topan!" };
-function applyBossV(b, v) {
+// Peran cerita (f) dan urutan ID multiplayer tidak berubah. Bentuk dan statistik murni milik penjaga.
+const BOSS_TRAITS = {
+  snake: [.98, .88, 1.16, 1.12, 1.12], cat: [1.18, .9, 1.08, .94, 1.08],
+  reptile: [.92, 1.07, 1.10, 1.04, 1.12], claw: [1.03, 1.03, 1.04, 1.06, 1.02],
+  bird: [1.12, .92, 1.14, .97, 1.18], bat: [1.05, .88, 1.10, 1.02, 1.14],
+  bear: [.86, 1.12, 1.06, 1.12, .90], horn: [.95, 1.10, .96, 1.12, .98],
+  dragon: [1.08, 1.08, .93, .98, 1.02], shell: [.80, 1.15, 1.12, 1.16, .86],
+  robot: [.93, 1.10, .98, 1.1, .96], bug: [1.09, .95, 1.04, 1.04, 1.05],
+  spike: [.90, 1.05, 1.08, 1.10, .95], octo: [.95, 1.06, 1.06, 1.04, 1.02],
+  hydra: [1.12, 1.16, .95, .98, .98]
+};
+function applyBossV(b, v, n = level, i = 0, count = 1) {
   b.name = v[1];
   b.form = v[2];
   b.col = v[3];
@@ -18434,7 +18547,17 @@ function applyBossV(b, v) {
   b.sk = v[5];
   b.pj = v[6];
   b.mn = v[7];
-  b.cd = BOSSCD() + 60;
+  b.species = v[8] || "snake";
+  b.symbol = v[9] || "🐍";
+  const [speed, stamina, cooldown, warning, jump] = BOSS_TRAITS[b.species];
+  const progress = Math.max(0, Math.min(1, (n - 1) / 29));
+  b.speedFactor = speed;
+  b.cooldownFactor = cooldown;
+  b.warningFactor = warning;
+  b.jumpFactor = jump;
+  // Pairs are individually weaker than solitary bosses; final encounter still climbs.
+  b.max = b.hp = Math.max(3, Math.round((3 + 6 * progress) * stamina * (count > 1 ? .84 : 1)));
+  b.cd = Math.round(BOSSCD() * cooldown) + 60 + i * 70;
   b.cast = null;
   b.shield = 0;
   b.alpha = 1;
@@ -18452,7 +18575,7 @@ function bossSkills(b) {
   if (!b.cast) {
     if (b.wc) {
       b.wc = 0;
-      b.cd = BOSSCD();
+      b.cd = Math.max(48, Math.round(BOSSCD() * (b.cooldownFactor || 1)));
     }
     if (--b.cd <= 0 && b.ground) {
       const ns = Math.min(b.sk.length, 1 + Math.floor((level - 1) / 7)), pool = b.sk.slice(0, ns).filter((k2) => {
@@ -18467,7 +18590,7 @@ function bossSkills(b) {
       const k = (pool.length ? pool : b.sk.slice(0, ns))[Math.floor(Math.random() * (pool.length || ns))];
       b.lastK = k;
       b.wc = 1;
-      b.cast = { k, t: 0, tel: Math.round(42 - f * 20) };
+      b.cast = { k, t: 0, tel: Math.max(23, Math.round((42 - f * 20) * (b.warningFactor || 1))) };
       parts.push({ k: "txt", s: "⚠️ " + b.name.split(" ")[0] + ": " + SKN[k], x: b.x + 30, y: b.y - 56, life: 70 });
       try {
         snd(220, 0.3, "sawtooth", 300);
