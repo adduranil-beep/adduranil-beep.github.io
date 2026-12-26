@@ -13,8 +13,9 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
-import android.view.WindowInsets;
-import android.view.WindowInsetsController;
+import android.view.ViewGroup;
+import android.webkit.RenderProcessGoneDetail;
+import android.webkit.WebResourceError;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -44,25 +45,69 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
-        immersive();
-        if (saved != null) {
-            String previous = saved.getString("screen");
-            if (local(Uri.parse(previous == null ? "" : previous))) { launch(previous); return; }
-        }
-        home();
+        // Do not enter immersive mode or construct WebView before the launcher is visible.
+        // Always reopen the launcher after process restoration; saved game data stays local.
+        try { home(); }
+        catch (RuntimeException | LinkageError failure) { showStartupFailure("Menu", failure); }
     }
-    @Override public void onWindowFocusChanged(boolean focus) { super.onWindowFocusChanged(focus); if (focus) immersive(); }
-    @Override public void onConfigurationChanged(Configuration c) { super.onConfigurationChanged(c); immersive(); }
-    @Override protected void onSaveInstanceState(Bundle out) { if (current != null) out.putString("screen", current); super.onSaveInstanceState(out); }
+    @Override public void onWindowFocusChanged(boolean focus) {
+        super.onWindowFocusChanged(focus);
+        if (focus && game != null) immersive();
+    }
+    @Override public void onConfigurationChanged(Configuration c) {
+        super.onConfigurationChanged(c);
+        if (game != null) immersive();
+    }
 
     private void immersive() {
-        if (android.os.Build.VERSION.SDK_INT >= 30) {
-            WindowInsetsController insets = getWindow().getInsetsController();
-            if (insets != null) {
-                insets.hide(WindowInsets.Type.systemBars());
-                insets.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        if (game == null) return;
+        // Best-effort fullscreen only after WebView is attached. No startup-critical
+        // WindowInsetsController access; OEM implementations can reject early calls.
+        try {
+            getWindow().getDecorView().setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION |
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_LAYOUT_STABLE |
+                View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
+        } catch (RuntimeException | LinkageError ignored) { }
+    }
+    private void resetSystemBars() {
+        try { getWindow().getDecorView().setSystemUiVisibility(0); }
+        catch (RuntimeException | LinkageError ignored) { }
+    }
+    private void releaseGame() {
+        WebView previous = game;
+        game = null;
+        if (previous == null) return;
+        try {
+            if (previous.getParent() instanceof ViewGroup) ((ViewGroup)previous.getParent()).removeView(previous);
+            previous.stopLoading();
+            previous.destroy();
+        } catch (RuntimeException | LinkageError ignored) { }
+    }
+    private void showStartupFailure(String phase, Throwable failure) {
+        releaseGame(); current = null; resetSystemBars();
+        // Display only exception class and app source line; no contacts, device IDs or logs.
+        String line = "";
+        for (StackTraceElement f : failure.getStackTrace()) {
+            if (f.getClassName().startsWith("id.sofiaali.games")) {
+                line = " (" + f.getMethodName() + ":" + f.getLineNumber() + ")"; break;
             }
-        } else getWindow().getDecorView().setSystemUiVisibility(5894);
+        }
+        LinearLayout fallback = new LinearLayout(this);
+        fallback.setOrientation(LinearLayout.VERTICAL);
+        fallback.setPadding(dp(24), dp(24), dp(24), dp(24));
+        TextView reason = new TextView(this);
+        reason.setText("Sofia & Ali: " + phase + " tidak dapat dibuka.\n" +
+            failure.getClass().getSimpleName() + line +
+            "\nKirim tangkapan layar kode ini kepada Abi.");
+        reason.setTextSize(18); fallback.addView(reason);
+        Button retry = new Button(this); retry.setText("Coba menu lagi");
+        retry.setOnClickListener(new View.OnClickListener(){public void onClick(View view){
+            try { home(); } catch(RuntimeException | LinkageError e){showStartupFailure("Menu",e);}
+        }}); fallback.addView(retry);
+        Button online = new Button(this); online.setText("Buka versi web");
+        online.setOnClickListener(new View.OnClickListener(){public void onClick(View view){openOnline();}});
+        fallback.addView(online); setContentView(fallback);
     }
     private int dp(int n) { return Math.round(n * getResources().getDisplayMetrics().density); }
     private GradientDrawable paint(int start, int end, int corner) {
@@ -84,7 +129,7 @@ public final class MainActivity extends Activity {
         p.setMargins(0,dp(margin),0,0); v.addView(child,p);
     }
     private void home() {
-        if (game != null) {game.stopLoading();game.destroy();game=null;}
+        releaseGame(); resetSystemBars();
         current = null;
         ScrollView scroll = new ScrollView(this);scroll.setFillViewport(true);
         scroll.setBackground(paint(0xff101a35,0xff314d81,0));
@@ -99,7 +144,7 @@ public final class MainActivity extends Activity {
         add(content,label("Main sendiri tanpa internet. Progres tersimpan di aplikasi ini.",13,0xffd2e3ff,Typeface.NORMAL),14);
         add(content,card("🌐  Buka versi web online",0xff3a776d,new View.OnClickListener(){public void onClick(View v){openOnline();}}),12);
         add(content,label("Versi web membuka browser, bukan ruang permainan offline.",12,0xffd2e3ff,Typeface.NORMAL),6);
-        setContentView(scroll); immersive();
+        setContentView(scroll);
     }
     private void openOnline() {
         try { startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ONLINE))); }
@@ -170,8 +215,12 @@ public final class MainActivity extends Activity {
         @Override public void close() throws IOException {in.close();}
     }
     private void launch(String url) {
+        try { launchGame(url); }
+        catch(RuntimeException | LinkageError failure){showStartupFailure("Game",failure);}
+    }
+    private void launchGame(String url) {
         if(!local(Uri.parse(url)))return;
-        if(game!=null){game.destroy();game=null;}
+        releaseGame();
         current=url;game=new WebView(this);game.setBackgroundColor(0xff101a35);
         WebSettings s=game.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setAllowFileAccessFromFileURLs(false);
@@ -184,9 +233,16 @@ public final class MainActivity extends Activity {
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){
                 Uri uri=req.getUrl();return assetPath(uri)==null || !req.isForMainFrame();
             }
-            @Override public void onPageFinished(WebView view,String url){if(local(Uri.parse(url)))current=url;immersive();}
+            @Override public void onPageFinished(WebView view,String url){if(game==view&&local(Uri.parse(url)))current=url;}
+            @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail) {
+                if(game==view) { releaseGame(); showStartupFailure("WebView",new IllegalStateException("Renderer stopped")); }
+                return true;
+            }
+            @Override public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                if(game==view&&request.isForMainFrame()) showStartupFailure("Halaman game",new IllegalStateException("Local page unavailable"));
+            }
         });
-        setContentView(game);game.loadUrl(url);immersive();
+        setContentView(game);game.loadUrl(url);game.post(new Runnable(){public void run(){immersive();}});
     }
     @Override public void onBackPressed() {
         if(game==null){super.onBackPressed();return;}
@@ -198,7 +254,7 @@ public final class MainActivity extends Activity {
                 g.evaluateJavascript("try{if(typeof gameSave==='function'&&state!=='title'){gameSave(true)}else if(typeof save==='function'&&state==='map'&&!busy){save()}}catch(e){}",new android.webkit.ValueCallback<String>(){public void onReceiveValue(String ignored){home();}});
             }}).show();
     }
-    @Override protected void onPause(){if(game!=null)game.onPause();super.onPause();}
-    @Override protected void onResume(){super.onResume();if(game!=null)game.onResume();immersive();}
-    @Override protected void onDestroy(){if(game!=null){game.destroy();game=null;}super.onDestroy();}
+    @Override protected void onPause(){try{if(game!=null)game.onPause();}catch(RuntimeException ignored){}super.onPause();}
+    @Override protected void onResume(){super.onResume();try{if(game!=null)game.onResume();}catch(RuntimeException ignored){}}
+    @Override protected void onDestroy(){releaseGame();super.onDestroy();}
 }
