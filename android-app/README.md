@@ -12,3 +12,5 @@ Versi 1.1 (versionCode 2): tanda tangan v1/v2/v3, resources.arsc disimpan tanpa 
 Versi 1.2 (versionCode 3): launcher tidak menjalankan immersive/WebView sebelum siap. WebView dibuka setelah tombol game ditekan; renderer/main-frame error kembali ke layar diagnostik lokal. Tidak mencatat data pribadi dan tidak mereset simpanan.
 
 Versi 1.3: aset game grafis lanjutan dikemas dalam APK. Perbaikan startup/diagnostik versi 1.2 dipertahankan.
+
+Versi 1.4 (versionCode 5): peningkatan animasi, suasana dunia dan efek visual kedua game. Launcher dan diagnostik lokal tetap sama; uji fisik Android masih diperlukan.
