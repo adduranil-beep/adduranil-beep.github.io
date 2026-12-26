@@ -500,6 +500,25 @@ body.ingame .hmLogo,body.ingame .hmL2,body.ingame .hmL2 i,body.ingame #hmPlay::a
 .axTm{margin-left:4px;min-width:0}.axTm b{display:block;font-size:14px;white-space:nowrap}.axTm small{font-size:12px;opacity:.9;white-space:nowrap}
 @media (max-width:380px){.axTm b{font-size:12px}.axB{width:36px;height:36px;font-size:15px}}
 @media (orientation:landscape) and (max-height:500px){.axOv .albCap{bottom:calc(64px + env(safe-area-inset-bottom));left:auto;right:10px;max-width:46%;transform:none}.axCh{top:calc(58px + env(safe-area-inset-top));left:auto;right:12px;transform:none}.axOv .albPh img{left:3%;max-width:50%;max-height:72%;top:13%}.axOv .albCap{max-width:44%}.axCtl{left:10px!important;transform:none!important;bottom:8px!important;max-width:48%}.axTm b{font-size:12px}.axB{width:34px;height:34px;font-size:14px}}
+/* Penyempurnaan visual: tetap memakai susunan dan kontrol asli. */
+.hmPill,.hmIco,.hmNav button,.hmLv select{border-color:#fff9;box-shadow:inset 0 1px 0 #fff5,0 4px 0 #16123e88,0 6px 15px #130d3350}
+.hmPill,.hmLv select{background:linear-gradient(155deg,#382b79,#1b204f)}
+#title .card{border-color:#fff9;box-shadow:inset 0 1px 0 white,0 7px 0 #ac620b,0 12px 28px #18123d70}
+#title .card[data-hero=boy]{box-shadow:inset 0 1px 0 white,0 7px 0 #1557a5,0 12px 28px #18123d70}
+#title .card.on{border-color:#ffe58a}
+.hmNews{background:linear-gradient(145deg,#ffefb3,#ffb45e);color:#65330e;border-color:#fff9}
+#hmPlay{background:linear-gradient(165deg,#9df5ac 0%,#35b968 38%,#137a58 100%);border-color:#d2ffe2;box-shadow:inset 0 2px 0 #fff7,0 7px 0 #105f41,0 10px 26px #0b432d70}
+.ctrl .btn,#sw,#pskB,#pskSel{border-color:#f6faffc9;box-shadow:inset 0 2px 0 #ffffff54,0 5px 0 #111e42a0,0 8px 18px #111e4250;text-shadow:0 2px 2px #18233d99}
+.ctrl .btn{background:linear-gradient(150deg,#7389b8b8,#223251d6)}
+.ctrl .btn.on{background:linear-gradient(150deg,#b4ddff,#426fc3)}
+.ctrl #jump{background:linear-gradient(155deg,#ff8a86e6,#b92e60e6)}
+#sw{background:linear-gradient(145deg,#bba2ffd9,#5433a0dd)}
+#pskB{background:linear-gradient(150deg,#ffe37ed9,#c8790fdd)}
+#dlg,.pfBox{box-shadow:0 8px 30px #17133380}
+#title button:focus-visible,#title select:focus-visible,.ctrl .btn:focus-visible{outline:3px solid #fff3a6;outline-offset:3px}
+@media (prefers-reduced-motion:reduce){
+  .hmLogo,.hmL2 span,.hmL2 i,.hmRib,.hmPick,#hmPlay::after,#title .cGlow{animation:none!important}
+}
 </style>
 </head>
 <body>
@@ -3179,6 +3198,12 @@ function f3Start() {
     R.shadowMap.enabled = true;
     R.shadowMap.type = T3.PCFSoftShadowMap;
   }
+  // Preserve the old-device path, improve color-space and highlights in the 3D arena.
+  if (!OLDDEV && T3.sRGBEncoding !== undefined) {
+    R.outputEncoding = T3.sRGBEncoding;
+    R.toneMapping = T3.ACESFilmicToneMapping;
+    R.toneMappingExposure = 1.12;
+  }
   const S = new T3.Scene();
   S.background = new T3.Color(A.sky);
   S.fog = new T3.Fog(A.fog, 16, 42);
@@ -3201,6 +3226,11 @@ function f3Start() {
   const rl = new T3.DirectionalLight(A.deco, 0.55);
   rl.position.set(-6, 6, -9);
   S.add(rl);
+  if (!OLDDEV) {
+    const fill = new T3.DirectionalLight(0xaadfff, 0.28);
+    fill.position.set(-8, 4, 6);
+    S.add(fill);
+  }
   const fl = new T3.Mesh(new T3.CylinderGeometry(11, 11.6, 0.6, 48), f3Real("ground", A.floor, [7, 7]));
   fl.position.y = -0.3;
   fl.receiveShadow = true;
@@ -20589,6 +20619,36 @@ const THEMES = [
   ["#120024", "#4a148c", "#37474f"]
 ];
 const LNAMES = ["Padang Rumput", "Senja Merah", "Lembah Dinosaurus", "Gurun Pasir", "Malam Ungu", "Negeri Salju", "Hutan Hijau", "Gunung Api", "Langit Bintang", "Benteng Ratu", "Kebun Bunga", "Danau Kristal", "Hutan Jamur", "Pulau Bajak Laut", "Kota Awan", "Lembah Pelangi", "Gua Es Abadi", "Rawa Kabut", "Jembatan Petir", "Istana Kabut Jahil", "Pabrik Mainan Ajaib", "Gua Kristal Gelap", "Tebing Angin Kencang", "Hutan Hujan Licin", "Bulan Perak", "Kuil Duri Berirama", "Kota Jam Raksasa", "Lembah Kabut Tebal", "Gunung Badai", "Benteng Badai Kacau"];
+let GRAPHIC_COIN = null;
+function graphicCoin(x, y, w) {
+  if (!GRAPHIC_COIN) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 48;
+    const z = c.getContext("2d");
+    const g = z.createLinearGradient(8, 4, 38, 44);
+    g.addColorStop(0, "#fff6af");
+    g.addColorStop(.25, "#ffda49");
+    g.addColorStop(.66, "#ffbb17");
+    g.addColorStop(1, "#b56a08");
+    z.beginPath(); z.arc(24, 24, 22, 0, Math.PI * 2);
+    z.fillStyle = g; z.fill();
+    z.strokeStyle = "#bc7714"; z.lineWidth = 2; z.stroke();
+    z.beginPath(); z.arc(24, 24, 16, 0, Math.PI * 2);
+    z.strokeStyle = "#ffed87"; z.lineWidth = 2; z.stroke();
+    z.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 5 : 11;
+      const px = 24 + Math.cos(a) * r, py = 24 + Math.sin(a) * r;
+      i ? z.lineTo(px, py) : z.moveTo(px, py);
+    }
+    z.closePath(); z.fillStyle = "#a86608"; z.fill();
+    z.strokeStyle = "#fff3a3"; z.lineWidth = 1.5; z.stroke();
+    z.beginPath(); z.arc(24, 24, 19, Math.PI * 1.08, Math.PI * 1.8);
+    z.strokeStyle = "#fffbdc"; z.lineWidth = 2.5; z.stroke();
+    GRAPHIC_COIN = c;
+  }
+  ctx.drawImage(GRAPHIC_COIN, x - w, y - 12, 2 * w, 24);
+}
 function draw() {
   if (state == "fwd" && FW) {
     fwDraw();
@@ -20797,6 +20857,18 @@ function draw() {
       ctx.fill();
     }
   }
+  if (!room && GFX.hi && !LOWFX) {
+    const F = LVFX[level] || LVFX[1], tint = F.tod == "night" ? "94,111,177" : F.tod == "sunset" ? "255,201,172" : "232,250,249";
+    let mist = GRC.get("graphics-mist-" + tint);
+    if (!mist) {
+      mist = ctx.createLinearGradient(0, 250, 0, 438);
+      mist.addColorStop(0, "rgba(" + tint + ",0)");
+      mist.addColorStop(.68, "rgba(" + tint + ",.18)");
+      mist.addColorStop(1, "rgba(" + tint + ",0)");
+      GRC.set("graphics-mist-" + tint, mist);
+    }
+    ctx.save(); ctx.fillStyle = mist; ctx.fillRect(0, 250, VW, 188); ctx.restore();
+  }
   ctx.save();
   ctx.translate(-Math.round(cam) + (shakeT ? (Math.random() - 0.5) * shakeT * 0.8 : 0), shakeT ? (Math.random() - 0.5) * shakeT * 0.6 : 0);
   const x0 = Math.max(0, Math.floor(cam / T)), x1 = Math.min(W, x0 + Math.ceil(VW / T) + 2);
@@ -20825,6 +20897,20 @@ function draw() {
       if (dy) ctx.translate(0, dy);
       drawTile(t, tx * T, ty * T, tx, ty);
       matPass(t, tx * T, ty * T, tx, ty);
+      if (t == 1 && !room && (!G[ty - 1] || G[ty - 1][tx] != 1) && groundStyle(tx) == "grass") {
+        const px = tx * T, py = ty * T;
+        ctx.save();
+        ctx.strokeStyle = "rgba(224,255,146,.72)";
+        ctx.lineWidth = 1.3;
+        for (let k = 0; k < 4; k++) {
+          const gx = px + 4 + k * 8;
+          ctx.beginPath();
+          ctx.moveTo(gx, py + 4);
+          ctx.quadraticCurveTo(gx - 1, py + 1, gx + (k % 2 ? 2 : -2), py + 1);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
       if (t != 15 && t != 17 && t < 30) {
         ctx.fillStyle = "rgba(255,255,255,.12)";
         ctx.fillRect(tx * T, ty * T, T, 2);
@@ -20865,14 +20951,7 @@ function draw() {
   for (const c of coins) {
     if (c.x < CL || c.x > CR) continue;
     const w = Math.abs(Math.cos(c.t)) * 10 + 2;
-    ctx.fillStyle = "#ffd600";
-    ctx.beginPath();
-    ctx.ellipse(c.x, c.y, w, 12, 0, 0, 7);
-    ctx.fill();
-    ctx.fillStyle = "#ffab00";
-    ctx.beginPath();
-    ctx.ellipse(c.x, c.y, w * 0.5, 7, 0, 0, 7);
-    ctx.fill();
+    graphicCoin(c.x, c.y, w);
   }
   for (const k of keys) {
     if (k.got) continue;
@@ -21141,16 +21220,21 @@ function draw() {
     ctx.textAlign = "left";
   }
   const _mctx = hudBegin();
-  rr(8, 8, VW - 16, 34, 10, "#00000055");
+  const hudShade = ctx.createLinearGradient(0, 8, 0, 42);
+  hudShade.addColorStop(0, "rgba(39,50,87,.9)");
+  hudShade.addColorStop(1, "rgba(20,26,51,.94)");
+  rr(8, 8, VW - 16, 34, 10, hudShade);
+  ctx.save();
+  ctx.strokeStyle = "rgba(237,245,255,.65)";
+  ctx.lineWidth = 1.2;
+  ctx.beginPath(); ctx.roundRect(8.6, 8.6, VW - 17.2, 32.8, 10); ctx.stroke();
+  ctx.restore();
   ctx.font = "bold 17px Fredoka";
   ctx.textAlign = "left";
   ctx.fillStyle = "#fff";
   drawFace(face[hero], 28, 25, 24, "#fff");
   ctx.fillText("× " + lives, 46, 31);
-  ctx.fillStyle = "#ffd600";
-  ctx.beginPath();
-  ctx.arc(110, 25, 8, 0, 7);
-  ctx.fill();
+  graphicCoin(110, 25, 8);
   ctx.fillStyle = "#fff";
   ctx.fillText("× " + coinN, 124, 31);
   if (P.shield > 0) {
@@ -21523,10 +21607,10 @@ function hmBgLoop(ts) {
   x.setTransform(dpr, 0, 0, dpr, 0, 0);
   const t = B.t += 1;
   const g = x.createLinearGradient(0, 0, 0, H2);
-  g.addColorStop(0, "#3949ab");
-  g.addColorStop(0.45, "#7e57c2");
-  g.addColorStop(0.8, "#ff8a65");
-  g.addColorStop(1, "#ffcc80");
+  g.addColorStop(0, "#172b66");
+  g.addColorStop(0.42, "#5266b5");
+  g.addColorStop(0.76, "#d581a1");
+  g.addColorStop(1, "#ffd69b");
   x.fillStyle = g;
   x.fillRect(0, 0, W2, H2);
   for (const s of B.stars) {
