@@ -3,6 +3,8 @@
 Satu APK dengan menu dua game. Platformer 30 level dan RPG 20 level dikemas dari checkout GitHub yang sama; file game web di root tidak diubah. Pemain dapat berpindah lewat portal atau tombol kembali, dan simpanan localStorage memakai origin lokal tetap. Simpanan dari browser bukan dimigrasikan ke APK. Multiplayer publik tersedia melalui pilihan web online di browser; APK offline tidak memiliki izin internet/mikrofon atau jembatan JavaScript.
 
 - Paket: `id.sofiaali.games`, min Android 7 / API 24, target API 35.
-- `prepare_assets.py` hanya menyesuaikan navigasi portal dan sumber Three.js lokal dari aset repo; foto, audio asli milik proyek, simpanan dan gameplay tidak direkonstruksi.
-- `build.sh` memerlukan Android build-tools (aapt2, d8, zipalign, apksigner), android.jar API 35, Java, ECJ jar serta keystore pribadi alias `sofia-ali`. Set variabel sebagaimana ditunjukkan di awal script. Keystore/password tidak boleh dikomit.
+- `prepare_assets.py` hanya menyesuaikan navigasi portal dan sumber Three.js lokal dari aset repo; foto, simpanan dan gameplay tidak diubah. Edisi 1.1 mengompresi audio asli milik proyek menjadi 64 kbps agar paket lebih kecil, tanpa mengubah lagu di web.
+- `build.sh` memerlukan Android build-tools (aapt2, d8, zipalign, apksigner), android.jar API 35, Java, ECJ jar, FFmpeg serta keystore pribadi alias `sofia-ali`. Set variabel sebagaimana ditunjukkan di awal script. Keystore/password tidak boleh dikomit.
 - Gunakan keystore yang sama dan naikkan versionCode untuk versi APK berikutnya.
+
+Versi 1.1 (versionCode 2): tanda tangan v1/v2/v3, resources.arsc disimpan tanpa kompresi dan dialign, package ID dan kunci penandatanganan tetap sama. APK dapat diperiksa dengan apksigner; instalasi fisik tetap memerlukan tes perangkat.
