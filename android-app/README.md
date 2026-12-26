@@ -14,3 +14,5 @@ Versi 1.2 (versionCode 3): launcher tidak menjalankan immersive/WebView sebelum 
 Versi 1.3: aset game grafis lanjutan dikemas dalam APK. Perbaikan startup/diagnostik versi 1.2 dipertahankan.
 
 Versi 1.4 (versionCode 5): peningkatan animasi, suasana dunia dan efek visual kedua game. Launcher dan diagnostik lokal tetap sama; uji fisik Android masih diperlukan.
+
+Versi 1.5 (versionCode 6): latar sinematik dengan lapisan animasi khas setiap daerah. Launcher dan diagnostik lokal tetap sama; uji fisik Android masih diperlukan.
