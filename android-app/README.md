@@ -8,3 +8,7 @@ Satu APK dengan menu dua game. Platformer 30 level dan RPG 20 level dikemas dari
 - Gunakan keystore yang sama dan naikkan versionCode untuk versi APK berikutnya.
 
 Versi 1.1 (versionCode 2): tanda tangan v1/v2/v3, resources.arsc disimpan tanpa kompresi dan dialign, package ID dan kunci penandatanganan tetap sama. APK dapat diperiksa dengan apksigner; instalasi fisik tetap memerlukan tes perangkat.
+
+Versi 1.2 (versionCode 3): launcher tidak menjalankan immersive/WebView sebelum siap. WebView dibuka setelah tombol game ditekan; renderer/main-frame error kembali ke layar diagnostik lokal. Tidak mencatat data pribadi dan tidak mereset simpanan.
+
+Versi 1.3: aset game grafis lanjutan dikemas dalam APK. Perbaikan startup/diagnostik versi 1.2 dipertahankan.
