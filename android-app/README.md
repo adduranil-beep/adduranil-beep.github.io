@@ -22,3 +22,5 @@ Versi 1.6 (versionCode 7): tantangan lari tiga dunia, dua portal wajib, enam pen
 Versi 1.7 (versionCode 8): tampilan lari responsif, HUD terpisah di HP tegak, portal lebih jelas, pencahayaan dan animasi bencana, serta tombol jeda. Mekanisme rute dan simpanan tidak berubah.
 
 Versi 1.8 (versionCode 9): karakter lari dengan sendi, tekstur volumetrik, kostum dan peliharaan asli; pencahayaan karakter Platformer serta sendi dan animasi karakter RPG lebih hidup. Simpanan tetap sama.
+
+Versi 1.9 (versionCode 10): peningkatan visual seluruh petualangan Platformer dan Legenda RPG, tidak terbatas pada tantangan lari. Mekanisme dan simpanan tetap sama.
