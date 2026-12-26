@@ -24,3 +24,5 @@ Versi 1.7 (versionCode 8): tampilan lari responsif, HUD terpisah di HP tegak, po
 Versi 1.8 (versionCode 9): karakter lari dengan sendi, tekstur volumetrik, kostum dan peliharaan asli; pencahayaan karakter Platformer serta sendi dan animasi karakter RPG lebih hidup. Simpanan tetap sama.
 
 Versi 1.9 (versionCode 10): peningkatan visual seluruh petualangan Platformer dan Legenda RPG, tidak terbatas pada tantangan lari. Mekanisme dan simpanan tetap sama.
+
+Versi 2.0 (versionCode 11): karakter manusia dan hewan memiliki bentuk, detail material, serta rig animasi lebih natural di Platformer dan Legenda RPG. Mekanisme, data simpanan, foto dan audio tetap sama.
