@@ -350,6 +350,37 @@ const ENEMY={
  kwasp:{name:'Raja Tawon',hp:90,atk:10,def:3,exp:65,coin:60,draw:'bee',col:'#ff6d00',big:1,crown:1,boss:1},
  kstar:{name:'Naga Bintang',hp:95,atk:10,def:4,exp:70,coin:65,draw:'dragon',col:'#651fff',big:1,crown:1,boss:1},
  shadow:{name:'Raja Bayangan',hp:110,atk:10,def:4,exp:150,coin:150,draw:'shadow',col:'#1a0f3c',boss:1,final:1}};
+
+// Penjaga wilayah: ID unik per level, tanpa mengubah ID pintu g0..g19
+// Bentuk, HP dasar, ATK, DEF, peluang jurus, jurus khas dan taktik berbeda.
+const GUARDIANS=[
+ ['Ular Lumut','snake',null,'#6ca83a',52,7,1,.25,'poison','Lilitan Lumut',['poison']],
+ ['Ratu Lebah','bee',null,'#ffb300',58,8,2,.31,'stun','Dengung Madu',['stun','strong']],
+ ['Harimau Rimba','beast','harimau','#ef9b39',65,9,2,.34,'strong','Terkaman Belang',['strong','stun']],
+ ['Gurita Ombak','beast','gurita','#f5747f',71,8,3,.36,'multi','Delapan Lengan',['multi','guard']],
+ ['Kalajengking Pasir','scorpion',null,'#b87638',73,9,4,.38,'poison','Sengat Pasir',['poison','guard']],
+ ['Golem Kristal','golem',null,'#4dd0e1',84,8,5,.39,'guard','Perisai Kristal',['guard','strong']],
+ ['Rusa Salju','beast','rusa','#c0dcf4',78,10,3,.40,'heal','Embun Salju',['heal','stun']],
+ ['Katak Rawa','beast','katak','#5eae61',87,9,3,.41,'drain','Lidah Lumut',['drain','poison']],
+ ['Naga Api','dragon',null,'#e53935',90,10,3,.43,'multi','Hembusan Api',['multi','enrage']],
+ ['Singa Istana','beast','singa','#ffb74d',80,9,4,.44,'strong','Auman Istana',['strong','guard','stun']],
+ ['Panda Bambu','beast','panda','#f5f5f5',96,9,5,.45,'guard','Benteng Bambu',['guard','heal','strong']],
+ ['Kura Teratai','beast','kura','#4b9c77',100,9,6,.45,'heal','Mata Air Teratai',['heal','guard','multi']],
+ ['Ratu Jeli','slime',null,'#ec407a',95,10,4,.46,'stun','Jeli Lengket',['stun','drain','heal']],
+ ['Raja Jamur','mush',null,'#7e57c2',104,10,4,.47,'poison','Spora Mengantuk',['poison','stun','heal']],
+ ['Lumba Bajak Laut','beast','lumba','#4fc3f7',101,11,4,.48,'multi','Ombak Kapten',['multi','stun','guard']],
+ ['Barong Kuil','beast','barong','#ef483d',112,11,5,.49,'guard','Tameng Barong',['guard','strong','enrage']],
+ ['Pegasus Awan','beast','pegasus','#fafafa',108,12,4,.50,'multi','Putaran Awan',['multi','heal','stun']],
+ ['Elang Senja','beast','elang','#c98b4a',112,12,4,.51,'strong','Sambaran Senja',['strong','stun','enrage']],
+ ['Garuda Bintang','beast','garuda','#ffc947',120,12,5,.53,'enrage','Cahaya Bintang',['enrage','multi','guard']],
+ ['Raja Bayangan','beast','rubah9','#b388ff',135,13,6,.55,'drain','Ilusi Sembilan Ekor',['drain','stun','multi','enrage']]
+];
+GUARDIANS.forEach((a,L)=>{const [name,draw,mk,col,hp,atk,def,skp,signature,signatureName,sk]=a;
+ const old=ENEMY[THEMES[L].gd.k],key='guardian'+L;
+ ENEMY[key]={...old,name,draw,mk,col,hp,atk,def,skp,signature,signatureName,sk,big:1,crown:0,boss:1,final:L===19,guardian:L,face:null};
+ THEMES[L].gd={k:key,name};
+});
+
 const PETS={
  kucing:{name:'Kucing Oyen',em:'🐱',col:'#ff9800',ear:'tri',sk:'atk',sn:'Cakaran Lucu',desc:'menyerang satu musuh'},
  anjing:{name:'Anjing Cokelat',em:'🐶',col:'#a1887f',ear:'flop',sk:'atk2',sn:'Gigitan Gemas',desc:'serangan kuat'},
@@ -562,8 +593,8 @@ function drawMini(){const mp=M();if(!mp||TH().castle)return;const key=G.L+'|'+wi
 
 // ---------- longer story: mid-level beats & lore ----------
 const STB={
- 0:[[['girl','Dik, lihat! Sumur desa mengeluarkan gelembung jeli hijau!'],['boy','Ihh, lengket! Pasti Raja Slime sembunyi di ujung jalan.'],[null,'Warga desa berkumpul dan menatap penuh harap kepada kedua bersaudara itu.']],
-    [['boy','Kak, kincir angin berhenti berputar... anginnya juga diambil?'],['girl','Kita kalahkan Raja Slime dulu. Setelah itu semua pasti kembali normal!']]],
+ 0:[[['girl','Dik, lihat! Sumur desa mengeluarkan gelembung jeli hijau!'],['boy','Ihh, lengket! Pasti Ular Lumut sembunyi di ujung jalan.'],[null,'Warga desa berkumpul dan menatap penuh harap kepada kedua bersaudara itu.']],
+    [['boy','Kak, kincir angin berhenti berputar... anginnya juga diambil?'],['girl','Kita kalahkan Ular Lumut dulu. Setelah itu semua pasti kembali normal!']]],
  1:[[[null,'Bunga-bunga yang pucat menunduk sedih. Lebah-lebah terbang tanpa arah.'],['girl','Kasihan... mereka seperti kehilangan lagu.'],['boy','Ayo kita kembalikan warnanya, Kak!']],
     [['boy','Ada madu yang bercahaya di sarang itu!'],['girl','Itu madu ajaib Ratu Lebah. Kalau sihirnya hilang, madunya akan manis lagi.']]],
  2:[[[null,'Daun-daun berbisik "hihihi" setiap kali angin lewat.'],['boy','Kak... aku dengar suara tawa. Aku agak takut.'],['girl','Pegang tanganku. Kita lewati bersama-sama, ya.']],
@@ -591,13 +622,13 @@ const STB={
  13:[[[null,'Jamur-jamur raksasa bersinar lembut dalam gelap.'],['boy','Hachiii! Sporanya bikin hidungku gatal!'],['girl','Tutup hidung, Dik. Raja Jamur ada di tengah lembah.']],
     [['girl','Lihat, ada jamur berbentuk rumah. Ada warga di dalamnya!'],['boy','Mereka menunggu kita menyelamatkan lembah ini.']]],
  14:[[[null,'Bendera tengkorak berkibar di kapal tua. Burung camar berteriak.'],['boy','Arrr! Aku bajak laut cilik!'],['girl','Hihi. Bajak laut yang baik ya, Dik.']],
-    [['girl','Peta harta karun ini menunjuk ke gua di ujung pulau.'],['boy','Kapten Hantu pasti menunggu di sana!']]],
+    [['girl','Peta harta karun ini menunjuk ke gua di ujung pulau.'],['boy','Lumba Bajak Laut pasti menunggu di sana!']]],
  15:[[[null,'Pilar-pilar kuno berdiri sunyi. Tulisan di dinding bersinar samar.'],['boy','Kak, tulisannya bilang apa?'],['girl','"Hanya hati yang baik yang boleh lewat."']],
     [['boy','Patung-patung ini seperti memperhatikan kita...'],['girl','Kita tunjukkan bahwa kita datang dengan niat baik.']]],
  16:[[[null,'Mereka melompat dari awan ke awan. Di bawah sana, dunia tampak kecil.'],['boy','Waaa! Tinggi sekali!'],['girl','Jangan lihat ke bawah, Dik. Lihat pelangi kecil itu!']],
-    [['girl','Gerbang pelangi ini kehilangan satu warna.'],['boy','Naga Awan pasti menyimpan warnanya!']]],
+    [['girl','Gerbang pelangi ini kehilangan satu warna.'],['boy','Pegasus Awan pasti menyimpan warnanya!']]],
  17:[[[null,'Daun jingga berjatuhan seperti hujan emas.'],['boy','Aku kumpulkan daun paling cantik untuk Dedek Bayi!'],['girl','Ide bagus! Tapi jangan dekat-dekat sarang tawon.']],
-    [['girl','Labu-labu raksasa di kebun ini dikerumuni tawon.'],['boy','Raja Tawon pasti di dekat sini. Ayo, Kak!']]],
+    [['girl','Labu-labu raksasa di kebun ini dikerumuni tawon.'],['boy','Elang Senja pasti di dekat sini. Ayo, Kak!']]],
  18:[[[null,'Jalan cahaya membentang di antara bintang-bintang.'],['boy','Kak, kita berjalan di langit!'],['girl','Istana Bayangan sudah dekat. Kita hampir sampai.']],
     [['girl','Teropong ini menunjukkan istana gelap di ujung sana.'],['boy','Pelangi kita ada di dalam! Ayo ambil kembali!']]],
  19:[[[null,'Istana sunyi. Hanya langkah kaki mereka yang bergema.'],['boy','Kak... aku takut.'],['girl','Aku juga. Tapi kita berdua. Itu yang membuat kita kuat.']],
@@ -609,7 +640,7 @@ const LORE={0:['Dahulu desa ini dibangun oleh tujuh keluarga yang saling menolon
  4:['Oasis ini adalah hadiah dari awan yang tersesat.','Para pengembara gurun selalu berbagi air.','Piramida kecil itu menyimpan peta bintang kuno.'],
  5:['Kristal di gua ini tumbuh sangat pelan, satu jari dalam seratus tahun.','Golem Kristal dibuat untuk menjaga gua dari pencuri.','Cahaya kristal bisa menyimpan kenangan bahagia.'],
  6:['Manusia salju pertama dibuat oleh seorang anak yang rindu temannya.','Igloo selalu hangat karena dibangun bersama-sama.','Puncak gunung ini adalah tempat salju belajar menari.'],
- 7:['Kunang-kunang rawa adalah lentera para hantu baik.','Hantu Raksasa dulu adalah penjaga mercusuar rawa.','Lumpur rawa ini menyimpan biji bunga langka.'],
+ 7:['Kunang-kunang rawa adalah lentera para hantu baik.','Katak Rawa dulu adalah penjaga mercusuar rawa.','Lumpur rawa ini menyimpan biji bunga langka.'],
  8:['Pandai besi gunung ini membuat pedang pertama pahlawan negeri.','Naga Api suka menghangatkan telur burung.','Batu obsidian terbentuk dari air mata gunung.'],
  10:['Bambu di hutan ini bisa tumbuh setinggi rumah dalam sehari.','Pondok bambu dibuat tanpa paku sama sekali.','Angin bambu adalah musik favorit para panda.'],
  11:['Teratai raksasa bisa menahan berat seekor anak gajah.','Danau ini dulu adalah cermin para peri.','Kepiting danau mengumpulkan batu-batu bulat yang cantik.'],
@@ -617,7 +648,7 @@ const LORE={0:['Dahulu desa ini dibangun oleh tujuh keluarga yang saling menolon
  13:['Jamur bercahaya menjadi lampu jalan lembah.','Raja Jamur tidur seratus tahun sekali.','Spora jamur membuat semua orang tertawa sambil bersin.'],
  14:['Kapal tua itu dulu milik bajak laut yang baik hati.','Harta karun terbesar pulau ini adalah persahabatan.','Burung beo di sini hafal seratus lagu laut.'],
  15:['Kuil ini dibangun untuk menyimpan cahaya pelangi pertama.','Patung penjaga hanya bergerak untuk melindungi.','Tulisan di pilar berbunyi: "Berbagilah, maka kamu akan kuat".'],
- 16:['Awan di negeri ini empuk seperti kapas.','Balon udara warga dibuat dari kain pelangi.','Naga Awan suka bermain hujan bersama anak-anak.'],
+ 16:['Awan di negeri ini empuk seperti kapas.','Balon udara warga dibuat dari kain pelangi.','Pegasus Awan suka bermain hujan bersama anak-anak.'],
  17:['Musim gugur di hutan ini tidak pernah berakhir.','Labu raksasa dipanen untuk pesta panen.','Tawon hutan ini membuat madu rasa kayu manis.'],
  18:['Setiap bintang di sini adalah lentera seorang pahlawan.','Teropong bintang bisa melihat masa depan... katanya.','Planet mini itu dulu adalah kelereng milik Raja Bayangan.']};
 // ---------- living map: wandering villagers & animals, ambient particles, birds, smoke ----------
@@ -753,7 +784,7 @@ const TOOL={0:['✂️','Gunting Kebun','Pak Tukang Kebun','semak berduri','🌿
  3:['🏄','Papan Selancar','Kak Penjaga Pantai','laut','🐚','kerang besar'],4:['🥽','Kacamata Pasir','Pak Pengembara','badai pasir','💧','kantong air'],5:['🔦','Lentera Kristal','Pak Penambang','lorong gelap','💎','kristal terang'],
  6:['🎿','Sepatu Salju','Bu Pembuat Sepatu','salju tebal','🧶','gulungan wol'],7:['🛶','Rakit','Pak Nelayan','danau rawa','🪵','batang kayu'],8:['🥾','Sepatu Tahan Api','Pak Pandai Besi','danau lava','⚙️','bijih besi'],
  10:['🪚','Gergaji Bambu','Pak Pengrajin Bambu','rumpun bambu rapat','🎋','bambu kering'],11:['🛶','Perahu Teratai','Bu Nelayan Danau','danau teratai','🪷','daun teratai'],12:['👟','Sepatu Anti Lengket','Bu Tukang Kue','karamel lengket','🍬','gula batu'],
- 13:['😷','Masker Daun','Pak Ahli Jamur','kabut spora','🍃','daun mint'],14:['⛵','Perahu Layar','Kapten Pelabuhan','laut lepas','🪢','gulungan tali'],15:['🗝️','Kunci Kuno','Kakek Penjaga Kuil','gerbang batu tersegel','📜','pecahan prasasti'],
+ 13:['😷','Masker Daun','Pak Ahli Jamur','kabut spora','🍃','daun mint'],14:['⛵','Perahu Layar','Kapten Pelabuhan','laut lepas','🪢','gulungan tali'],15:['🗝️','Kunci Kuno','Kakek Barong Kuil','gerbang batu tersegel','📜','pecahan prasasti'],
  16:['🎈','Balon Terbang','Pak Pembuat Balon','jurang awan','🎈','kain balon'],17:['🧹','Sapu Daun Ajaib','Bu Tukang Kebun','tumpukan daun & tawon','🍂','ranting kuat'],18:['🌟','Sepatu Bintang','Ahli Bintang','jurang bintang','⭐','debu bintang']};
 const WATERL=new Set([3,7,8,11,14,16,18]);
 const VAL={0:['🏺 Guci Antik','📿 Kalung Kayu Kuno','🔔 Lonceng Perak','🪙 Koin Desa Pertama','🎎 Boneka Tradisional'],1:['🌸 Bros Bunga Emas','🍯 Toples Madu Ratu','🦋 Kupu-kupu Kristal','🎀 Pita Pelangi','💐 Buket Abadi'],
@@ -1040,27 +1071,28 @@ async function talkNenek(){
   if(c==0){G.coins-=10;G.items.pot++;SFX.coin()}else if(c==1){G.coins-=15;G.items.eth++;SFX.coin()}else if(c==2){G.coins-=8;G.items.ball++;SFX.coin()}else break}
  save();await say('oldwoman','Hati-hati di jalan ya, cucuku!')}
 const GLINES={
- 0:{pre:[null,'Raja Slime menghadang! "Blub blub! Tidak boleh lewat!"'],post:[null,'Raja Slime meleleh kabur. Jalan ke level 2 terbuka!']},
+ 0:{pre:[null,'Ular Lumut melingkar di jalan! Ayo lalui tantangan lilitannya.'],post:[null,'Ular Lumut membuka jalan. Level 2 terbuka!']},
  1:{pre:[null,'Ratu Lebah berdengung marah! "Bzzz! Ini taman bungaku!"'],post:[null,'Ratu Lebah terbang pergi. Jalan terbuka!']},
  2:{pre:['woman',['Hihihi! Kalian sampai juga di hutanku.','Rasakan kejahilanku!']],post:['woman',['Aduh! Kalian kuat juga...','Awas ya, aku akan kembali! Hihihi!']]},
- 3:{pre:[null,'Kepiting Raksasa mencapit-capit! "Krek krek!"'],post:[null,'Kepiting Raksasa lari ke laut. Jalan terbuka!']},
+ 3:{pre:[null,'Gurita Ombak mengayunkan delapan lengannya!'],post:[null,'Gurita Ombak kembali ke laut. Jalan terbuka!']},
  4:{pre:['man',['Hahaha! Jadi kalian yang mengalahkan Ratu Jahil?','Akulah Raja Usil! Ayo bertarung!']],post:['man',['Uh-oh, kalian hebat!','Aku pulang dulu ke istanaku... Tapi ini belum selesai! Hahaha!']]},
  5:{pre:[null,'Golem Kristal Besar berkilau-kilau dan menghalangi jalan!'],post:[null,'Golem Kristal pecah jadi kristal-kristal kecil. Jalan terbuka!']},
  6:{pre:['woman',['Hihihi! Di gunung salju ini aku lebih kuat!','Kali ini kalian pasti kalah!']],post:['woman',['Huhuhu... aku kalah lagi.','Maafkan aku ya... Aku tidak mau jahil lagi. Hati-hati dengan Raja Usil!']]},
- 7:{pre:[null,'Hantu Raksasa muncul dari kabut! "Huuuu!"'],post:[null,'Hantu Raksasa menghilang tertiup angin. Jalan terbuka!']},
+ 7:{pre:[null,'Katak Rawa melompat keluar dari kabut!'],post:[null,'Katak Rawa melompat pulang. Jalan terbuka!']},
  8:{pre:[null,'Naga Api menyemburkan asap! "Grrroar!"'],post:[null,'Naga Api ternyata cuma ingin main... Dia terbang pergi. Istana sudah dekat!']},
  9:{pre:['man',['Hahaha! Akhirnya kalian sampai di istanaku!','Bersiaplah untuk pertarungan terbesar!']]},
- 10:{pre:[null,'Golem Bambu berdiri menghalangi jalan! "Krak krak!"'],post:[null,'Golem Bambu runtuh jadi tumpukan bambu. Jalan terbuka!']},
- 11:{pre:[null,'Kepiting Danau Raksasa muncul dari air! "Byur!"'],post:[null,'Kepiting itu kembali ke dasar danau. Jalan terbuka!']},
+ 10:{pre:[null,'Panda Bambu berdiri di ujung hutan!'],post:[null,'Panda Bambu kembali mencari bambu. Jalan terbuka!']},
+ 11:{pre:[null,'Kura Teratai muncul dari danau!'],post:[null,'Kura Teratai kembali ke danau. Jalan terbuka!']},
  12:{pre:[null,'Ratu Jeli bergoyang-goyang marah! "Jangan makan permenku!"'],post:[null,'Ratu Jeli meleleh jadi sirup manis. Jalan terbuka!']},
  13:{pre:[null,'Raja Jamur menyemburkan spora! "Hachiii!"'],post:[null,'Raja Jamur tertidur pulas. Jalan terbuka!']},
- 14:{pre:[null,'Kapten Hantu tertawa seram! "Harta karun ini milikku!"'],post:[null,'Kapten Hantu berlayar pergi dengan kapal hantunya. Jalan terbuka!']},
- 15:{pre:[null,'Penjaga Kuil terbangun! "Siapa yang berani masuk?"'],post:[null,'"Kalian layak lewat," kata Penjaga Kuil, lalu kembali tidur.']},
- 16:{pre:[null,'Naga Awan berputar-putar di langit! "Wuuush!"'],post:[null,'Naga Awan berubah jadi hujan pelangi kecil. Jalan terbuka!']},
- 17:{pre:[null,'Raja Tawon berdengung keras! "Bzzzz! Pergi dari hutanku!"'],post:[null,'Raja Tawon terbang pulang ke sarangnya. Jalan terbuka!']},
- 18:{pre:[null,'Naga Bintang bersinar terang! "Kalian tidak akan sampai ke Istana Bayangan!"'],post:[null,'Naga Bintang melesat jadi bintang jatuh. Istana Bayangan sudah dekat!']},
- 19:{pre:[null,['Ruangan menjadi gelap gulita...','Raja Bayangan: "Hohoho! Pelangi negeri ini sudah kucuri! Tidak ada yang bisa mengalahkanku!"']]}};
+ 14:{pre:[null,'Lumba Bajak Laut melompat di antara ombak!'],post:[null,'Lumba Bajak Laut kembali berenang. Jalan terbuka!']},
+ 15:{pre:[null,'Barong Kuil bangun untuk menguji keberanian kalian!'],post:[null,'Barong Kuil tersenyum. Kalian layak lewat!']},
+ 16:{pre:[null,'Pegasus Awan mengepakkan sayapnya!'],post:[null,'Pegasus Awan terbang ke langit. Jalan terbuka!']},
+ 17:{pre:[null,'Elang Senja meluncur dari atas pepohonan!'],post:[null,'Elang Senja terbang pulang. Jalan terbuka!']},
+ 18:{pre:[null,'Garuda Bintang bersinar terang menjaga jalan ke istana!'],post:[null,'Garuda Bintang terbang ke lautan bintang. Istana sudah dekat!']},
+ 19:{pre:[null,['Ruangan menjadi gelap gulita... Rubah berekor sembilan muncul sebagai Raja Bayangan!','Raja Bayangan: "Hohoho! Pelangi negeri ini sudah kucuri! Tidak ada yang bisa mengalahkanku!"']]}};
 async function bossEvent(g){const L=G.L,gl=GLINES[L];await say(gl.pre[0],gl.pre[1]);
+ if([2,4,6,9].includes(L))await say(null,TH().gd.name+' muncul sebagai penjaga tantangan!');
  const win=await startBattle([TH().gd.k],true);busy=true;
  if(win){G.flags[g.id]=1;save();
   if(L==9){await say('man',['Ampun, ampun! Aku menyerah!','Maafkan aku... Aku janji tidak akan usil lagi.']);
@@ -1198,11 +1230,11 @@ const ESK={strong:['💪','Serangan Kuat'],guard:['🛡️','Bertahan'],poison:[
 const EPOOL=['strong','guard','poison','multi','heal','drain','stun','enrage','summon'];
 function partyLv(){return G.party.reduce((a,p)=>a+p.lv,0)/G.party.length}
 function enemyTier(){return Math.floor(G.L/2)+Math.floor(partyLv()/5)}
-function setupEnemySkills(e,k){const tier=enemyTier(),boss=!!window._mkBoss||!!e.boss||!!e.final;e.boss=boss;if(e.gold)return;let n=tier<1?(boss?1:0):Math.min(5,1+Math.floor(tier/3)+(boss?(tier>=2?2:1):0));const avail=EPOOL.slice(0,Math.min(EPOOL.length,3+tier));
+function setupEnemySkills(e,k){const tier=enemyTier(),boss=!!window._mkBoss||!!e.boss||!!e.final;e.boss=boss;if(e.gold)return;if(e.guardian!==undefined){e.sk=e.sk.slice();e.lvl=Math.max(1,Math.round(1+G.L*1.6+partyLv()*.4));return}let n=tier<1?(boss?1:0):Math.min(5,1+Math.floor(tier/3)+(boss?(tier>=2?2:1):0));const avail=EPOOL.slice(0,Math.min(EPOOL.length,3+tier));
  const h=hash(k.length*31+k.charCodeAt(0),G.L+7);e.sk=[];for(let i=0;i<avail.length&&e.sk.length<n;i++){const s=avail[(h+i*5)%avail.length];if(!e.sk.includes(s))e.sk.push(s)}
  e.skp=Math.min(.55,(boss?.35:.22)+.03*tier);e.lvl=Math.max(1,Math.round(1+G.L*1.6+partyLv()*.4))}
 async function enemySkill(e){const al=aliveP();if(!al.length||!e.sk||!e.sk.length)return false;const cand=e.sk.filter(s=>!(s=='heal'&&!B.en.some(o=>o.hp>0&&o.hp<o.mhp*.6))&&!(s=='enrage'&&(e.rage||e.hp>e.mhp*.5))&&!(s=='summon'&&(e.summoned||B.en.filter(o=>o.hp>0).length>=4||B.boss))&&!(s=='guard'&&e.guardT>0));
- if(!cand.length||Math.random()>e.skp)return false;const s=cand[Math.floor(Math.random()*cand.length)],[ic,nm]=ESK[s];
+ if(!cand.length||Math.random()>e.skp)return false;const s=e.signature&&cand.includes(e.signature)&&Math.random()<.65?e.signature:cand[Math.floor(Math.random()*cand.length)],[ic,baseName]=ESK[s],nm=s===e.signature?e.signatureName:baseName;
  const pickT=()=>{if(B.taunt>0){const b=G.party.find(p=>p.key=='boy'&&p.hp>0);if(b)return b}return al[Math.floor(Math.random()*al.length)]};
  const hurt=(p,mul)=>{const i=G.party.indexOf(p),d=Math.max(1,Math.round(dmg(e.atk*mul,p.def+(p.defUp>0?4:0))*(B.guard>0?.5:1)));p.hp=Math.max(0,p.hp-d);B.pfx[i].shake=16;B.pfx[i].flash=10;pop(pX(i),pY(i)-50,'-'+d,'#ff5252');return d};
  e.lunge=1;pop(e.x,e.y-110,ic+' '+nm,'#ffab40');await sleep(250);
@@ -1263,9 +1295,9 @@ async function petBaseTurn(){const P=PETS[G.pet],lv=Math.round((plv(G.pet)+1)*(1
  B.petfx.glow=30;await bmsg(P.em+' '+petName(G.pet)+': '+P.sn+'!',900);await checkDead()}
 async function enemyTurn(e){const al=aliveP();B.msg='';if(e.stun){e.stun=0;await bmsg(e.name+' masih terpesona... tidak bisa bergerak! 💫',900);return}
  if(e.gold){e.turns=(e.turns||0)+1;if(e.turns>=3||(e.turns>=2&&Math.random()<.5)){e.fled=1;e.hp=0;e.dead=1;SFX.step();await bmsg('Slime Emas kabur! 💨 Lain kali lebih cepat ya!',1300);return}}
+ if(e.final&&!e.summon&&e.hp<e.mhp/2){e.summon=1;B.en.push(mkEnemy('sghost',B.en.length));B.en.push(mkEnemy('sghost',B.en.length));SFX.magic();await bmsg('Raja Bayangan memanggil 2 Bayangan! 👻👻',1400);return}
  if(await enemySkill(e))return;
  e.lunge=1;await sleep(250);
- if(e.final&&!e.summon&&e.hp<e.mhp/2){e.summon=1;B.en.push(mkEnemy('sghost',B.en.length));B.en.push(mkEnemy('sghost',B.en.length));SFX.magic();await bmsg('Raja Bayangan memanggil 2 Bayangan! 👻👻',1400);return}
  if(e.key=='man'&&!e.ate&&e.hp<e.mhp/2){e.ate=1;const h=Math.round(e.mhp*.2);e.hp=Math.min(e.mhp,e.hp+h);pop(e.x,e.y-80,'+'+h,'#69f0ae');await bmsg('Raja Usil makan kue! 🍰 Pulih '+h+' HP');return}
  if(e.boss&&Math.random()<.3){for(const p of al){const i=G.party.indexOf(p),d=Math.max(1,Math.round(dmg(e.atk*.6,p.def)*(B.guard>0?.5:1)));p.hp=Math.max(0,p.hp-d);B.pfx[i].shake=16;B.pfx[i].flash=10;pop(pX(i),pY(i)-50,'-'+d,'#ff5252')}SFX.hit();
   await bmsg({woman:'Tawa Hihihi yang menyebalkan! Semua terkena!',man:'Gempa Usil!! Tanah bergoyang!',shadow:'Gelombang Bayangan!! Semua terkena!'}[e.key]||e.name+' mengamuk! Semua terkena!',1200)}
@@ -1510,7 +1542,25 @@ function drawHUD(){const mp=M(),th=TH();try{drawMini()}catch(e){}if(CO.rm){const
   drawPet(petShow.k,VW/2-10,250,Math.min(4.2,petShow.t/8),false);ctx.restore()}}
 
 // ---------- enemy drawing ----------
-function drawEnemyBody(e){if(['wisp','beetle','mimic','plant','bird','imp','fish','myth'].includes(e.draw)){drawEnemyNew(e);return}drawEnemyBodyCore(e)}
+function drawGuardianBody(e){
+ const t=tick*.09,c=e.col,light=shadeC(c,35),dark=shadeC(c,-40);
+ if(e.draw==='beast'){ctx.save();const glow=ctx.createRadialGradient(0,-43,8,0,-43,71);glow.addColorStop(0,c+'99');glow.addColorStop(1,c+'00');ctx.fillStyle=glow;ctx.fillRect(-72,-115,144,144);drawPet(e.mk,0,0,e.final?4.1:3.9,true,e.final?4:1);ctx.restore();return}
+ ctx.save();
+ const oval=(x,y,w,h,col)=>{ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(x,y,w,h,0,0,7);ctx.fill()};
+ const joint=(pts,col,w)=>{ctx.strokeStyle=col;ctx.lineWidth=w;ctx.lineCap='round';ctx.lineJoin='round';ctx.beginPath();pts.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.stroke()};
+ const eyes=(x,y)=>{for(const d of [-1,1]){oval(x+d*7,y,5,6,'#fff7d8');oval(x+d*7+1,y,2,4,'#212238')}};
+ if(e.draw==='snake'){
+  for(let i=0;i<17;i++){const a=i*.56;oval(Math.cos(a)*37*(1-i/23),-8-i*.8+Math.sin(a)*7,11,8,i%3===0?light:c)}
+  const x=Math.sin(t)*7;joint([[12,-25],[24,-42],[x,-64],[x,-83]],dark,24);joint([[12,-25],[24,-42],[x,-64],[x,-83]],c,19);oval(x,-83,19,15,light);eyes(x,-85);joint([[x-5,-75],[x+5,-75]],dark,2);
+ }else{
+  for(let i=0;i<4;i++)for(const d of [-1,1])joint([[d*16,-23+i*3],[d*(37+i*3),-36+i*9],[d*(50+i),-5]],dark,6);
+  oval(0,-23,29,22,c);for(let i=0;i<3;i++)oval(0,-39+i*9,22-i*2,4,light);
+  joint([[0,-39],[15,-64],[34,-74],[38,-55]],dark,13);joint([[0,-39],[15,-64],[34,-74],[38,-55]],c,9);oval(38,-54,9,12,light);
+  for(const d of [-1,1]){joint([[d*18,-27],[d*39,-41]],c,12);oval(d*49,-45,14,10,c);oval(d*54,-49,7,6,light)}eyes(0,-25)
+ }
+ ctx.restore()
+}
+function drawEnemyBody(e){if(['beast','snake','scorpion'].includes(e.draw)){drawGuardianBody(e);return}if(['wisp','beetle','mimic','plant','bird','imp','fish','myth'].includes(e.draw)){drawEnemyNew(e);return}drawEnemyBodyCore(e)}
 function drawEnemyBodyCore(e){const t=tick*.1+(e.i||0)*2;
  const eyes=(ex,ey,s)=>{ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-ex,ey,s,0,7);ctx.arc(ex,ey,s,0,7);ctx.fill();ctx.fillStyle='#000';ctx.beginPath();ctx.arc(-ex-2,ey+1,s*.5,0,7);ctx.arc(ex-2,ey+1,s*.5,0,7);ctx.fill();
   ctx.strokeStyle='#000';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-ex-s,ey-s-4);ctx.lineTo(-ex+s,ey-s);ctx.moveTo(ex+s,ey-s-4);ctx.lineTo(ex-s,ey-s);ctx.stroke()};
@@ -1944,7 +1994,7 @@ setTimeout(async()=>{const api=await coopApi();if(api){setInterval(lobbyScan,700
 
 // ---------- story chapters ----------
 const CHAP=[
- ['Bab 1: Desa yang Gelisah',['Pagi itu ayam berkokok terbalik, dan sumur desa berisi jeli hijau! Ini pasti ulah Raja Slime.','Sofia menggenggam tangan Ali. Si Moo dan Si Topeng ikut melompat-lompat bersemangat.']],
+ ['Bab 1: Desa yang Gelisah',['Pagi itu ayam berkokok terbalik, dan sumur desa berisi jeli hijau! Ini pasti ulah Ular Lumut.','Sofia menggenggam tangan Ali. Si Moo dan Si Topeng ikut melompat-lompat bersemangat.']],
  ['Bab 2: Bunga yang Kehilangan Warna',['Padang Bunga biasanya penuh warna, tapi kini bunga-bunganya pucat dan lebah-lebah marah.','Kata warga, Ratu Lebah dipengaruhi sihir jahil. Kalau dikalahkan, sihirnya akan lepas!']],
  ['Bab 3: Bisikan Hutan Rimba',['Pohon-pohon tinggi berbisik: "Hihihi..." Itu suara Ratu Jahil!','Ali sedikit takut, tapi Sofia berkata, "Kita kan berdua. Ayo pegang tanganku!"']],
  ['Bab 4: Ombak yang Usil',['Di Pantai Ombak, istana pasir anak-anak terus dirobohkan kepiting raksasa.','Si Topeng melompat ke atas batu karang: dia sudah siap menjaga pantai!']],
@@ -1958,11 +2008,11 @@ const CHAP=[
  ['Bab 12: Danau Teratai',['Bunga teratai raksasa bisa diinjak seperti jembatan. Tapi air danau bergolak...','Ada sesuatu yang besar bersembunyi di dasar danau!']],
  ['Bab 13: Negeri Permen',['Rumah dari biskuit, sungai cokelat, dan pohon permen lolipop! Ali ingin mencicipi semuanya.','Tapi Ratu Jeli menyihir permen-permen menjadi monster lengket.']],
  ['Bab 14: Lembah Jamur',['Jamur-jamur raksasa bersinar dan menyemburkan spora yang bikin bersin.','Hachiii! Bahkan Si Topeng ikut bersin sampai topengnya miring.']],
- ['Bab 15: Pulau Bajak Laut',['Kapal hantu bersandar di pulau. Kapten Hantu mencari harta karun pelangi.','"Harta karun terbesar adalah teman," kata Sofia sambil tersenyum.']],
- ['Bab 16: Kuil Kuno',['Pilar-pilar tua penuh tulisan rahasia. Penjaga Kuil hanya membiarkan pahlawan berhati baik lewat.','Kakak dan Adik saling membantu memecahkan teka-teki di dinding.']],
- ['Bab 17: Negeri Awan',['Mereka melompat dari awan ke awan. Di bawah sana, desa tampak kecil sekali!','Naga Awan berputar-putar, menjaga pecahan pelangi pertama.']],
- ['Bab 18: Hutan Musim Gugur',['Daun-daun jingga berjatuhan seperti hujan emas. Raja Tawon tidak suka tamu.','Ali memungut daun paling cantik untuk Dedek Bayi.']],
- ['Bab 19: Lautan Bintang',['Mereka berjalan di jalan cahaya di tengah lautan bintang. Indah sekali!','Naga Bintang adalah penjaga terakhir sebelum Istana Bayangan.']],
+ ['Bab 15: Pulau Bajak Laut',['Kapal hantu bersandar di pulau. Lumba Bajak Laut mencari harta karun pelangi.','"Harta karun terbesar adalah teman," kata Sofia sambil tersenyum.']],
+ ['Bab 16: Kuil Kuno',['Pilar-pilar tua penuh tulisan rahasia. Barong Kuil hanya membiarkan pahlawan berhati baik lewat.','Kakak dan Adik saling membantu memecahkan teka-teki di dinding.']],
+ ['Bab 17: Negeri Awan',['Mereka melompat dari awan ke awan. Di bawah sana, desa tampak kecil sekali!','Pegasus Awan berputar-putar, menjaga pecahan pelangi pertama.']],
+ ['Bab 18: Hutan Musim Gugur',['Daun-daun jingga berjatuhan seperti hujan emas. Elang Senja tidak suka tamu.','Ali memungut daun paling cantik untuk Dedek Bayi.']],
+ ['Bab 19: Lautan Bintang',['Mereka berjalan di jalan cahaya di tengah lautan bintang. Indah sekali!','Garuda Bintang adalah penjaga terakhir sebelum Istana Bayangan.']],
  ['Bab 20: Istana Bayangan',['Istana gelap dan sunyi. Hanya langkah kaki mereka yang terdengar.','Sofia dan Ali saling berpandangan. "Bersama, kita pasti bisa!"']]];
 async function chapter(L){if(!G||G.flags['ch'+L]||!CHAP[L])return;G.flags['ch'+L]=1;const c=CHAP[L];toast={s:'📖 '+c[0],t:200};await say(null,['📖 '+c[0]].concat(c[1]))}
 
@@ -2317,7 +2367,10 @@ function mkEnemy3D(...A){REAL.skip=true;try{return mkEnemy3D_0(...A)}finally{REA
 function mkEnemy3D_0(e){const g=new THREE.Group(),root=pivot(g,0,0,0),c=e.col||'#7cb342',m=mStd(c,{rough:.6}),dk=mStd('#111',{rough:.3}),wh=mStd('#fff',{rough:.2}),E={g,root,parts:[]};
  const eyes=(par,y,z,dx,s,angry)=>{[-1,1].forEach(sd=>{mesh(gSph(10),wh,sd*dx,y,z,s,s,s*.6,par);mesh(gSph(8),dk,sd*dx,y-s*.1,z+s*.45,s*.5,s*.5,s*.3,par);if(angry!==false){const br=mesh(gBox(),dk,sd*dx,y+s*1.1,z+s*.3,s*1.3,s*.25,s*.2,par);br.rotation.z=sd*.4}})};
  const d=e.draw;
- if(d=='slime'){const b=mesh(gSph(20),mStd(c,{rough:.15,op:.88}),0,.42,0,.62,.48,.55,root);E.parts.push(b);mesh(gSph(10),mStd('#ffffff',{op:.5,rough:.1}),-.2,.7,.25,.12,.08,.06,root);eyes(root,.5,.42,.18,.09)}
+ if(d==='beast'){const a=mkAnimal(e.mk,e.final?4:1,c);a.scale.setScalar(e.final?3.3:2.5);root.add(a);E.anim=a}
+ else if(d==='snake'){const lm=mStd(shadeC(c,35)),parts=[];for(let j=0;j<16;j++){const a=j*.55;mesh(gSph(12),j%3===0?lm:m,Math.cos(a)*.44*(1-j/24),.10+j*.018,Math.sin(a)*.38*(1-j/24),.13,.12,.13,root)}for(let j=0;j<7;j++)mesh(gSph(12),m,.14*Math.sin(j*.3),.24+j*.13,.12,.15,.17,.15,root);mesh(gSph(14),lm,.12,1.16,.12,.27,.18,.19,root);eyes(root,1.18,.28,.1,.065,false)}
+ else if(d==='scorpion'){mesh(gSph(16),m,0,.30,0,.43,.26,.36,root);for(let j=0;j<4;j++)for(const k of [-1,1]){const leg=mesh(gCyl(.045,.035),m,k*.4,.17,(j-1.5)*.17,1,.48,1,root);leg.rotation.z=k*.9}for(const k of [-1,1]){mesh(gSph(12),m,k*.58,.37,.4,.20,.13,.20,root);mesh(gCone(6),mStd(shadeC(c,30)),k*.65,.4,.55,.11,.19,.11,root).rotation.x=Math.PI/2}for(let j=0;j<7;j++){const a=j*.47;mesh(gSph(10),m,0,.36+Math.sin(a)*.57,-.4-Math.cos(a)*.24,.125,.125,.125,root)}mesh(gCone(8),dk,0,.65,-.19,.075,.18,.075,root).rotation.x=Math.PI;eyes(root,.4,.34,.13,.075,false)}
+ else if(d=='slime'){const b=mesh(gSph(20),mStd(c,{rough:.15,op:.88}),0,.42,0,.62,.48,.55,root);E.parts.push(b);mesh(gSph(10),mStd('#ffffff',{op:.5,rough:.1}),-.2,.7,.25,.12,.08,.06,root);eyes(root,.5,.42,.18,.09)}
  else if(d=='bat'||d=='bird'||d=='bee'||d=='fish'||d=='wisp'){const y=1.1;const body=pivot(root,0,y,0);E.fly=body;
   if(d=='bee'){mesh(gSph(16),m,0,0,0,.4,.32,.32,body);for(let i=-1;i<=1;i++)mesh(gCyl(.33,.33,16),mStd('#3e2723'),i*.15,0,0,1,.06,1,body).rotation.z=Math.PI/2;mesh(gCone(6),dk,-.42,0,0,.06,.15,.06,body).rotation.z=Math.PI/2}
   else if(d=='fish'){mesh(gSph(16),m,0,0,0,.45,.28,.22,body);mesh(gSph(12),mStd('#ffffff'),.05,-.08,0,.36,.15,.18,body);const tl=mesh(gCone(4),m,-.5,0,0,.18,.25,.05,body);tl.rotation.z=Math.PI/2}
