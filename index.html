@@ -6251,7 +6251,7 @@ function fwGateDraw() {
     ctx.font = "bold 13px Fredoka";
     ctx.fillStyle = "#fff";
     ctx.textAlign = "center";
-    ctx.fillText(g.used ? "✔ Sudah dilewati" : "⬆ Lari ke Depan!", x + w / 2, y - 194);
+    ctx.fillText(g.used ? "✔ Sudah dilewati" : "⚡ Lari & Portal!", x + w / 2, y - 194);
     if (!g.used) {
       ctx.font = "26px sans-serif";
       ctx.fillText("⬆", x + w / 2, y - 84 + Math.sin(tick * 0.15) * 6);
@@ -6273,10 +6273,26 @@ function fwCheck() {
     }
   }
 }
+// Tantangan lari: tiga dunia, dua portal, dan pengejar yang benar-benar bergerak.
+const FWTRIALS = [
+  {sc:"sungai", name:"Tsunami", icon:"🌊", colors:["#073b72","#10b9d9","#e8fdff"], kind:"wave"},
+  {sc:"lava", name:"Aliran lava", icon:"🌋", colors:["#70252b","#fa6a22","#ffe19a"], kind:"lava"},
+  {sc:"salju", name:"Longsoran salju", icon:"❄️", colors:["#587caa","#c5e9f9","#ffffff"], kind:"snow"},
+  {sc:"gurun", name:"Badai pasir", icon:"🌪️", colors:["#7a492e","#dfad53","#fff1bb"], kind:"sand"},
+  {sc:"gua", name:"Batu raksasa", icon:"🪨", colors:["#302e40","#a09083","#e9d6b9"], kind:"rock"},
+  {sc:"langit", name:"Badai petir", icon:"⚡", colors:["#36326c","#9895e8","#ffeeb0"], kind:"storm"}
+];
+function fwTrial(F) { return F.route[F.sector]; }
 function fwStart(g) {
   g.used = 1;
   const n = level, spd = 0.26 + (n - 1) * 6e-3;
   FW = { g, sc: g.sc, z: 0, spd: 0.05, top: spd, L: Math.round(spd * 60 * (17 + n * 0.2)), px: 0, vx: 0, jy: 0, jvy: 0, camX: 0, inv: 0, hits: 0, got: 0, ph: "in", pt: 0, obs: [], bgX: 0, jp: 1, tx: [], shake: 0, night: (LVFX[level] || {}).tod == "night", cur: 0 };
+  const first = ((n - 1) + (g.a || 0) * 3) % FWTRIALS.length;
+  FW.route = [0,1,2].map(i=>FWTRIALS[(first+i)%FWTRIALS.length]);
+  FW.sector=0; FW.sc=fwTrial(FW).sc; FW.lead=11; FW.gates=0;
+  FW.missed=0; FW.failed=false; FW.transition=0;
+  // At least ~80 world units per sector even on the first level.
+  FW.L=Math.max(252, FW.L);
   fwGen();
   state = "fwd";
   key.J = 0;
@@ -6292,36 +6308,64 @@ function fwStart(g) {
   }
 }
 function fwGen() {
-  const F = FW, n = level, r = rng(level * 977 + F.g.x * 31 + 7), gap = Math.max(14, 28 - (n - 1) * 0.5), LN = [-1.8, 0, 1.8];
-  let z = 36;
-  while (z < F.L - 16) {
-    const p = r(), ln = LN[Math.floor(r() * 3)];
-    if (p < 0.2) {
-      for (let i = 0; i < 6; i++) F.obs.push({ k: "coin", z: z + i * 2, x: ln, y: 0.55 });
-    } else if (p < 0.46) {
-      F.obs.push({ k: "low", z, x: ln, w: 0.55, h: 0.75 });
-      const o = LN.filter((v) => v != ln)[Math.floor(r() * 2)];
-      for (let i = 0; i < 4; i++) F.obs.push({ k: "coin", z: z - 3 + i * 2, x: o, y: 0.55 });
-    } else if (p < 0.64) {
-      F.obs.push({ k: "bar", z, x: 0, w: 9, h: 0.6 });
-      for (let i = 0; i < 5; i++) F.obs.push({ k: "coin", z: z - 4 + i * 2, x: ln, y: 0.55 + Math.sin(i / 4 * Math.PI) * 1.2 });
-    } else if (p < 0.84 || n < 5) {
-      const d = r() < 0.5 ? 1 : -1;
-      F.obs.push({ k: "mov", z, x: -d * 2.5, vx: d * (0.022 + n * 12e-4), w: 0.45, h: 0.8 });
-    } else {
-      const free = Math.floor(r() * 3);
-      LN.forEach((v, i) => {
-        if (i != free) F.obs.push({ k: "low", z, x: v, w: 0.55, h: 0.75 });
-      });
-      F.obs.push({ k: "coin", z, x: LN[free], y: 0.55 }, { k: "coin", z: z + 2, x: LN[free], y: 0.55 });
+  const F=FW, n=level, r=rng(n*977+F.g.x*31+7), LN=[-1.8,0,1.8];
+  // A safe steering runway surrounds each portal. No obstacle can overlap it.
+  const bounds=[0,Math.round(F.L/3),Math.round(F.L*2/3),F.L];
+  const spacing=Math.max(17,26-(n-1)*.28);
+  for(let stage=0;stage<3;stage++){
+    const trial=F.route[stage], from=bounds[stage], to=bounds[stage+1];
+    const pattern=trial.kind==="wave"?["rift","low","mov","bar"]:
+      trial.kind==="lava"?["bar","rift","low","pair"]:
+      trial.kind==="snow"?["mov","pair","bar","low"]:
+      trial.kind==="sand"?["pair","mov","rift","low"]:
+      trial.kind==="rock"?["mov","bar","pair","rift"]:["rift","pair","mov","bar"];
+    let z=from+(stage===0?26:18), i=n+stage;
+    while(z<to-19){
+      const k=pattern[i++%pattern.length], ln=LN[Math.floor(r()*3)];
+      if(k==="rift"||k==="bar"){
+        F.obs.push({k,z,x:0,w:9,h:k==="rift"?.72:.6});
+        for(let j=0;j<5;j++)F.obs.push({k:"coin",z:z-4+j*2,x:ln,y:.55+Math.sin(j/4*Math.PI)*1.2});
+      } else if(k==="mov"){
+        const dir=r()<.5?1:-1;
+        F.obs.push({k,z,x:-dir*2.5,vx:dir*(.025+n*.0012),w:.52,h:.82});
+      } else {
+        const free=LN[Math.floor(r()*3)];
+        if(k==="pair")LN.filter(v=>v!==free).forEach(x=>F.obs.push({k:"low",z,x,w:.58,h:.78}));
+        else F.obs.push({k:"low",z,x:ln,w:.58,h:.78});
+        const safe=k==="pair"?free:LN.find(v=>v!==ln);
+        for(let j=0;j<4;j++)F.obs.push({k:"coin",z:z-3+j*2,x:safe,y:.55});
+      }
+      z+=spacing*(.95+r()*.2);
     }
-    if (n >= 15 && r() < 0.25) {
-      z += gap * 0.55;
-      F.obs.push({ k: "bar", z, x: 0, w: 9, h: 0.6 });
+    if(stage<2){
+      const x=LN[(Math.floor(r()*3)+stage)%3];
+      F.obs.push({k:"portal",z:to,x,stage,next:F.route[stage+1]});
+      for(let j=0;j<4;j++)F.obs.push({k:"coin",z:to-12+j*2,x,y:.55});
     }
-    z += gap * (0.8 + r() * 0.5);
   }
-  F.obs.push({ k: "goal", z: F.L, x: 0 });
+  F.obs.push({k:"goal",z:F.L,x:0});
+}
+function fwCaught(F) {
+  if(F.ph==="end")return;
+  F.ph="end"; F.pt=0; F.failed=true; F.lead=0;
+  F.endS=["🫧 Hampir saja!",fwTrial(F).name+" menyusulmu.","Kembali ke jalan utama. Coba lagi di portal berikutnya!"];
+  F.tx=[]; F.shake=12;
+  try{SFX.hurt();}catch(e){}
+}
+function fwPortal(F,o) {
+  if(o.stage!==F.sector||o.dead)return;
+  if(Math.abs(o.x-F.px)>.83){
+    // Rewind only the clear approach, preserving collected coins and hits.
+    F.missed++; F.hits++; F.lead=Math.max(0,F.lead-4);
+    F.z=o.z-FWPD-14; F.spd=F.top*.67; F.inv=40; F.shake=10;
+    F.tx=[{s:"Portal terlewat! Pilih jalur bercahaya",life:100}];
+    if(F.lead<=0)fwCaught(F);
+    return;
+  }
+  o.dead=1; F.gates++; F.sector++; F.sc=fwTrial(F).sc;
+  F.transition=36; F.lead=Math.max(8,F.lead); F.vx=0;
+  F.tx=[{s:"Portal "+F.gates+"/2 • "+fwTrial(F).name+"!",life:100}];
+  try{SFX.win();}catch(e){}
 }
 function fwCurve(z) {
   return Math.sin(z * 0.011) * 0.9 + Math.sin(z * 0.027 + 1) * 0.45;
@@ -6333,6 +6377,7 @@ function fwUpdate() {
     return;
   }
   F.pt++;
+  if(F.transition>0)F.transition--;
   if (F.ph == "in") {
     F.spd += (F.top - F.spd) * 0.04;
     if (F.pt > 70) {
@@ -6347,7 +6392,14 @@ function fwUpdate() {
       return;
     }
   }
+  const prevZ=F.z+FWPD;
   F.z += F.spd;
+  if(F.ph==="run"){
+    // The pursuer gains on slowed runners but never catches a clean run.
+    const chase=F.top*(.88+Math.min(.08,(level-1)*.003));
+    F.lead=Math.max(0,Math.min(14,F.lead+F.spd-chase));
+    if(F.lead<=0){fwCaught(F);return;}
+  }
   const ax = (key.R ? 1 : 0) - (key.L ? 1 : 0);
   F.vx += (ax * 0.12 - F.vx) * 0.25;
   F.px = Math.max(-2.5, Math.min(2.5, F.px + F.vx));
@@ -6373,8 +6425,11 @@ function fwUpdate() {
   F.cur = fwCurve(F.z);
   F.bgX -= F.cur * F.spd * 14;
   const PZ = F.z + FWPD;
+  if(F.ph==="end")return;
+  const portal=F.obs.find(o=>o.k==="portal"&&!o.dead&&o.z>=prevZ&&o.z<PZ);
+  if(portal){fwPortal(F,portal);return;}
   for (const o of F.obs) {
-    if (o.dead) continue;
+    if (o.dead || o.k==="portal") continue;
     const d = o.z - PZ;
     if (o.k == "mov" && d < 45 && d > -3) {
       o.x += o.vx;
@@ -6395,7 +6450,7 @@ function fwUpdate() {
         SFX.coin();
       }
     } else if (o.k == "goal") {
-      if (d < 0 && F.ph == "run") {
+      if (d < 0 && F.ph == "run" && F.gates===2) {
         F.ph = "end";
         F.pt = 0;
         fwFinish();
@@ -6417,9 +6472,11 @@ function fwHit(o) {
   const F = FW;
   F.inv = 80;
   F.hits++;
+  F.lead=Math.max(0,F.lead-(FAM.easy?2.4:3.8));
   F.spd *= 0.4;
   F.shake = 14;
-  F.tx.push({ s: "Aduh! Hati-hati 😵", life: 60 });
+  F.tx.push({ s: fwTrial(F).name+" makin dekat!", life: 60 });
+  if(F.lead<=0)fwCaught(F);
   try {
     SFX.bump();
   } catch (e) {
@@ -6427,6 +6484,7 @@ function fwHit(o) {
 }
 function fwFinish() {
   const F = FW, perf = F.hits == 0, b = perf ? 10 : 3;
+  if(F.failed||F.gates!==2)return;
   addCoin(b);
   coinN += b;
   score += perf ? 1e3 : 300;
@@ -6441,7 +6499,7 @@ function fwFinish() {
   F.endS = [perf ? "🌟 SEMPURNA! 🌟" : "🏁 Sampai!", "💰 " + F.got + " koin  +  bonus " + b, perf ? "Tanpa tabrakan sama sekali!" : "Tabrakan: " + F.hits + "x — coba lagi lebih hati-hati"];
 }
 function fwExit() {
-  const g = FW.g;
+  const g = FW.g, failed=FW.failed;
   FW = null;
   state = "play";
   P.x = g.x * T + 4 * T + 8;
@@ -6450,6 +6508,7 @@ function fwExit() {
   P.vy = 0;
   P.inv = Math.max(P.inv || 0, 60);
   fadeT = 24;
+  if(failed)parts.push({k:"txt",s:"Aman! Lanjutkan petualangan.",x:P.x+12,y:P.y-30,life:100});
   key.J = 0;
 }
 function fwP(d, x, y) {
@@ -6476,6 +6535,67 @@ function fwWall(da, db, x, y0, y1, col) {
   ctx.lineTo(e[0], e[1]);
   ctx.fill();
 }
+function fwPortalArt(o,d,s,p){
+  const t=STUDIO_MOTION.matches?0:tick*.06, x=p[0], y=p[1], h=2.8*s,w=1.38*s;
+  if(w<10)return;
+  const c=o.next.colors;
+  ctx.save(); ctx.translate(x,y-h*.49);
+  const grad=ctx.createRadialGradient(0,0,0,0,0,w*.88);
+  grad.addColorStop(0,c[0]);grad.addColorStop(.65,c[1]);grad.addColorStop(1,"#17153b");
+  ctx.fillStyle=grad;ctx.beginPath();ctx.ellipse(0,0,w*.52,h*.49,0,0,7);ctx.fill();
+  ctx.strokeStyle=c[2];ctx.lineWidth=Math.max(2,s*.09);ctx.stroke();
+  ctx.strokeStyle=c[1];ctx.lineWidth=Math.max(2,s*.055);
+  for(let j=0;j<3;j++){ctx.beginPath();ctx.ellipse(0,0,w*(.19+j*.105),h*(.22+j*.08),0,t+j,t+j+4.3);ctx.stroke();}
+  for(let j=0;j<10;j++){
+    const a=t+j*.628;ctx.fillStyle=j%2?"#ffffff":c[2];
+    ctx.beginPath();ctx.arc(Math.cos(a)*w*.49,Math.sin(a)*h*.48,Math.max(1,s*.045),0,7);ctx.fill();
+  }
+  ctx.fillStyle="#0d1738";ctx.fillRect(-w*.64,-h*.64,w*1.28,h*.14);
+  ctx.font="bold "+Math.max(9,Math.min(25,s*.23))+"px Fredoka";
+  ctx.textAlign="center";ctx.fillStyle="#fff";ctx.fillText("PORTAL "+(o.stage+1),0,-h*.54);
+  ctx.restore();
+  fwQuad(Math.max(.95,d-5),d,o.x-.72,o.x+.72,.018,c[1]);
+}
+function fwRiftArt(d){
+  const a=Math.max(.95,d-1),b=d+1;
+  fwQuad(a,b,-FWRW,FWRW,.015,"#201c36");
+  fwQuad(a,a+.24,-FWRW,FWRW,.022,"#ffce73");
+  fwQuad(b-.24,b,-FWRW,FWRW,.022,"#ffce73");
+  for(let j=0;j<5;j++)fwQuad(a+.25,b-.25,-2.7+j*1.2,-2.5+j*1.2,.023,"#51516e");
+}
+function fwChaseArt(F){
+  const h=fwTrial(F),c=h.colors,t=STUDIO_MOTION.matches?0:tick*.065;
+  const pressure=1-Math.min(1,F.lead/14), crest=405+62*(1-pressure);
+  ctx.save();ctx.globalAlpha=.94;
+  const g=ctx.createLinearGradient(0,crest-60,0,480);
+  g.addColorStop(0,c[2]);g.addColorStop(.23,c[1]);g.addColorStop(1,c[0]);
+  ctx.fillStyle=g;
+  // Rounded curling crests, no flashing or high-frequency screen shake.
+  ctx.beginPath();ctx.moveTo(-20,480);ctx.lineTo(-20,crest);
+  const step=Math.max(52,VW/9);
+  for(let x=-20;x<VW+step;x+=step){
+    const yy=crest-8-Math.sin(x*.018+t)*9-pressure*14;
+    ctx.quadraticCurveTo(x+step*.28,yy-30-pressure*11,x+step*.55,yy);
+    ctx.quadraticCurveTo(x+step*.8,yy+12,x+step,yy-3);
+  }
+  ctx.lineTo(VW+step,480);ctx.closePath();ctx.fill();
+  ctx.strokeStyle=c[2];ctx.lineWidth=2;ctx.globalAlpha=.72;
+  for(let j=0;j<10;j++){
+    const x=(j*VW/9+Math.sin(t+j)*19+VW)%VW,y=crest+8+Math.sin(t*1.4+j)*10;
+    ctx.beginPath();ctx.ellipse(x,y,14+pressure*8,4,0,0,Math.PI*2);ctx.stroke();
+  }
+  if(h.kind==="rock"){
+    const x=VW*.5+Math.sin(t)*VW*.16,r=19+pressure*19,y=crest+7;
+    ctx.fillStyle=c[0];ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
+    ctx.strokeStyle=c[2];ctx.beginPath();ctx.moveTo(x-r*.7,y-r*.4);ctx.lineTo(x,y+r*.1);ctx.lineTo(x+r*.7,y-r*.4);ctx.stroke();
+  }
+  if(h.kind==="storm"){
+    ctx.fillStyle=c[2];for(let j=0;j<4;j++){
+      const x=VW*(j+.5)/4;ctx.beginPath();ctx.moveTo(x,crest-9);ctx.lineTo(x-8,crest+9);ctx.lineTo(x+3,crest+6);ctx.lineTo(x-4,crest+24);ctx.lineTo(x+15,crest+1);ctx.lineTo(x+4,crest+4);ctx.closePath();ctx.fill();
+    }
+  }
+  ctx.restore();
+}
 function fwDraw() {
   const F = FW;
   if (!F) return;
@@ -6496,12 +6616,16 @@ function fwDraw() {
   fwSky(F, P0);
   fwGround(F, P0);
   fwSprites(F, P0);
+  fwChaseArt(F);
   ctx.restore();
   if (F.night && F.sc != "gua") {
     ctx.fillStyle = "rgba(15,10,60,.28)";
     ctx.fillRect(0, 0, VW, 480);
   }
   fwHUD(F);
+  if(F.transition>0&&!STUDIO_MOTION.matches){
+    ctx.fillStyle="rgba(153,230,255,"+(.25*F.transition/36)+")";ctx.fillRect(0,0,VW,480);
+  }
   if (F.ph == "in" && F.pt < 26) {
     ctx.fillStyle = "rgba(255,255,255," + (1 - F.pt / 26) + ")";
     ctx.fillRect(0, 0, VW, 480);
@@ -7408,6 +7532,8 @@ function fwSprites(F, P0) {
       fwBar(sc, d, F);
       continue;
     }
+    if(o.k==="rift"){fwRiftArt(d);continue;}
+    if(o.k==="portal"){fwPortalArt(o,d,FWf/d,fwP(d,o.x,0));continue;}
     const p = fwP(d, o.x, o.y || 0), s = p[2];
     if (p[0] < -6 * s || p[0] > VW + 6 * s) continue;
     if (o.k == "coin") {
@@ -7619,7 +7745,7 @@ function fwHUD(F) {
   ctx.font = "bold 14px Fredoka";
   ctx.textAlign = "left";
   ctx.fillStyle = "#fff";
-  ctx.fillText("🏃 Lari ke Depan • " + FWNAME[F.sc], 20, 31);
+  ctx.fillText(fwTrial(F).icon+" "+fwTrial(F).name+" • Dunia "+(F.sector+1)+"/3",20,31);
   const bw = pt ? VW - 20 : 300, bx = pt ? 10 : VW - bw - 14, by = pt ? 48 : 16;
   rr(bx, by, bw, 16, 8, "rgba(0,0,0,.5)");
   rr(bx + 2, by + 2, Math.max(8, (bw - 4) * prog), 12, 6, "#ffd600");
@@ -7628,15 +7754,28 @@ function fwHUD(F) {
   rr(10, pt ? 70 : 48, 150, 28, 10, "rgba(0,0,0,.5)");
   ctx.font = "bold 14px Fredoka";
   ctx.fillStyle = "#fff";
-  ctx.fillText("💰 " + F.got + "    💥 " + F.hits, 20, pt ? 89 : 67);
+  ctx.fillText("💰 "+F.got+"  •  Portal "+F.gates+"/2",20,pt?89:67);
+  const mx=pt?170:170,my=pt?70:48,mw=Math.min(pt?VW-180:218,218);
+  if(mw>40){
+    rr(mx,my,mw,28,10,"rgba(0,0,0,.64)");
+    const f=Math.max(0,F.lead/14);
+    rr(mx+5,my+17,Math.max(1,(mw-10)*f),6,3,f<.28?"#ff6b62":"#60edcd");
+    ctx.font="bold 11px Fredoka";ctx.fillStyle="#fff";ctx.fillText("Jarak aman "+Math.round(f*100)+"%",mx+6,my+13);
+  }
+  const next=F.obs.find(o=>o.k==="portal"&&!o.dead);
+  if(F.ph==="run"&&next&&next.z-F.z<33){
+    const dir=next.x<0?"KIRI":next.x>0?"KANAN":"TENGAH";
+    ctx.textAlign="center";rr(VW/2-110,pt?102:82,220,26,10,"#241c56e8");
+    ctx.fillStyle="#fff";ctx.font="bold 13px Fredoka";ctx.fillText("Portal di jalur "+dir,VW/2,pt?119:99);
+  }
   ctx.textAlign = "center";
   if (F.ph == "in") {
     ctx.save();
-    ctx.font = "bold " + (pt ? 28 : 38) + "px Fredoka";
+    ctx.font = "bold " + (pt ? 21 : 32) + "px Fredoka";
     ctx.lineWidth = 7;
     ctx.strokeStyle = "#000";
     ctx.fillStyle = "#ffd600";
-    const s = "Lari ke Depan!";
+    const s = "Lari! "+fwTrial(F).name+" mengejar!";
     ctx.strokeText(s, VW / 2, 170);
     ctx.fillText(s, VW / 2, 170);
     ctx.restore();
@@ -7647,7 +7786,7 @@ function fwHUD(F) {
     rr(VW / 2 - (pt ? 180 : 220), pt ? 118 : 94, pt ? 360 : 440, 30, 12, "rgba(0,0,0,.55)");
     ctx.font = "bold " + (pt ? 12 : 14) + "px Fredoka";
     ctx.fillStyle = "#fff";
-    ctx.fillText("◀ ▶ geser kiri-kanan  •  LOMPAT untuk meloncat rintangan", VW / 2, pt ? 138 : 114);
+    ctx.fillText("◀ ▶ pilih jalur  •  LOMPAT melewati rintangan", VW / 2, pt ? 138 : 114);
     ctx.restore();
   }
   F.tx.forEach((t, i) => {
@@ -7671,9 +7810,9 @@ function fwHUD(F) {
     ctx.fillStyle = "#fff";
     ctx.font = "bold 17px Fredoka";
     ctx.fillText(F.endS[1], VW / 2, 214);
-    ctx.font = "13px Fredoka";
+    ctx.font = (pt?"11px":"13px")+" Fredoka";
     ctx.fillStyle = "#e0e0e0";
-    ctx.fillText(F.endS[2], VW / 2, 240);
+    ctx.fillText(F.endS[2], VW / 2, 240, Math.min(VW-24,440));
     ctx.restore();
   }
   ctx.textAlign = "left";

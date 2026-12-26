@@ -16,3 +16,5 @@ Versi 1.3: aset game grafis lanjutan dikemas dalam APK. Perbaikan startup/diagno
 Versi 1.4 (versionCode 5): peningkatan animasi, suasana dunia dan efek visual kedua game. Launcher dan diagnostik lokal tetap sama; uji fisik Android masih diperlukan.
 
 Versi 1.5 (versionCode 6): latar sinematik dengan lapisan animasi khas setiap daerah. Launcher dan diagnostik lokal tetap sama; uji fisik Android masih diperlukan.
+
+Versi 1.6 (versionCode 7): tantangan lari tiga dunia, dua portal wajib, enam pengejar, dan celah jalan. Simpanan dan launcher tetap sama.
