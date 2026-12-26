@@ -26,3 +26,5 @@ Versi 1.8 (versionCode 9): karakter lari dengan sendi, tekstur volumetrik, kostu
 Versi 1.9 (versionCode 10): peningkatan visual seluruh petualangan Platformer dan Legenda RPG, tidak terbatas pada tantangan lari. Mekanisme dan simpanan tetap sama.
 
 Versi 2.0 (versionCode 11): karakter manusia dan hewan memiliki bentuk, detail material, serta rig animasi lebih natural di Platformer dan Legenda RPG. Mekanisme, data simpanan, foto dan audio tetap sama.
+
+Versi 2.1 (versionCode 12): detail bentuk, tekstur, dan animasi musuh serta guardian kedua game diperbarui. Mekanisme, data simpanan, foto dan audio asli tetap sama.
