@@ -20,3 +20,5 @@ Versi 1.5 (versionCode 6): latar sinematik dengan lapisan animasi khas setiap da
 Versi 1.6 (versionCode 7): tantangan lari tiga dunia, dua portal wajib, enam pengejar, dan celah jalan. Simpanan dan launcher tetap sama.
 
 Versi 1.7 (versionCode 8): tampilan lari responsif, HUD terpisah di HP tegak, portal lebih jelas, pencahayaan dan animasi bencana, serta tombol jeda. Mekanisme rute dan simpanan tidak berubah.
+
+Versi 1.8 (versionCode 9): karakter lari dengan sendi, tekstur volumetrik, kostum dan peliharaan asli; pencahayaan karakter Platformer serta sendi dan animasi karakter RPG lebih hidup. Simpanan tetap sama.
