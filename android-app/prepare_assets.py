@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Create local Android-only assets from the exact game checkout; no downloads."""
 from pathlib import Path
-import shutil, sys
+import shutil, subprocess, sys
 
 root=Path(__file__).resolve().parent.parent
 out=Path(sys.argv[1]).resolve()
@@ -42,6 +42,7 @@ shutil.copy2(root/"legenda/three.min.js",web/"legenda/three.min.js")
 for n in range(1,18):
     name=f"n{n:02}.webp"
     shutil.copy2(root/"alb"/name,web/"alb"/name)
-# Copy original user-provided game asset unchanged.
-shutil.copy2(root/"tumbuhlah.mp3",web/"tumbuhlah.mp3")
+# Compress the existing user-provided audio only in the APK edition; unchanged web source.
+# Keep the complete track, with 64 kbps joint stereo to fit mobile downloads.
+subprocess.run(["ffmpeg","-nostdin","-v","error","-y","-i",str(root/"tumbuhlah.mp3"),"-map","0:a:0","-map_metadata","-1","-c:a","libmp3lame","-b:a","64k","-ar","44100",str(web/"tumbuhlah.mp3")],check=True)
 print("Prepared local HTML and",len(list(web.rglob("*.*"))),"files")
