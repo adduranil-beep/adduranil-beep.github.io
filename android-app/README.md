@@ -38,3 +38,5 @@ Versi 2.4 (versionCode 15): runway/apron/terminal lebih detail, cuaca aktual Ope
 Versi 2.5 (versionCode 16): 11 pilihan model jet komersial, 1.719 runway dari 1.156 bandara, peta navigasi posisi/heading aktif pada terbang bebas, dan citra EOX Sentinel-2 cloudless 2024 per lokasi jika online. Mode NASA dan geometri runway tetap offline. Izin INTERNET yang sama dipakai tiga endpoint tetap, tidak ada GPS atau akun.
 
 Versi 2.6 (versionCode 17): kamera geser dan putar, cubit untuk zoom, tombol zoom/rotasi/reset pada empat mode kamera. Runway memiliki tekstur permukaan, marka aus, jejak roda, lampu pendekatan serta apron ilustratif lebih rinci. Geometri OurAirports, pilihan pesawat, cuaca, navigasi dan izin Android tetap sama.
+
+Versi 2.7 (versionCode 18): flight deck orisinal dengan layar instrumen dan panel lebih realistis, kendali analog side-stick/yoke, pedal, tuas thrust bersama, gear/flaps/speedbrake, pitch trim serta penahan heading dan tinggi simulasi di udara. Mode tombol arah tetap tersedia. Semua adalah simulasi permainan; bukan sistem pesawat atau perangkat latihan bersertifikasi. Tidak ada izin baru.

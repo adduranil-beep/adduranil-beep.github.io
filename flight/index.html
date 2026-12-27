@@ -38,6 +38,62 @@
 body[data-camera="0"] #camera-tools{top:47%;bottom:auto}
 body[data-camera="0"] #camera-hint{top:calc(47% - 17px);bottom:auto}
 @media(max-height:440px) and (orientation:landscape){body[data-camera="0"] #camera-tools{top:44%;bottom:auto}body[data-camera="0"] #camera-hint{top:calc(44% - 15px)}}
+
+/* Flight controls: original cockpit-inspired tactile controls, compact for mobile. */
+#controls{display:grid;grid-template-columns:minmax(102px,130px) minmax(150px,260px) minmax(90px,125px);justify-content:space-between;align-items:end;gap:8px;z-index:3;pointer-events:none}
+#controls>*{pointer-events:auto;min-width:0}
+.pilot-module,#center-buttons,.engine{display:flex;flex-direction:column;gap:4px;padding:6px;border:1px solid #69818d;border-radius:9px;background:linear-gradient(155deg,#283c48ed,#0b1722f5);box-shadow:0 3px 12px #0009,inset 0 1px 0 #91a9b3aa;min-width:0}
+.module-title{height:18px;display:flex;align-items:center;justify-content:space-between;color:#bfe1e6;font:700 9px monospace;gap:3px;white-space:nowrap;letter-spacing:.04em}
+.module-title button{padding:0 5px;min-height:18px;font-size:11px;line-height:14px;border-color:#80959c;background:#1d303e}
+.pilot-stick{width:82px;height:82px;position:relative;align-self:center;border-radius:50%;background:radial-gradient(circle,#2c4652 0,#223642 42%,#0d1923 71%,#74858d 74%,#1c2f39 78%);border:1px solid #9aa6ab;touch-action:none;cursor:grab;box-shadow:inset 0 1px 8px #000b}
+.pilot-stick:active{cursor:grabbing}
+.stick-grid{position:absolute;inset:11px;border-radius:50%;background:linear-gradient(90deg,transparent 49%,#9aaebb55 50%,transparent 51%),linear-gradient(transparent 49%,#9aaebb55 50%,transparent 51%);border:1px dashed #a0b7c378;pointer-events:none}
+.stick-dial{position:absolute;inset:26%;border-radius:50%;border:1px solid #b1c3c373;background:#13232c80;pointer-events:none}
+.pilot-handle{position:absolute;left:50%;top:50%;width:24px;height:34px;margin:-17px 0 0 -12px;border-radius:8px 7px 5px 5px;border:1px solid #7f8f9a;background:linear-gradient(100deg,#111921,#63717b 45%,#26343d 55%,#101820);box-shadow:2px 4px 5px #000c;transform:translate(var(--jx,0px),var(--jy,0px))}
+.pilot-handle i{position:absolute;top:4px;left:6px;width:8px;height:6px;border-radius:2px;background:#bf6255;box-shadow:0 1px 2px #000}
+.pilot-module[data-yoke="1"] .pilot-handle{width:50px;height:31px;margin:-15px 0 0 -25px;border-radius:9px 9px 17px 17px;background:linear-gradient(90deg,#131a20 0,#53626b 18%,#101820 30%,#293842 70%,#68757b 82%,#12181e);clip-path:polygon(0 0,22% 0,22% 43%,78% 43%,78% 0,100% 0,100% 78%,65% 78%,65% 100%,35% 100%,35% 78%,0 78%);transform:translate(var(--jx,0px),var(--jy,0px)) rotate(var(--jroll,0deg))}
+.pilot-module[data-yoke="1"] .pilot-handle i{left:5px}
+.stick-n,.stick-s{position:absolute;font:7px monospace;color:#a6c0c9;left:50%;transform:translateX(-50%);pointer-events:none}.stick-n{top:3px}.stick-s{bottom:3px}
+#pilot-arrows[hidden],#pilot-stick[hidden],#flight-extra[hidden]{display:none!important}
+#pilot-arrows{grid-template-columns:repeat(3,26px);grid-template-rows:repeat(2,30px);gap:2px;padding:2px;align-self:center;min-height:68px}
+.pedal-strip{display:flex;align-items:center;justify-content:space-between;gap:3px;color:#93a9b4;font:7px monospace}
+.pedal-strip button{font:700 11px monospace;height:25px;flex:1;max-width:35px;padding:1px 6px;border-radius:4px;background:repeating-linear-gradient(0deg,#1f303a 0px,#1f303a 3px,#40535e 4px,#40535e 5px)}
+#center-buttons{max-width:none;align-self:end;display:flex;justify-content:initial;flex-wrap:nowrap}
+#center-buttons>.module-title{height:14px;line-height:14px}
+#ap-indicator{color:#b2e6c9;font-size:8px}
+.lever-row,.system-row{display:flex;gap:4px;width:100%;justify-content:space-between}
+#center-buttons .lever-switch{flex:1;min-width:0;height:61px;padding:3px 1px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;background:linear-gradient(140deg,#182933,#0f1922);border-color:#778a92;border-radius:5px}
+.lever-switch span{font:700 8px monospace;color:#c6d9de;white-space:nowrap}.lever-switch b{color:#8cedc1;font:700 9px monospace}
+.lever-switch i{display:block;position:relative;width:13px;height:23px;border:1px solid #7c8d97;background:linear-gradient(90deg,#14222b,#8898a0,#1f2a32);border-radius:3px;transform:rotate(-10deg);box-shadow:1px 2px 4px #000a}
+#gear .gear-wheel:after{content:'';position:absolute;left:-5px;top:1px;width:21px;height:12px;border:1px solid #8c9ba0;background:linear-gradient(#d4d6d5,#829198);border-radius:11px;box-shadow:0 2px 4px #0009}
+#gear:not(.on) i{transform:rotate(14deg)}
+#flaps i{border-radius:5px;background:linear-gradient(120deg,#b9c4be,#6d7a80);height:22px;width:14px;transform:rotate(calc(var(--flap,0)*14deg - 10deg))}
+#spoiler i{height:22px;width:16px;background:linear-gradient(120deg,#b8c6cd,#536570);transform:rotate(calc(var(--spoiler,0)*15deg - 13deg))}
+#center-buttons .system-row button{font:700 9px monospace;padding:5px 2px;flex:1;min-height:29px;white-space:nowrap;border-radius:4px}
+.engine{width:auto;padding:6px;min-width:0}
+.thrust-quadrant{height:78px;position:relative;border:1px solid #637681;border-radius:6px;background:linear-gradient(90deg,#111f2a,#243746 46%,#0d1720);display:grid;grid-template-columns:26px 1fr;align-items:center;gap:3px;padding:3px}
+.thrust-scale{display:flex;flex-direction:column;justify-content:space-between;height:65px;font:8px monospace;color:#b5c6d0;align-items:flex-end}
+.thrust-quadrant input[type=range]{z-index:1;writing-mode:vertical-lr;direction:rtl;appearance:none;-webkit-appearance:none;touch-action:none;align-self:center;justify-self:center;height:67px;width:21px;background:linear-gradient(90deg,#101b22 20%,#8295a4 20%,#8295a4 25%,#101a22 25%,#101a22 75%,#8295a4 75%,#8295a4 80%,#101b22 80%);border-radius:5px;margin:0}
+.thrust-quadrant input::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:34px;height:15px;border:1px solid #c5d0cc;border-radius:6px;background:linear-gradient(90deg,#ccc 0,#8b989d 44%,#293d46 44%,#293d46 56%,#bcc9cd 56%,#73858d 100%);box-shadow:0 2px 4px #000}
+.thrust-quadrant input::-moz-range-thumb{width:32px;height:15px;border:1px solid #c5d0cc;border-radius:6px;background:linear-gradient(90deg,#ccc 0,#8b989d 44%,#293d46 44%,#293d46 56%,#bcc9cd 56%,#73858d 100%)}
+.engine .row button{font:700 9px monospace;padding:3px;min-height:20px}
+#flight-extra{position:absolute;left:50%;bottom:165px;transform:translateX(-50%);width:min(340px,95vw);z-index:4;padding:9px;background:linear-gradient(150deg,#263743f7,#101c25f7);border:1px solid #8fadb7;border-radius:9px;box-shadow:0 8px 22px #0009}
+#flight-extra header{display:flex;justify-content:space-between;align-items:center;gap:5px;font:700 10px monospace;color:#bddfeb;margin-bottom:7px}
+#flight-extra header button{padding:4px 8px;font-size:10px}
+.fcu-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+.fcu-item{display:grid;gap:4px;padding:5px;background:#101b24;border:1px solid #657783;border-radius:4px;text-align:center}
+.fcu-item label{font:9px monospace;color:#b8d1de}
+.fcu-item output{font:700 16px monospace;color:#9bf1ca;background:#040c10;padding:3px;border-radius:3px}
+.fcu-item div{display:flex;gap:4px}.fcu-item button{flex:1;min-height:26px;padding:1px 3px}
+#ap-toggle{width:100%;padding:5px;margin-top:5px;font:11px monospace}#ap-status{display:block;color:#a9c5d0;font-size:9px;margin-top:6px}
+@media(orientation:portrait){#controls{left:5px;right:5px;grid-template-columns:100px minmax(145px,1fr) 92px;gap:4px;bottom:max(9px,env(safe-area-inset-bottom))}
+.pilot-module,#center-buttons,.engine{padding:4px}#center-buttons{order:initial;width:auto;max-width:none}.pilot-stick{width:72px;height:72px}#center-buttons .lever-switch{height:61px}.module-title{font-size:8px}#center-buttons .system-row button{font-size:8px}.thrust-quadrant{height:76px}.engine{width:auto}#hudstrip{bottom:148px}#flight-extra{bottom:156px}}
+@media(max-height:440px) and (orientation:landscape){#controls{grid-template-columns:105px minmax(200px,260px) 105px;bottom:5px}.pilot-stick{height:64px;width:64px}.pilot-module,#center-buttons,.engine{padding:4px;gap:3px}.pedal-strip button{height:20px}.thrust-quadrant{height:65px}.thrust-quadrant input{height:55px}.thrust-scale{height:54px}#center-buttons .lever-switch{height:52px}#center-buttons .system-row button{min-height:24px}#flight-extra{bottom:133px}body:not([data-camera="0"]) #camera-tools{bottom:135px}body:not([data-camera="0"]) #camera-hint{bottom:168px}}
+
+/* The camera bar lives in the windshield area; it must not cover the FCU instruments. */
+body[data-camera="0"] #camera-tools{top:23%;bottom:auto}
+body[data-camera="0"] #camera-hint{top:calc(23% - 17px);bottom:auto}
+@media(orientation:portrait){body[data-camera="0"] #camera-tools{top:43.5%;bottom:auto}body[data-camera="0"] #camera-hint{top:calc(43.5% - 17px);bottom:auto}}
 </style>
 </head>
 <body>
@@ -54,9 +110,40 @@ body[data-camera="0"] #camera-hint{top:calc(47% - 17px);bottom:auto}
 <div id="camera-hint">Geser untuk putar · cubit untuk zoom</div>
 <div id="camera-tools" aria-label="Atur pandangan kamera">
 <button id="camera-left" aria-label="Putar kamera ke kiri">↶</button><button id="camera-minus" aria-label="Perkecil kamera">−</button><span id="camera-zoom-value" aria-live="polite">1.0×</span><button id="camera-plus" aria-label="Perbesar kamera">+</button><button id="camera-right" aria-label="Putar kamera ke kanan">↷</button><button id="camera-reset" aria-label="Reset kamera">◎</button>
-</div><div id="controls"><div class="stick" aria-label="Kontrol arah"><button class="up" data-hold="up" aria-label="Hidung turun">▼</button><button class="left" data-hold="left" aria-label="Belok kiri">‹</button><button class="down" data-hold="down" aria-label="Hidung naik">▲</button><button class="right" data-hold="right" aria-label="Belok kanan">›</button></div>
-<div id="center-buttons"><button id="gear" class="on">RODA ↓</button><button id="flaps">FLAP 0</button><button id="assist" class="on">BANTU ON</button><button id="rudderL" data-hold="yawL">RUD ‹</button><button id="rudderR" data-hold="yawR">RUD ›</button></div>
-<div class="engine"><label>THRUST <b id="power">0%</b></label><input id="throttle" aria-label="Daya mesin" type="range" min="0" max="100" value="0"><div class="row"><button id="brake">REM</button><button id="reset">ULANG</button></div></div></div>
+</div><div id="controls" aria-label="Kendali jet">
+ <div class="pilot-module">
+  <div class="module-title"><span id="pilot-type">SIDE-STICK</span><button id="control-mode" aria-label="Ganti ke tombol arah">↔</button></div>
+  <div id="pilot-stick" class="pilot-stick" role="group" aria-label="Kendali analog pitch dan roll; geser lalu lepas">
+   <div class="stick-grid"></div><div class="stick-dial"><div id="pilot-handle" class="pilot-handle"><i></i></div></div>
+   <span class="stick-n">PUSH</span><span class="stick-s">PULL</span>
+  </div>
+  <div id="pilot-arrows" class="stick" hidden aria-label="Kontrol arah alternatif"><button class="up" data-hold="up" aria-label="Hidung turun">▼</button><button class="left" data-hold="left" aria-label="Belok kiri">‹</button><button class="down" data-hold="down" aria-label="Hidung naik">▲</button><button class="right" data-hold="right" aria-label="Belok kanan">›</button></div>
+  <div class="pedal-strip"><button id="rudderL" data-hold="yawL" aria-label="Pedal kemudi kiri">L</button><span>RUDDER</span><button id="rudderR" data-hold="yawR" aria-label="Pedal kemudi kanan">R</button></div>
+ </div>
+ <div id="center-buttons" class="systems-module">
+  <div class="module-title">FLIGHT CONTROLS <span id="ap-indicator">MANUAL</span></div>
+  <div class="lever-row">
+   <button id="gear" class="lever-switch on" aria-label="Ubah posisi roda"><span>GEAR</span><i class="gear-wheel"></i><b id="gear-text">DOWN</b></button>
+   <button id="flaps" class="lever-switch" aria-label="Ubah posisi flap"><span>FLAPS</span><i class="flap-lever"></i><b id="flaps-text">1</b></button>
+   <button id="spoiler" class="lever-switch" aria-label="Ubah speedbrake"><span>SPD BRK</span><i class="spoiler-lever"></i><b id="spoiler-text">RET</b></button>
+  </div>
+  <div class="system-row"><button id="brake">REM</button><button id="assist" class="on">BANTU ON</button><button id="flight-panel-toggle" aria-expanded="false">FCU / TRIM</button></div>
+ </div>
+ <div class="engine">
+  <div class="module-title">THRUST <b id="power">0%</b></div>
+  <div class="thrust-quadrant"><div class="thrust-scale"><span>MAX</span><span>70</span><span>40</span><span>IDLE</span></div><input id="throttle" aria-label="Tuas daya mesin bersama" type="range" min="0" max="100" value="0" orient="vertical"><div class="thrust-track"></div></div>
+  <div class="row"><button id="reset">ULANG</button></div>
+ </div>
+</div>
+<section id="flight-extra" hidden aria-label="Panel kendali penerbangan tambahan">
+ <header><strong>FLIGHT CONTROL • SIM</strong><button id="flight-panel-close">Tutup</button></header>
+ <div class="fcu-grid">
+  <div class="fcu-item"><label>HDG</label><output id="ap-hdg">000°</output><div><button id="hdg-minus" aria-label="Kurangi heading target">−</button><button id="hdg-plus" aria-label="Tambah heading target">+</button></div></div>
+  <div class="fcu-item"><label>ALT (ft)</label><output id="ap-alt">00000</output><div><button id="alt-minus" aria-label="Kurangi tinggi target">−</button><button id="alt-plus" aria-label="Tambah tinggi target">+</button></div></div>
+  <div class="fcu-item"><label>PITCH TRIM</label><output id="trim-value">0.0</output><div><button id="trim-minus" aria-label="Kurangi trim">−</button><button id="trim-plus" aria-label="Tambah trim">+</button></div></div>
+ </div>
+ <button id="ap-toggle">AP SIM • OFF</button><small id="ap-status">Penahan arah dan tinggi untuk permainan terbang bebas. Tidak digunakan untuk operasi pesawat nyata.</small>
+</section>
 <div id="overlay"><div class="panel"><div class="kicker">FLIGHT SIMULATOR • 01</div><h1>Selamat datang, Kapten!</h1><p>Jet penumpang dua mesin, terminal pesisir, landasan, kota dan pegunungan. Pilih misi, lalu kendalikan pesawat sendiri.</p><div class="fleet-form"><label>PESAWAT KOMERSIAL<select id="fleet-select" aria-label="Pilihan pesawat komersial"><option value="A220">Airbus A220</option><option value="A320" selected>Airbus A320</option><option value="A321">Airbus A321</option><option value="B737-800">Boeing 737-800</option><option value="B737-MAX">Boeing 737 MAX</option><option value="A330">Airbus A330</option><option value="B787">Boeing 787</option><option value="A350">Airbus A350</option><option value="B777">Boeing 777</option><option value="B747">Boeing 747</option><option value="A380">Airbus A380</option></select></label><label>BANDARA LATIHAN / BEBAS<input id="practice-search" type="search" placeholder="Cari kota atau IATA"><select id="practice-airport" aria-label="Bandara latihan"></select></label></div><div id="fleet-info" class="note">Pilih tipe pesawat sebelum mulai.</div>
 <button id="route-menu">Penerbangan antar kota <span class="route-menu-note">PETA SATELIT • DUNIA</span></button><div class="missions"><button data-mission="takeoff">01 • Lepas landas<small>Mulai di landasan</small></button><button data-mission="landing">02 • Pendaratan<small>Mulai di udara menuju landasan</small></button><button data-mission="free">03 • Terbang bebas<small>Peta aktif dan arah geografis</small></button></div><button id="resume" hidden>Lanjutkan terbang</button><div class="note">HP: tombol arah, tarik THRUST, roda, flap &amp; rem. PC: panah, W/S daya, A/D kemudi, G roda, F flap, B rem, C kamera.<br>Simulator hiburan, bukan replika bersertifikasi atau instruksi terbang nyata.</div></div></div>
 <section id="weather-panel" hidden aria-label="Cuaca terkini">
