@@ -117,7 +117,7 @@ function sim(dt){let s=state;if(!started||paused||s.done)return;
   if(s.v>66-s.flaps*3&&s.p>rad(4)&&s.thr>.60&&s.gear&&!s.brake){s.ground=false;s.y+=.3;s.vs=2.2;say('Pesawat mengudara! Naikkan roda bila sudah stabil.',6)}
   if(!onRunway&&s.v>38){s.v*=Math.max(0,1-dt*.8);say('Keluar dari landasan. Kurangi daya dan arahkan kembali.',1)}
  }else{
-  s.airTime+=dt;const pitchTrim=s.assist?(mission==='landing'&&s.z>1000?rad(-2.6):rad(1.4)):0;
+  s.airTime+=dt;const pitchTrim=s.assist?(mission==='landing'&&s.stage===0?rad(-2.6):rad(1.4)):0;
   s.p=clamp(pitch?s.p+pitch*rad(14)*dt:mix(s.p,pitchTrim,dt*(s.assist?.8:.18)),rad(-20),rad(22));
   s.r=clamp(roll?s.r-roll*rad(36)*dt:mix(s.r,0,dt*(s.assist?1.9:1.0)),rad(-48),rad(48));s.h=wrap(s.h+(-Math.sin(s.r)*rad(13)+yaw*rad(7))*dt);
   const target=clamp(44+s.thr*98-s.flaps*5-(s.gear?7:0),42,143);s.v=mix(s.v,target,dt*.12);const stall=clamp((59-s.flaps*4-s.v)/14,0,1);
@@ -171,7 +171,7 @@ function paintCockpit(){if(view!==0)return;let w=innerWidth,h=innerHeight;g.setT
  for(const xx of [w*.10,w*.90]){rect(xx-22,py+7,44,13,'#222e36','#78838a');txt('COM 1',xx,py+13,8,'#dbd6a0','center')}
 }
 function render(t){const s=state,h=s.h,front=new T.Vector3(Math.sin(h),0,-Math.cos(h)),right=new T.Vector3(Math.cos(h),0,Math.sin(h));jet.position.set(s.x,s.y,s.z);jet.rotation.order='YXZ';jet.rotation.set(s.p,-h,s.r,'YXZ');jet.userData.wheels.visible=s.gear;jet.visible=view!==0;
- if(view===0){camera.position.set(s.x,s.y+1.38,s.z);camera.position.addScaledVector(front,14.4);let dir=front.clone().multiplyScalar(Math.cos(s.p-rad(1.5))).add(new T.Vector3(0,Math.sin(s.p-rad(1.5)),0));camera.up.set(Math.sin(s.r)*Math.cos(h),Math.cos(s.r),Math.sin(s.r)*Math.sin(h));camera.lookAt(camera.position.clone().add(dir))}
+ if(view===0){camera.position.set(s.x,s.y+1.38,s.z);camera.position.addScaledVector(front,14.4);let dir=front.clone().multiplyScalar(Math.cos(s.p-rad(10))).add(new T.Vector3(0,Math.sin(s.p-rad(10)),0));camera.up.set(Math.sin(s.r)*Math.cos(h),Math.cos(s.r),Math.sin(s.r)*Math.sin(h));camera.lookAt(camera.position.clone().add(dir))}
  else if(view===1){camera.up.set(0,1,0);camera.position.set(s.x,s.y+13,s.z);camera.position.addScaledVector(front,-45);camera.lookAt(jet.position.clone().addScaledVector(front,12))}
  else{camera.up.set(0,1,0);camera.position.set(s.x,s.y+7,s.z);camera.position.addScaledVector(right,36);camera.position.addScaledVector(front,-8);camera.lookAt(jet.position.clone().addScaledVector(front,6))}
  sky.position.copy(camera.position);water.material.uniforms.time.value=t*.001;vehicles.forEach(({v,i})=>{let z=((t*.0025+i*145)%1330)-665;v.position.set(260+i%3*12,0,z);v.rotation.y=i%2?0:Math.PI});
