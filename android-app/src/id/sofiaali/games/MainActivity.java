@@ -146,7 +146,7 @@ public final class MainActivity extends Activity {
         add(content,card("🌟  Petualangan Super\n30 level • platformer",0xff265b8c,new View.OnClickListener(){public void onClick(View v){launch(ORIGIN+"/");}}),20);
         add(content,card("⚔  Legenda Kakak & Adik\n20 level • RPG",0xff7350a2,new View.OnClickListener(){public void onClick(View v){launch(ORIGIN+"/legenda/");}}),12);
         add(content,card("✈  Skyways — Simulator Penerbangan\nJet penumpang • kokpit 3D",0xff286989,new View.OnClickListener(){public void onClick(View v){launch(ORIGIN+"/flight/");}}),12);
-        add(content,label("Main sendiri tanpa internet. Cuaca aktual/citra detail Skyways memerlukan internet; progres tetap lokal.",13,0xffd2e3ff,Typeface.NORMAL),14);
+        add(content,label("Main sendiri tanpa internet. Cuaca aktual, citra dan elevasi detail Skyways memerlukan internet; progres tetap lokal.",13,0xffd2e3ff,Typeface.NORMAL),14);
         add(content,card("🌐  Buka versi web online",0xff3a776d,new View.OnClickListener(){public void onClick(View v){openOnline();}}),12);
         add(content,label("Versi web membuka browser, bukan ruang permainan offline.",12,0xffd2e3ff,Typeface.NORMAL),6);
         setContentView(scroll);
@@ -164,7 +164,7 @@ public final class MainActivity extends Activity {
         String path = uri.getPath(); if(path==null || path.isEmpty() || path.equals("/")) return "web/index.html";
         if(path.equals("/legenda")||path.equals("/legenda/")) return "web/legenda/index.html";
         if(path.equals("/flight")||path.equals("/flight/")) return "web/flight/index.html";
-        if(path.equals("/flight/index.html")||path.equals("/flight/flight.js")||path.equals("/flight/weather.js")||path.equals("/flight/runways.js")||path.equals("/flight/navigation.js")||path.equals("/flight/routes.js")||path.equals("/flight/airports.js")||path.equals("/flight/earth.webp")||path.equals("/flight/indonesia.webp")) return "web"+path;
+        if(path.equals("/flight/index.html")||path.equals("/flight/flight.js")||path.equals("/flight/weather.js")||path.equals("/flight/runways.js")||path.equals("/flight/navigation.js")||path.equals("/flight/elevation.js")||path.equals("/flight/elevation-offline.js")||path.equals("/flight/routes.js")||path.equals("/flight/airports.js")||path.equals("/flight/earth.webp")||path.equals("/flight/indonesia.webp")) return "web"+path;
         if (path.equals("/index.html") || path.equals("/legenda/index.html") ||
             path.equals("/legenda/three.min.js") || path.equals("/tumbuhlah.mp3")) return "web"+path;
         if(path.matches("/alb/n(?:0[1-9]|1[0-7])\\.webp")) return "web"+path;
@@ -261,8 +261,36 @@ public final class MainActivity extends Activity {
             return new WebResourceResponse("image/jpeg",null,200,"OK",hdr,new ByteArrayInputStream(bytes));
         }catch(IOException|RuntimeException e){return failure(503,"Service Unavailable");}finally{if(c!=null)c.disconnect();}
     }
+    /** Elevation tile source is fixed; only bounded zooms and integer tile IDs. */
+    private static String elevationUrl(Uri uri){
+        if(!local(uri)||uri.getFragment()!=null||!"/flight/elevation-live".equals(uri.getPath()))return null;
+        try{
+            if(uri.getQueryParameterNames().size()!=3||uri.getQueryParameters("z").size()!=1||uri.getQueryParameters("x").size()!=1||uri.getQueryParameters("y").size()!=1)return null;
+            String zs=uri.getQueryParameter("z"),xs=uri.getQueryParameter("x"),ys=uri.getQueryParameter("y");
+            if(zs==null||xs==null||ys==null||!zs.matches("[0-9]{1,2}")||!xs.matches("[0-9]{1,4}")||!ys.matches("[0-9]{1,4}"))return null;
+            int z=Integer.parseInt(zs),x=Integer.parseInt(xs),y=Integer.parseInt(ys);
+            if(!((z>=5&&z<=6)||(z>=8&&z<=10))||x<0||y<0||x>=(1<<z)||y>=(1<<z))return null;
+            return "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/"+z+"/"+x+"/"+y+".png";
+        }catch(RuntimeException e){return null;}
+    }
+    private WebResourceResponse elevationRequest(WebResourceRequest req){
+        String active=current;if(active==null||!active.startsWith(ORIGIN+"/flight/")||req.isForMainFrame()||!"GET".equals(req.getMethod()))return failure(403,"Forbidden");
+        String target=elevationUrl(req.getUrl());if(target==null)return failure(400,"Bad Request");
+        HttpsURLConnection c=null;
+        try{
+            c=(HttpsURLConnection)new URL(target).openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(9000);c.setReadTimeout(9000);c.setUseCaches(false);
+            c.setRequestMethod("GET");c.setRequestProperty("Accept","image/png");c.setRequestProperty("User-Agent","SkywaysGame/3.0 (Civil flight game)");
+            if(c.getResponseCode()!=200||c.getContentType()==null||!c.getContentType().startsWith("image/png")||c.getContentLength()>600000)return failure(503,"Service Unavailable");
+            ByteArrayOutputStream out=new ByteArrayOutputStream();
+            try(InputStream in=c.getInputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>600000)return failure(502,"Bad Gateway");out.write(buf,0,n);}}
+            byte[] bytes=out.toByteArray();if(bytes.length<8||(bytes[0]&255)!=137||bytes[1]!=80||bytes[2]!=78||bytes[3]!=71||bytes[4]!=13||bytes[5]!=10||bytes[6]!=26||bytes[7]!=10)return failure(502,"Bad Gateway");
+            Map<String,String> hdr=new HashMap<>();hdr.put("Cache-Control","no-store");hdr.put("X-Content-Type-Options","nosniff");
+            return new WebResourceResponse("image/png",null,200,"OK",hdr,new ByteArrayInputStream(bytes));
+        }catch(IOException|RuntimeException ex){return failure(503,"Service Unavailable");}finally{if(c!=null)c.disconnect();}
+    }
     private WebResourceResponse serve(WebResourceRequest request) {
         Uri uri=request.getUrl();
+        if(local(uri)&&"/flight/elevation-live".equals(uri.getPath()))return elevationRequest(request);
         if(local(uri)&&"/flight/satellite-live".equals(uri.getPath()))return satelliteRequest(request);
         if(local(uri)&&("/flight/weather-live".equals(uri.getPath())||"/flight/metar-live".equals(uri.getPath())))return weatherRequest(request);
         String path=assetPath(uri);

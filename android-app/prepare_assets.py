@@ -10,7 +10,7 @@ web.mkdir(parents=True,exist_ok=True)
 (web/"legenda").mkdir(exist_ok=True)
 (web/"alb").mkdir(exist_ok=True)
 (web/"flight").mkdir(exist_ok=True)
-for name in ("index.html", "flight.js", "routes.js", "airports.js", "weather.js", "runways.js", "navigation.js", "earth.webp", "indonesia.webp"):
+for name in ("index.html", "flight.js", "routes.js", "airports.js", "weather.js", "runways.js", "navigation.js", "elevation.js", "elevation-offline.js", "earth.webp", "indonesia.webp"):
     shutil.copy2(root/"flight"/name, web/"flight"/name)
 
 def only(s, before, after):

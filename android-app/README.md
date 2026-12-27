@@ -44,3 +44,9 @@ Versi 2.7 (versionCode 18): flight deck orisinal dengan layar instrumen dan pane
 Versi 2.8 (versionCode 19): bandara lebih hidup dengan pesawat AI dekoratif, kendaraan layanan, kru apron, windsock, pencahayaan terminal dan lampu malam. Langit dan awan prosedural berlapis merespons data cuaca/model/observasi yang telah tersedia serta mode manual. Lalu lintas dan awan adalah ilustrasi simulasi, bukan tracking pesawat atau citra awan langsung. Tidak ada izin baru.
 
 Versi 2.9 (versionCode 20): tekstur rumput, rumpun rumput 3D, lingkungan perumahan beratap miring, gedung berkaca, jalan, pekarangan, lahan dan pepohonan lebih detail. Lingkungan ilustrasi prosedural, tidak mengubah runway, cuaca aktual, navigasi atau izin Android.
+
+Versi 3.0 (versionCode 21): kontur geografis 3D dari DEM Mapzen Terrain Tiles (AWS Open Data); elevasi regional sembilan bandara dan global kasar tersimpan offline. Jalur HTTPS terbatas hanya tile PNG untuk Skyways, maksimum 600 kB; tanpa GPS atau izin baru. Runway dan apron tetap datar dalam koordinat simulasi.
+
+Versi 3.0.1 (versionCode 22): label sumber elevasi diperbarui pada setiap frame HUD; kontur dan aset lain tetap sama.
+
+Versi 3.1 (versionCode 23): permukaan DEM memakai tekstur hutan, batu, rumput, petak lahan, perairan dan citra Sentinel-2 historis yang diproyeksikan langsung pada geometri lokal dan regional. Mode offline memakai tekstur ilustrasi dan warna NASA; tidak ada izin tambahan.
