@@ -36,3 +36,5 @@ Versi 2.3 (versionCode 14): jet penumpang lebih realistis, citra satelit NASA Bl
 Versi 2.4 (versionCode 15): runway/apron/terminal lebih detail, cuaca aktual Open-Meteo dan METAR pada APK, kondisi malam/siang, hujan, salju, kabut, angin dan jarak pandang; mode manual offline. Izin INTERNET hanya untuk dua endpoint cuaca yang dibangun dari lokasi bandara simulasi. Tidak ada GPS/akun.
 
 Versi 2.5 (versionCode 16): 11 pilihan model jet komersial, 1.719 runway dari 1.156 bandara, peta navigasi posisi/heading aktif pada terbang bebas, dan citra EOX Sentinel-2 cloudless 2024 per lokasi jika online. Mode NASA dan geometri runway tetap offline. Izin INTERNET yang sama dipakai tiga endpoint tetap, tidak ada GPS atau akun.
+
+Versi 2.6 (versionCode 17): kamera geser dan putar, cubit untuk zoom, tombol zoom/rotasi/reset pada empat mode kamera. Runway memiliki tekstur permukaan, marka aus, jejak roda, lampu pendekatan serta apron ilustratif lebih rinci. Geometri OurAirports, pilihan pesawat, cuaca, navigasi dan izin Android tetap sama.
