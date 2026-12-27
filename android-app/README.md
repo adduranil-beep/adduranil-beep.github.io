@@ -1,6 +1,6 @@
 # Sofia & Ali Android (edisi offline)
 
-Satu APK dengan menu tiga game. Platformer 30 level dan RPG 20 level dikemas dari checkout GitHub yang sama; file game web di root tidak diubah. Pemain dapat berpindah lewat portal atau tombol kembali, dan simpanan localStorage memakai origin lokal tetap. Simpanan dari browser bukan dimigrasikan ke APK. Multiplayer publik tersedia melalui pilihan web online di browser; Sejak v2.4 APK hanya membuka dua jalur HTTPS cuaca publik untuk Skyways; game lama tetap diblokir dari koneksi eksternal. Tidak ada izin mikrofon/GPS atau jembatan JavaScript.
+Satu APK dengan menu tiga game. Platformer 30 level dan RPG 20 level dikemas dari checkout GitHub yang sama; file game web di root tidak diubah. Pemain dapat berpindah lewat portal atau tombol kembali, dan simpanan localStorage memakai origin lokal tetap. Simpanan dari browser bukan dimigrasikan ke APK. Multiplayer publik tersedia melalui pilihan web online di browser; Sejak v2.4 APK membuka jalur HTTPS cuaca publik (dan sejak v2.5 citra satelit) hanya untuk Skyways; game lama tetap diblokir dari koneksi eksternal. Tidak ada izin mikrofon/GPS atau jembatan JavaScript.
 
 - Paket: `id.sofiaali.games`, min Android 7 / API 24, target API 35.
 - `prepare_assets.py` hanya menyesuaikan navigasi portal dan sumber Three.js lokal dari aset repo; foto, simpanan dan gameplay tidak diubah. Edisi 1.1 mengompresi audio asli milik proyek menjadi 64 kbps agar paket lebih kecil, tanpa mengubah lagu di web.
@@ -34,3 +34,5 @@ Versi 2.2 (versionCode 13): Skyways, simulator jet penumpang 3D offline, tersedi
 Versi 2.3 (versionCode 14): jet penumpang lebih realistis, citra satelit NASA Blue Marble lokal dan 1.250 bandara (121 Indonesia), rute antar kota dengan fase lepas landas, jelajah dipercepat dan pendaratan. Tanpa izin jaringan baru.
 
 Versi 2.4 (versionCode 15): runway/apron/terminal lebih detail, cuaca aktual Open-Meteo dan METAR pada APK, kondisi malam/siang, hujan, salju, kabut, angin dan jarak pandang; mode manual offline. Izin INTERNET hanya untuk dua endpoint cuaca yang dibangun dari lokasi bandara simulasi. Tidak ada GPS/akun.
+
+Versi 2.5 (versionCode 16): 11 pilihan model jet komersial, 1.719 runway dari 1.156 bandara, peta navigasi posisi/heading aktif pada terbang bebas, dan citra EOX Sentinel-2 cloudless 2024 per lokasi jika online. Mode NASA dan geometri runway tetap offline. Izin INTERNET yang sama dipakai tiga endpoint tetap, tidak ada GPS atau akun.
