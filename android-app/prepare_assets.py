@@ -10,8 +10,14 @@ web.mkdir(parents=True,exist_ok=True)
 (web/"legenda").mkdir(exist_ok=True)
 (web/"alb").mkdir(exist_ok=True)
 (web/"flight").mkdir(exist_ok=True)
-for name in ("index.html", "flight.js", "audio.js", "routes.js", "airports.js", "weather.js", "runways.js", "navigation.js", "elevation.js", "elevation-offline.js", "earth.webp", "indonesia.webp"):
+for name in ("index.html", "flight.js", "audio.js", "systems.js", "routes.js", "airports.js", "weather.js", "runways.js", "navigation.js", "elevation.js", "elevation-offline.js", "earth.webp", "indonesia.webp"):
     shutil.copy2(root/"flight"/name, web/"flight"/name)
+
+(web/"flight"/"radio").mkdir(exist_ok=True)
+for key in ("ready","climb","cruise","approach","landed","manual","weather","free"):
+    for role in ("p","a"):
+        name=f"{key}-{role}.mp3"
+        shutil.copy2(root/"flight"/"radio"/name,web/"flight"/"radio"/name)
 
 def only(s, before, after):
     if s.count(before)!=1:

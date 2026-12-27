@@ -304,6 +304,28 @@ body.focus-ui #flightinfo{background:#0a1828a8;box-shadow:none}
 #audio-volume{min-width:60px;width:clamp(85px,20vw,146px);max-width:100%;accent-color:var(--mint);touch-action:pan-x}
 @media(orientation:portrait){#brand>div.brand-text{min-width:0;gap:5px}#brand small{font-size:8px}#audio-toggle{min-height:25px;padding:3px 5px}}
 @media(max-height:440px) and (orientation:landscape){#brand{gap:4px}#audio-toggle{min-height:22px;padding:2px 4px;font-size:8px}.audio-settings{padding:3px 6px;margin:6px 0 3px}.audio-settings button{min-height:25px;font-size:10px;padding:3px 7px}}
+/* Flight systems tabs and compact simulated radio transcript. */
+#flight-extra{max-height:min(56vh,380px);overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+#flight-extra button{touch-action:pan-y}
+.sys-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin:6px 0}
+.sys-tabs button{font-size:10px;min-height:29px;padding:4px 5px}
+.sys-heading{display:flex;justify-content:space-between;color:#bcd5dd;font-size:10px;letter-spacing:.05em;margin:6px 0}
+.sys-heading b{color:var(--mint)}
+.lights-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.lights-grid button{display:grid;grid-template-columns:12px 1fr;align-items:center;gap:2px 4px;min-height:39px;padding:4px 6px;font-size:9px;text-align:left;white-space:nowrap}
+.lights-grid button i{grid-row:1/3;width:7px;height:7px;border-radius:50%;background:#65737a;box-shadow:0 0 0 2px #1d3039}
+.lights-grid button[aria-pressed=true] i{background:#8be4bd;box-shadow:0 0 5px #8be4bd}
+.lights-grid button[data-light=beacon][aria-pressed=true] i{background:#ff6a63;box-shadow:0 0 5px #ff6a63}
+.lights-grid button small{font-size:8px;font-weight:650;color:#c4d9dd}
+.sys-actions{display:flex;gap:5px;margin-top:6px}.sys-actions button{flex:1;font-size:10px;min-height:28px;padding:4px 6px}
+.sys-note{display:block;color:#acc1cc;font-size:9px;line-height:1.25;margin-top:5px}
+#radio-log{margin-top:6px;min-height:32px;max-height:90px;overflow-y:auto;touch-action:pan-y}
+.radio-entry{display:flex;gap:6px;padding:5px 4px;border-bottom:1px solid #92c4cf22;font-size:10px;line-height:1.28}
+.radio-entry b{flex:0 0 53px;font-size:9px;color:#96e2c8}.radio-entry span{color:#d6e6ec}
+#radio-caption{pointer-events:none;position:absolute;z-index:3;bottom:125px;left:50%;transform:translateX(-50%);max-width:55%;width:max-content;padding:5px 9px;border:1px solid #8bcabd66;border-radius:8px;background:#102939dc;font-size:10px;color:#dcf4ee;text-align:center}
+#radio-caption[hidden]{display:none}
+@media(orientation:portrait){#radio-caption{bottom:201px;max-width:calc(100% - 22px);font-size:10px}#flight-extra{max-height:47vh}}
+@media(max-height:440px) and (orientation:landscape){#flight-extra{max-height:53vh}.sys-tabs button{min-height:24px}.lights-grid button{min-height:33px}.sys-actions button{min-height:24px}#radio-caption{bottom:116px;max-width:52%;font-size:9px}#radio-log{max-height:61px}}
 </style>
 </head>
 <body>
@@ -339,7 +361,7 @@ body.focus-ui #flightinfo{background:#0a1828a8;box-shadow:none}
    <button id="flaps" class="lever-switch" aria-label="Ubah posisi flap"><span>FLAPS</span><i class="flap-lever"></i><b id="flaps-text">1</b></button>
    <button id="spoiler" class="lever-switch" aria-label="Ubah speedbrake"><span>SPD BRK</span><i class="spoiler-lever"></i><b id="spoiler-text">RET</b></button>
   </div>
-  <div class="system-row"><button id="brake">REM</button><button id="assist" class="on">BANTU ON</button><button id="flight-panel-toggle" aria-expanded="false">FCU / TRIM</button></div>
+  <div class="system-row"><button id="brake">REM</button><button id="assist" class="on">BANTU ON</button><button id="flight-panel-toggle" aria-expanded="false">FCU / SYS</button></div>
  </div>
  <div class="engine">
   <div class="module-title">THRUST <b id="power">0%</b></div>
@@ -348,13 +370,27 @@ body.focus-ui #flightinfo{background:#0a1828a8;box-shadow:none}
  </div>
 </div>
 <section id="flight-extra" hidden aria-label="Panel kendali penerbangan tambahan">
- <header><strong>FLIGHT CONTROL • SIM</strong><button id="flight-panel-close">Tutup</button></header>
+ <header><strong>FLIGHT SYSTEMS • SIM</strong><button id="flight-panel-close">Tutup</button></header>
+ <nav class="sys-tabs" aria-label="Panel sistem"><button data-sys-tab="fcu" aria-selected="true">FCU / TRIM</button><button data-sys-tab="lights" aria-selected="false">LAMPU</button><button data-sys-tab="radio" aria-selected="false">RADIO / ATC</button></nav>
+ <div data-sys-body="fcu">
  <div class="fcu-grid">
   <div class="fcu-item"><label>HDG</label><output id="ap-hdg">000°</output><div><button id="hdg-minus" aria-label="Kurangi heading target">−</button><button id="hdg-plus" aria-label="Tambah heading target">+</button></div></div>
   <div class="fcu-item"><label>ALT (ft)</label><output id="ap-alt">00000</output><div><button id="alt-minus" aria-label="Kurangi tinggi target">−</button><button id="alt-plus" aria-label="Tambah tinggi target">+</button></div></div>
   <div class="fcu-item"><label>PITCH TRIM</label><output id="trim-value">0.0</output><div><button id="trim-minus" aria-label="Kurangi trim">−</button><button id="trim-plus" aria-label="Tambah trim">+</button></div></div>
  </div>
- <button id="ap-toggle">AP SIM • OFF</button><small id="ap-status">Penahan arah dan tinggi untuk permainan terbang bebas. Tidak digunakan untuk operasi pesawat nyata.</small>
+ <button id="ap-toggle">AP SIM • OFF</button><small id="ap-status">Penahan arah dan tinggi untuk permainan terbang bebas. Tidak digunakan untuk operasi pesawat nyata.</small></div>
+ <div data-sys-body="lights" hidden><div class="sys-heading"><span>LAMPU PESAWAT</span><b id="systems-count">5 / 6</b></div><div class="lights-grid">
+ <button data-light="nav" aria-pressed="true"><i></i><b>NAV / POSISI</b><small>ON</small></button>
+ <button data-light="beacon" aria-pressed="true"><i></i><b>BEACON</b><small>ON</small></button>
+ <button data-light="strobe" aria-pressed="false"><i></i><b>STROBE</b><small>OFF</small></button>
+ <button data-light="landing" aria-pressed="true"><i></i><b>LANDING</b><small>ON</small></button>
+ <button data-light="taxi" aria-pressed="true"><i></i><b>TAXI</b><small>ON</small></button>
+ <button data-light="panel" aria-pressed="true"><i></i><b>KOKPIT</b><small>ON</small></button>
+ </div><div class="sys-actions"><button id="lights-all">Semua ON</button><button id="lights-default">Default</button></div><small class="sys-note">Lampu visual simulasi. Taxi mengikuti posisi roda; strobe berkedip.</small></div>
+ <div data-sys-body="radio" hidden><div class="sys-heading"><span>COM 1 • SKYWAYS 21</span><b id="radio-state">STANDBY</b></div>
+ <div class="sys-actions"><button id="radio-enable" aria-pressed="true">RADIO ON</button><button id="radio-auto" aria-pressed="true">AUTO ON</button></div>
+ <div class="sys-actions"><button id="radio-ptt">📻 PANGGIL ATC</button><button id="radio-weather">CUACA</button><button id="radio-repeat">ULANG</button></div>
+ <div id="radio-log" role="log" aria-label="Percakapan pilot dan ATC" aria-live="polite"></div><small class="sys-note">Dialog radio fiktif berbahasa Inggris dengan terjemahan Indonesia. Bukan radio ATC nyata; tidak mengendalikan penerbangan.</small></div>
 </section>
 <div id="overlay"><div class="panel"><div class="menu-header"><div><div class="kicker">SOFIA &amp; ALI • FLIGHT SIMULATOR</div><h1>Selamat datang, Kapten.</h1><p>Pilih pesawat komersial, jelajahi dunia, dan nikmati penerbangan dengan cuaca serta peta geografis.</p></div><div class="menu-emblem"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3L18.5 13L29 21L28 24L18 20L18 26L21.5 29L20 30L16 28L12 30L10.5 29L14 26L14 20L4 24L3 21L13.5 13Z" fill="currentColor"/><path d="M16 7V22" stroke="#17394a" stroke-linecap="round" stroke-width="1.3"/></svg></div></div><div class="menu-grid"><div><div class="section-caption">01 &nbsp; PERSIAPAN</div><div class="fleet-form"><label>PESAWAT KOMERSIAL<select id="fleet-select" aria-label="Pilihan pesawat komersial"><option value="A220">Airbus A220</option><option value="A320" selected>Airbus A320</option><option value="A321">Airbus A321</option><option value="B737-800">Boeing 737-800</option><option value="B737-MAX">Boeing 737 MAX</option><option value="A330">Airbus A330</option><option value="B787">Boeing 787</option><option value="A350">Airbus A350</option><option value="B777">Boeing 777</option><option value="B747">Boeing 747</option><option value="A380">Airbus A380</option></select></label><label>BANDARA LATIHAN / BEBAS<input id="practice-search" type="search" placeholder="Cari kota atau IATA"><select id="practice-airport" aria-label="Bandara latihan"></select></label></div><div id="fleet-info" class="note">Pilih tipe pesawat sebelum mulai.</div></div><div><div class="section-caption">02 &nbsp; PILIH PENERBANGAN</div>
 <button id="route-menu">Penerbangan antar kota <span class="route-menu-note">PETA SATELIT • DUNIA</span></button><div class="missions"><button data-mission="takeoff"><em>01</em><span><b>Lepas landas</b><small>Mulai di runway</small></span></button><button data-mission="landing"><em>02</em><span><b>Pendaratan</b><small>Pendekatan menuju runway</small></span></button><button data-mission="free"><em>03</em><span><b>Terbang bebas</b><small>Pemandangan dan navigasi geografis</small></span></button></div></div></div><div class="audio-settings"><button id="audio-menu-toggle" aria-pressed="true">Suara ON</button><label for="audio-volume">Volume efek <input type="range" id="audio-volume" min="0" max="100" value="60" aria-label="Volume efek situasi"></label></div><button id="resume" hidden>Lanjutkan terbang</button><div class="menu-foot">HP: tombol arah, tarik THRUST, roda, flap &amp; rem. PC: panah, W/S daya, A/D kemudi, G roda, F flap, B rem, C kamera.<br>Simulator hiburan, bukan replika bersertifikasi atau instruksi terbang nyata.</div></div></div>
@@ -378,7 +414,7 @@ body.focus-ui #flightinfo{background:#0a1828a8;box-shadow:none}
   </div><div class="route-map-wrap"><div class="route-map-tools"><button id="map-world">Dunia</button><button id="map-id">Indonesia</button><button id="map-fit">Rute</button><button id="map-plus" aria-label="Perbesar">+</button><button id="map-minus" aria-label="Perkecil">−</button></div><canvas id="route-map" aria-label="Peta satelit NASA dengan rute terpilih"></canvas></div></div>
   <div class="route-foot"><span id="route-summary"></span><button id="route-free" title="Mulai terbang bebas dari bandara asal">Bebas dari asal</button><button id="route-start">Mulai penerbangan</button><button id="route-skip" hidden>Langsung dekati tujuan</button></div>
 </section>
-<div id="err" hidden>Grafis 3D tidak tersedia di perangkat ini. Coba browser yang mendukung WebGL.</div>
+<div id="radio-caption" hidden role="status" aria-live="off"></div><div id="err" hidden>Grafis 3D tidak tersedia di perangkat ini. Coba browser yang mendukung WebGL.</div>
 <script src="../legenda/three.min.js"></script>
 <script src="airports.js"></script>
 <script src="routes.js"></script>
@@ -388,5 +424,6 @@ body.focus-ui #flightinfo{background:#0a1828a8;box-shadow:none}
 <script src="elevation-offline.js"></script>
 <script src="elevation.js"></script>
 <script src="audio.js"></script>
+<script src="systems.js"></script>
 <script src="flight.js"></script>
 </body></html>
