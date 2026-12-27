@@ -30,3 +30,5 @@ Versi 2.0 (versionCode 11): karakter manusia dan hewan memiliki bentuk, detail m
 Versi 2.1 (versionCode 12): detail bentuk, tekstur, dan animasi musuh serta guardian kedua game diperbarui. Mekanisme, data simpanan, foto dan audio asli tetap sama.
 
 Versi 2.2 (versionCode 13): Skyways, simulator jet penumpang 3D offline, tersedia lewat menu launcher. Platformer dan RPG tidak diubah.
+
+Versi 2.3 (versionCode 14): jet penumpang lebih realistis, citra satelit NASA Blue Marble lokal dan 1.250 bandara (121 Indonesia), rute antar kota dengan fase lepas landas, jelajah dipercepat dan pendaratan. Tanpa izin jaringan baru.

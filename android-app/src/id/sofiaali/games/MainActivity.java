@@ -160,7 +160,7 @@ public final class MainActivity extends Activity {
         String path = uri.getPath(); if(path==null || path.isEmpty() || path.equals("/")) return "web/index.html";
         if(path.equals("/legenda")||path.equals("/legenda/")) return "web/legenda/index.html";
         if(path.equals("/flight")||path.equals("/flight/")) return "web/flight/index.html";
-        if(path.equals("/flight/index.html")||path.equals("/flight/flight.js")) return "web"+path;
+        if(path.equals("/flight/index.html")||path.equals("/flight/flight.js")||path.equals("/flight/routes.js")||path.equals("/flight/airports.js")||path.equals("/flight/earth.webp")||path.equals("/flight/indonesia.webp")) return "web"+path;
         if (path.equals("/index.html") || path.equals("/legenda/index.html") ||
             path.equals("/legenda/three.min.js") || path.equals("/tumbuhlah.mp3")) return "web"+path;
         if(path.matches("/alb/n(?:0[1-9]|1[0-7])\\.webp")) return "web"+path;

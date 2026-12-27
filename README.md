@@ -6,7 +6,7 @@ Kumpulan game web buatan Arif Firman, dihosting lewat GitHub Pages.
 |---|---|---|
 | `index.html` | **Petualangan Super Sofia & Ali**: platformer 30 level, main bersama online | https://adduranil-beep.github.io/ |
 | `legenda/` | **Legenda Kakak & Adik**: RPG 20 level | https://adduranil-beep.github.io/legenda/ |
-| `flight/` | **Skyways**: simulator jet penumpang 3D, 3 misi, kontrol HP/PC | https://adduranil-beep.github.io/flight/ |
+| `flight/` | **Skyways**: simulator jet 3D, misi latihan dan rute bandara dunia, peta satelit offline | https://adduranil-beep.github.io/flight/ |
 | `tetris/` | Neon Tetris | https://adduranil-beep.github.io/tetris/ |
 | `proyek/` | Halaman daftar proyek | https://adduranil-beep.github.io/proyek/ |
 | `desain/beranda/` | 10 usulan tampilan beranda (gambar rancangan, bukan bagian game) | |
@@ -25,4 +25,4 @@ Tidak ada proses build dan tidak ada paket yang perlu dipasang.
 
 Panduan teknis lengkap ada di [AGENTS.md](AGENTS.md). Minta asisten membacanya sebelum mengubah apa pun.
 
-Skyways memakai Three.js lokal, tanpa akun atau koneksi jaringan. Bandara fiktif dan instrumen bergaya jet penumpang; model fisika disederhanakan untuk game, bukan instruksi penerbangan atau replika bersertifikasi.
+Skyways memakai Three.js lokal, tanpa akun atau koneksi jaringan. Peta dan koordinat berdasarkan data geografis; bandara 3D, pesawat dan instrumen disederhanakan untuk game, bukan instruksi penerbangan atau replika bersertifikasi. Lihat [kredit dan batas simulasi](flight/README.md).
