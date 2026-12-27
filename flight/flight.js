@@ -3,6 +3,9 @@
 (() => {
 const $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rad=n=>n*Math.PI/180, deg=n=>n*180/Math.PI;
 const mix=(a,b,t)=>a+(b-a)*t, wrap=n=>(n+Math.PI*2)%(Math.PI*2);
+// A soft game ceiling bounds rendering/math without ending an airborne session.
+// Not a real aircraft's certified operating altitude.
+const SIM_CEILING=14000, AP_CEILING=SIM_CEILING-100, LOCAL_EXIT=11500, LOCAL_RETURN=8500;
 let scene,camera,renderer,jet,sun,sky,water,clouds=[],vehicles=[],airportLife=null,quality=1,view=0,weather=0,paused=true,started=false,last=0,acc=0;
 const R=window.SkyRoutes,WX=window.SkyWeather,N=window.SkyNav,AF=window.SkyAirfields,E=window.SkyElevation;let terrainField=null,airportDatum=0,flatDecor=null,geoRelief=null,reliefAt=0,reliefKey=null,reliefReq=0,reliefAsked=0;let airportRoot=null,airport=null,layout=null,airportEpoch=0,groundSatellite=null,freeGeo=null,freeSector=false,trail=[],lastTrailAt=0,variant="A320",freeImage=null,freeImageAt=0;let hemi,jetShadow,wxData=null,wxLoc=null,wxStatus="offline",weatherPaused=true,weatherWet=0,weatherSun=1;let routeSession=null,cruisePlane=null,cruiseTex=null,indoTex=null,airportObjects=[],mapPaused=true,routeHudAt=0;
 let mission='takeoff', held=new Set(), keys=new Set(), msg='Pilih misi penerbangan.', showMsg=0, state, lastFrame=0;
@@ -1243,12 +1246,41 @@ function initSelectors(){
  function note(){const a=R.byCode.get(sel.value)||R.byCode.get('CGK'),lo=AF.get(a),v=$('fleet-select').value;const engines=v==='B747'||v==='A380'?4:2;$('fleet-info').textContent=v+' • '+engines+' mesin • '+a[0]+' RWY '+lo.le+'/'+lo.he+' '+Math.round(lo.length).toLocaleString('id-ID')+' m × '+Math.round(lo.width)+' m • '+(lo.actual?(lo.other.length+1)+' runway terdata':'runway latihan (data tidak lengkap)')}
  search.addEventListener('input',fill);sel.addEventListener('change',note);$('fleet-select').addEventListener('change',note);fill();
 }
+// Recenter the scene when leaving local scenery; keep real geographic position,
+// attitude, speed, altitude, pilot settings and elapsed flight time intact.
 function updateFreeGeo(s,prevX,prevZ){
- if(mission!=='free'||routeSession||!layout)return;
+ if(!layout||routeSession?.phase==='cruise')return;
  if(!freeSector){
-   freeGeo=N.geo(layout,s.x,s.z);
-   if(Math.hypot(s.x,s.z)>11500&&!s.ground){freeSector=true;cruiseScenery(true);s.x=0;s.z=0;if(WX)WX.locationChanged()}
- }else{const dx=s.x-prevX,dz=s.z-prevZ,dist=Math.hypot(dx,dz);if(dist>0)freeGeo=N.step(freeGeo.lat,freeGeo.lon,deg(trueH(Math.atan2(dx,-dz))),dist);s.x=0;s.z=0;const pos=N.local(layout,freeGeo.lat,freeGeo.lon);if(Math.hypot(pos.x,pos.z)<8500){freeSector=false;s.x=pos.x;s.z=pos.z;cruiseScenery(false);if(WX)WX.locationChanged()}}
+   if(mission==='free'&&!routeSession)freeGeo=N.geo(layout,s.x,s.z);
+   if(Math.hypot(s.x,s.z)>LOCAL_EXIT&&!s.ground){
+    const continuing=mission!=='free'||!!routeSession;
+    freeGeo=N.geo(layout,s.x,s.z);
+    if(continuing){routeSession=null;mission='free';s.stage=0;R.setFlight(null);$('route-mission').hidden=true}
+    freeSector=true;cruiseScenery(true);s.x=0;s.z=0;
+    if(WX)WX.locationChanged();
+    if(continuing)say('LANJUT TERBANG BEBAS • wilayah baru, posisi pesawat tetap.',6);
+   }
+ }else{
+   const dx=s.x-prevX,dz=s.z-prevZ,dist=Math.hypot(dx,dz);
+   if(dist>0)freeGeo=N.step(freeGeo.lat,freeGeo.lon,deg(trueH(Math.atan2(dx,-dz))),dist);
+   s.x=0;s.z=0;
+   const pos=N.local(layout,freeGeo.lat,freeGeo.lon);
+   if(Math.hypot(pos.x,pos.z)<LOCAL_RETURN){freeSector=false;s.x=pos.x;s.z=pos.z;cruiseScenery(false);if(WX)WX.locationChanged()}
+ }
+}
+// Reduce positive vertical speed smoothly as the game ceiling approaches.
+// The plane can level out, turn and descend; no forced reset or done flag.
+function integrateAltitude(s,dt,floor=-Infinity){
+ if(s.vs>0)s.vs=Math.min(s.vs,Math.max(0,(SIM_CEILING-s.y)*.24));
+ s.y=clamp(s.y+s.vs*dt,floor,SIM_CEILING);
+ if((s.y>=SIM_CEILING&&s.vs>0)||(s.y<=floor&&s.vs<0))s.vs=0;
+}
+function continueSuccessfulLanding(){
+ if(!started||!state||!state.done||state.stage!==2||!state.ground)return false;
+ const s=state;routeSession=null;mission='free';s.done=false;s.stage=0;s.ap=false;s.thr=0;
+ freeGeo=N.geo(layout,s.x,s.z);R.setFlight(null);$('route-mission').hidden=true;
+ releasePilot();sync();SkyAudio.reset();SkySystems.reset(true);if(WX)WX.locationChanged();
+ say('Misi selesai • lanjut bebas dari posisi berhenti. Lepaskan rem bila ingin bergerak.',6);return true
 }
 function updateTrail(t){if(!started||paused||t-lastTrailAt<1000)return;const p=navPosition();if(p){trail.push({...p});if(trail.length>240)trail.shift();lastTrailAt=t}}
 function makeCruiseSurface(){
@@ -1340,7 +1372,7 @@ function cruiseSim(dt){
  const s=state,r=routeSession;let {pitch,roll}=pilotAxes();
  s.p=clamp(pitch?s.p+pitch*rad(10)*dt:mix(s.p,0,dt*.8),rad(-12),rad(12));s.r=clamp(roll?s.r-roll*rad(22)*dt:mix(s.r,0,dt*1.4),rad(-32),rad(32));
  s.v=mix(s.v,clamp(46+s.thr*110-s.flaps*4-(s.gear?7:0)-s.spoiler*12,40,154),dt*.17);
- s.vs=mix(s.vs,s.v*Math.sin(s.p),dt*1.1);s.y=clamp(s.y+s.vs*dt,1100,5500);
+ s.vs=mix(s.vs,s.v*Math.sin(s.p),dt*1.1);integrateAltitude(s,dt,1100);
  R.advance(r,s.v,dt*(photoMode()?.25:1));const a={lat:r.lat,lon:r.lon},b=R.point(r.from,r.to,Math.min(1,r.progress+.0015));if(r.progress<.9999)s.h=wrap(R.bearing(a,b)-rad(W.heading||0));s.airTime+=dt;
  if(r.progress>=1)beginApproach();if(showMsg>0)showMsg-=dt;
 }
@@ -1552,7 +1584,7 @@ function apToggle(){
  if(routeSession?.phase==='cruise'||state?.ap){manualControl();return}
  if(!apAvailable()){apOff();return}
  if(state.ap){apOff(true);return}
- releasePilot();state.ap=true;state.apHeading=state.h;state.apAlt=clamp(state.y,125,5400);updateFCU();say('AP simulasi aktif • arah dan tinggi ditahan.',3)
+ releasePilot();state.ap=true;state.apHeading=state.h;state.apAlt=clamp(state.y,125,AP_CEILING);updateFCU();say('AP simulasi aktif • arah dan tinggi ditahan.',3)
 }
 function apControls(s,axis){
  if(!s.ap)return axis;
@@ -1575,7 +1607,7 @@ function pilotInput(){
  $('flight-panel-toggle').addEventListener('click',()=>extra($('flight-extra').hidden));$('flight-panel-close').addEventListener('click',()=>extra(false));
  $('ap-toggle').addEventListener('click',apToggle);$('ap-indicator').addEventListener('click',manualControl);
  for(const [id,k,delta] of [['hdg-minus','apHeading',-rad(10)],['hdg-plus','apHeading',rad(10)],['alt-minus','apAlt',-152.4],['alt-plus','apAlt',152.4],['trim-minus','trim',-.2],['trim-plus','trim',.2]])$(id).addEventListener('click',()=>{
-  if(k==='trim'){state.trim=clamp(Math.round((state.trim+delta)*10)/10,-1,1)}else if(state.ap){state[k]=k==='apHeading'?wrap(state[k]+delta):clamp(state[k]+delta,125,5400)}
+  if(k==='trim'){state.trim=clamp(Math.round((state.trim+delta)*10)/10,-1,1)}else if(state.ap){state[k]=k==='apHeading'?wrap(state[k]+delta):clamp(state[k]+delta,125,AP_CEILING)}
   updateFCU()
  });
  pilotType();
@@ -1594,7 +1626,7 @@ function sim(dt){let s=state;if(!started||paused||s.done)return;
   s.p=clamp((pitch||s.ap)?s.p+pitch*rad(14)*dt:mix(s.p,pitchTrim+rad((s.trim||0)*3),dt*(s.assist?.8:.18)),rad(-20),rad(22));
   s.r=clamp((roll||s.ap)?s.r-roll*rad(36)*dt:mix(s.r,0,dt*(s.assist?1.9:1.0)),rad(-48),rad(48));s.h=wrap(s.h+(-Math.sin(s.r)*rad(13)+yaw*rad(7))*dt);
   const target=clamp(44+s.thr*98-s.flaps*5-(s.gear?7:0)-s.spoiler*12,42,143);s.v=mix(s.v,target,dt*.12);const stall=clamp((59-s.flaps*4-s.v)/14,0,1);
-  const vGoal=s.v*Math.sin(s.p)-stall*17+(s.thr-.45)*1.5-s.spoiler*.8;s.vs=mix(s.vs,vGoal,dt*1.15);s.y+=s.vs*dt;
+  const vGoal=s.v*Math.sin(s.p)-stall*17+(s.thr-.45)*1.5-s.spoiler*.8;s.vs=mix(s.vs,vGoal,dt*1.15);integrateAltitude(s,dt);
   if(stall>.25)say('KECEPATAN RENDAH • tambah daya, turunkan hidung.',1);
   const landY=terrainY(s.x,s.z)+3.31;
   if(s.y<=landY){const gentle=Math.abs(s.vs)<5.0&&Math.abs(s.r)<rad(14)&&s.v<94&&s.gear&&onRunway;
@@ -1605,9 +1637,8 @@ function sim(dt){let s=state;if(!started||paused||s.done)return;
   if(mission==='takeoff'&&s.y>175&&s.stage===0){if(routeSession&&routeSession.phase==='departure'){beginCruise();return}s.stage=1;say('MISI BERHASIL • pesawat naik melewati 175 m. Lanjut terbang bebas!',10)}
  }
  const prevX=s.x,prevZ=s.z,movement=s.v*dt;s.x+=Math.sin(s.h)*movement;s.z-=Math.cos(s.h)*movement;if(!s.ground&&wxData){const wind=wxData.wind*.51444*(s.assist?.065:.30),a=rad(wxData.windDir+180-(W.heading||0));s.x+=Math.sin(a)*wind*dt;s.z-=Math.cos(a)*wind*dt;}
- updateFreeGeo(s,prevX,prevZ);if(s.stage===2&&s.ground&&s.v<2){s.done=true;if(routeSession&&routeSession.phase==='arrival'){routeSession.phase='complete';routeSession.score=s.score;R.setFlight(routeSession);say('RUTE SELESAI • '+routeSession.from[0]+' → '+routeSession.to[0]+' • skor '+s.score+'/100.',999)}else say('MISI BERHASIL • berhenti dengan aman. Skor '+s.score+'/100.',999)}
+ updateFreeGeo(s,prevX,prevZ);if(s.stage===2&&s.ground&&s.v<2){s.done=true;if(routeSession&&routeSession.phase==='arrival'){routeSession.phase='complete';routeSession.score=s.score;R.setFlight(routeSession);say('RUTE SELESAI • '+routeSession.from[0]+' → '+routeSession.to[0]+' • skor '+s.score+'/100.',999)}else say('MISI BERHASIL • skor '+s.score+'/100. Tekan LANJUT BEBAS untuk meneruskan.',999)}
  if(s.stage===3&&s.ground&&s.v<2){s.done=true;say('Misi selesai. Tekan ULANG untuk mencoba lagi.',999)}
- if((mission!=='free'&&(Math.abs(s.x)>11000||Math.abs(s.z)>14500))||s.y>5500){s.done=true;say('Batas area simulasi. Tekan ULANG atau pilih misi baru.',999)}
  if(showMsg>0)showMsg-=dt;
 }
 const c=$('cockpit');let g=c.getContext('2d');
@@ -1750,7 +1781,8 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU()}const s=state,h=s.h,front
  SkyAudio.update({active:started&&!paused&&!s.done,thr:s.thr,v:s.v,ground:s.ground,gear:s.gear,flaps:s.flaps,brake:s.brake,landing:s.lastLanding,done:s.done,automatic:!!s.ap||routeSession?.phase==='cruise',view,engines:jet.userData.engineCount,wind:wxData?.wind||0,cloud:skyArt.airInside||0,precip:wxData?.precip||0,rain:wxData?.kind==='rain'||wxData?.kind==='storm',storm:wxData?.kind==='storm'});
  SkySystems.update({active:started&&!paused&&!s.done,mission,phase:routeSession?.phase,ground:s.ground,stage:s.stage});
  $('metric-speed').textContent=speed;$('metric-alt').textContent=alt.toLocaleString('id-ID');$('metric-hdg').textContent=hdg+'°';$('metric-vs').textContent=Math.round(s.vs*197).toLocaleString('id-ID');
- const inCloud=skyArt.airInside>.18;const status=$('flight-status');status.textContent=inCloud?'DALAM AWAN · SIM':s.ground?'DI DARAT':'MENGUDARA';status.classList.toggle('cloud',inCloud);
+ const inCloud=skyArt.airInside>.18;const status=$('flight-status');status.textContent=inCloud?'DALAM AWAN · SIM':s.ground?'DI DARAT':s.y>SIM_CEILING-125?'JELAJAH TINGGI · SIM':'MENGUDARA';status.classList.toggle('cloud',inCloud);
+ $('reset').textContent=s.done&&s.stage===2?'LANJUT BEBAS':'ULANG';
  $('message').textContent=paused&&started?'Penerbangan dijeda.':showMsg>0?msg:(routeSession?(routeSession.phase==='cruise'?'Jelajah satelit • NASA Blue Marble':((routeSession.phase==='departure'?routeSession.from:routeSession.to)[0]+' • '+(routeSession.phase==='departure'?routeSession.from:routeSession.to)[1])):(s.ground?('RWY '+W.le+'/'+W.he+' • '+airport[0]+(W.actual?'':' (latihan)')):('Terbang bebas • '+airport[0])));$('power').textContent=Math.round(s.thr*100)+'%';$('throttle').value=Math.round(s.thr*100);
  const reliefSource=(freeSector||routeSession?.phase==='cruise')?(geoRelief?.source||'DEM offline kasar'):(terrainField?.source||'DEM tidak ada');
  const data=[];if(airportLife&&!freeSector&&(!routeSession||routeSession.phase!=='cruise'))data.push('TRAFIK SIM');
@@ -1766,7 +1798,7 @@ document.querySelectorAll('[data-mission]').forEach(b=>b.addEventListener('click
 document.querySelectorAll('[data-hold]').forEach(b=>{const k=b.dataset.hold;b.addEventListener('pointerdown',e=>{e.preventDefault();held.add(k);b.setPointerCapture(e.pointerId);b.classList.add('on')});for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,()=>{held.delete(k);b.classList.remove('on')})});
 for(const id of ['gear','flaps','assist','brake','spoiler','view'])$(id).addEventListener('click',()=>action(id));
 $('throttle').addEventListener('input',e=>{state.thr=Number(e.target.value)/100;$('power').textContent=e.target.value+'%'});
-$('pause').addEventListener('click',togglePause);$('reset').addEventListener('click',()=>{if(routeSession){const r=R.route(routeSession.from,routeSession.to);beginRoute(r)}else start(mission,airport)});
+$('pause').addEventListener('click',togglePause);$('reset').addEventListener('click',()=>{if(continueSuccessfulLanding())return;if(routeSession){const r=R.route(routeSession.from,routeSession.to);beginRoute(r)}else start(mission,airport)});
 $('home').addEventListener('click',()=>{paused=true;SkyAudio.silence();releasePilot();$('overlay').hidden=false;$('flight-extra').hidden=true;$('flight-panel-toggle').setAttribute('aria-expanded','false');$('resume').hidden=!started});$('resume').addEventListener('click',()=>{$('overlay').hidden=true;paused=false;$('pause').textContent='Jeda'});
 const km={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',a:'yawL',d:'yawR',w:'more',s:'less'};
 window.addEventListener('keydown',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;if(km[k]){e.preventDefault();keys.add(km[k])}else if(!e.repeat){const a={g:'gear',f:'flaps',b:'brake',c:'view'}[k];if(a)action(a);else if(k==='Escape'){if(!$('weather-panel').hidden)$('weather-close').click();else togglePause()}}});
