@@ -238,7 +238,7 @@ public final class MainActivity extends Activity {
         try{
             if(uri.getQueryParameterNames().size()!=3||uri.getQueryParameters("lat").size()!=1||uri.getQueryParameters("lon").size()!=1||uri.getQueryParameters("span").size()!=1)return null;
             String a=uri.getQueryParameter("lat"),b=uri.getQueryParameter("lon"),sp=uri.getQueryParameter("span");
-            if(a==null||b==null||sp==null||!a.matches("-?[0-9]{1,3}\\.[0-9]{4}")||!b.matches("-?[0-9]{1,3}\\.[0-9]{4}")||!sp.matches("0\\.12|0\\.24|0\\.48|1\\.2|3|6"))return null;
+            if(a==null||b==null||sp==null||!a.matches("-?[0-9]{1,3}\\.[0-9]{4}")||!b.matches("-?[0-9]{1,3}\\.[0-9]{4}")||!sp.matches("0\\.035|0\\.06|0\\.12|0\\.24|0\\.48|1\\.2|3|6"))return null;
             double lat=Double.parseDouble(a),lon=Double.parseDouble(b),span=Double.parseDouble(sp);
             if(lat < -84||lat > 84||lon < -180||lon > 180)return null;
             double dx=span/2/Math.max(.12,Math.cos(Math.toRadians(lat))),dy=span/2;

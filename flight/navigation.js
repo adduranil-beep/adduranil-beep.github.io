@@ -4,7 +4,7 @@
 (() => {
  const $=id=>document.getElementById(id),rad=x=>x*Math.PI/180,deg=x=>x*180/Math.PI,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
  const lonWrap=x=>((x+180)%360+360)%360-180, R=6371008.8, metres=R*Math.PI/180;
- const native=location.hostname==='appassets.androidplatform.net', spans=[.12,.24,.48,1.2,3,6];
+ const native=location.hostname==='appassets.androidplatform.net', spans=[.035,.06,.12,.24,.48,1.2,3,6];
  const imgCache=new Map(),pending=new Map(),failed=new Map(), localEarth=new Image(),indo=new Image();localEarth.src='earth.webp';indo.src='indonesia.webp';
  let opts=null,mapRange=.06,expanded=false,lastDraw=0,lastFetch=0,lastRequest=null,mapImage=null,seq=0;
  const attribution='Sentinel-2 cloudless – https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)';
