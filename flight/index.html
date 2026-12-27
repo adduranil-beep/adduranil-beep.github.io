@@ -14,16 +14,31 @@
 .route-body{min-height:0;grid-template-rows:minmax(0,1fr);overflow:hidden}.route-options{min-height:0;overflow-y:auto;touch-action:pan-y}.route-map-wrap{min-height:0}.route-map-wrap canvas{height:0;flex:1 1 0;min-height:0}.route-foot{flex-shrink:0;position:relative;z-index:3}.route-head{flex-shrink:0}.route-foot span{min-width:0}.route-foot button{flex-shrink:0}
 @media(orientation:portrait){#route-panel{overflow-y:auto;touch-action:pan-y}.route-body{overflow:visible;display:flex;min-height:0;flex:1 0 auto}.route-options{overflow:visible}.route-map-wrap{min-height:290px;flex:1 0 290px}.route-map-wrap canvas{height:290px;min-height:290px}.route-foot{position:sticky;bottom:0}}
 @media(max-height:440px) and (orientation:landscape){.route-options label{font-size:10px}.route-options input,.route-options select{height:24px;margin-top:1px}.route-options #route-swap{padding:2px 5px}.route-presets{gap:3px}.route-presets button{padding:2px 4px;font-size:9px}.route-options>small{display:none}.route-foot span{font-size:11px}.route-body{min-height:0}}
+
+#weatherfx{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#weather-panel[hidden]{display:none}#weather-panel{position:absolute;inset:0;z-index:8;display:grid;place-items:center;background:#07121ece;padding:10px;overflow:auto;touch-action:pan-y}
+.weather-card{width:min(580px,96vw);padding:15px;background:linear-gradient(135deg,#182f44,#101d29);border:1px solid #59839a;box-shadow:0 8px 36px #0009;border-radius:12px}
+.weather-card header{display:flex;justify-content:space-between;align-items:center;gap:8px}.weather-card h2{margin:3px 0;font-size:21px}.weather-kicker,.weather-manual-title{font:10px monospace;letter-spacing:.12em;color:#88d5d8}.weather-card #weather-data{font-size:16px;font-weight:700;color:#e1f6fe;padding:12px 0;border-top:1px solid #3d5e70;margin-top:8px;line-height:1.4}.weather-card p{font-size:11px;line-height:1.4;color:#b2d1df;margin:0 0 12px}.weather-live-actions{display:flex;gap:7px;margin-bottom:13px}.weather-live-actions button{flex:1;background:#225c60}.weather-manual{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;margin-top:6px}.weather-manual button{font-size:12px;padding:7px 5px}.weather-card small{display:block;font-size:10px;color:#8ba7b9;line-height:1.4;margin-top:9px}
+@media(max-height:440px) and (orientation:landscape){.weather-card{padding:10px}.weather-card h2{font-size:18px}.weather-card #weather-data{font-size:14px;padding:7px 0}.weather-live-actions{margin-bottom:8px}.weather-card p{margin-bottom:7px}.weather-card small{margin-top:6px}}
 </style>
 </head>
 <body>
-<canvas id="scene" aria-label="Dunia penerbangan 3D"></canvas><canvas id="cockpit" aria-label="Instrumen kokpit"></canvas>
-<div id="top"><div id="brand">SKYWAYS <small>SOFIA &amp; ALI • FLIGHT SIM</small></div><div id="actions"><button id="route-btn">PETA / RUTE</button><button id="view">Kamera: Kokpit</button><button id="weather">Cuaca: Cerah</button><button id="pause">Jeda</button><button id="home">Menu</button></div></div>
+<canvas id="scene" aria-label="Dunia penerbangan 3D"></canvas><canvas id="weatherfx" aria-hidden="true"></canvas><canvas id="cockpit" aria-label="Instrumen kokpit"></canvas>
+<div id="top"><div id="brand">SKYWAYS <small>SOFIA &amp; ALI • FLIGHT SIM</small></div><div id="actions"><button id="route-btn">PETA / RUTE</button><button id="view">Kamera: Kokpit</button><button id="weather">Cuaca: memuat…</button><button id="pause">Jeda</button><button id="home">Menu</button></div></div>
 <div id="message" role="status">Pilih misi penerbangan.</div><div id="route-mission" hidden></div><div id="flightinfo"></div><div id="crosshair">+</div><div id="hudstrip"></div>
 <div id="controls"><div class="stick" aria-label="Kontrol arah"><button class="up" data-hold="up" aria-label="Hidung turun">▼</button><button class="left" data-hold="left" aria-label="Belok kiri">‹</button><button class="down" data-hold="down" aria-label="Hidung naik">▲</button><button class="right" data-hold="right" aria-label="Belok kanan">›</button></div>
 <div id="center-buttons"><button id="gear" class="on">RODA ↓</button><button id="flaps">FLAP 0</button><button id="assist" class="on">BANTU ON</button><button id="rudderL" data-hold="yawL">RUD ‹</button><button id="rudderR" data-hold="yawR">RUD ›</button></div>
 <div class="engine"><label>THRUST <b id="power">0%</b></label><input id="throttle" aria-label="Daya mesin" type="range" min="0" max="100" value="0"><div class="row"><button id="brake">REM</button><button id="reset">ULANG</button></div></div></div>
 <div id="overlay"><div class="panel"><div class="kicker">FLIGHT SIMULATOR • 01</div><h1>Selamat datang, Kapten!</h1><p>Jet penumpang dua mesin, terminal pesisir, landasan, kota dan pegunungan. Pilih misi, lalu kendalikan pesawat sendiri.</p><button id="route-menu">Penerbangan antar kota <span class="route-menu-note">PETA SATELIT • DUNIA</span></button><div class="missions"><button data-mission="takeoff">01 • Lepas landas<small>Mulai di landasan</small></button><button data-mission="landing">02 • Pendaratan<small>Mulai di udara menuju landasan</small></button><button data-mission="free">03 • Terbang bebas<small>Jelajahi pesisir dan kota</small></button></div><button id="resume" hidden>Lanjutkan terbang</button><div class="note">HP: tombol arah, tarik THRUST, roda, flap &amp; rem. PC: panah, W/S daya, A/D kemudi, G roda, F flap, B rem, C kamera.<br>Simulator hiburan, bukan replika bersertifikasi atau instruksi terbang nyata.</div></div></div>
+<section id="weather-panel" hidden aria-label="Cuaca terkini">
+  <div class="weather-card"><header><div><div class="weather-kicker">SKYWAYS • CUACA LOKASI</div><h2 id="weather-location">Cuaca bandara</h2></div><button id="weather-close">Tutup</button></header>
+    <div id="weather-data">Menunggu cuaca terkini…</div><p id="weather-source">Mengambil data sumber cuaca.</p>
+    <div class="weather-live-actions"><button id="weather-live">Aktifkan cuaca aktual</button><button id="weather-refresh">↻ Perbarui</button></div>
+    <div class="weather-manual-title">SIMULASI MANUAL (tidak perlu internet)</div>
+    <div class="weather-manual"><button data-weather="clear">☀ Cerah</button><button data-weather="cloud">Berawan</button><button data-weather="rain">Hujan</button><button data-weather="fog">Kabut</button><button data-weather="evening">Senja</button><button data-weather="night">Malam</button></div>
+    <small>Data aktual mengikuti laporan/model terbaru yang tersedia, bukan pengukuran setiap detik. Cuaca penerbangan untuk game saja; tidak memakai GPS atau lokasi pribadi.</small>
+  </div>
+</section>
 <section id="route-panel" hidden aria-label="Peta satelit dan rencana rute">
   <div class="route-head"><div><h2 id="route-title">Rencana penerbangan</h2><small id="airport-count"></small></div><div><button id="route-new" hidden>Akhiri &amp; rute baru</button> <button id="route-cancel">Tutup</button></div></div>
   <div class="route-body"><div class="route-options" id="route-fields">
@@ -39,5 +54,6 @@
 <script src="../legenda/three.min.js"></script>
 <script src="airports.js"></script>
 <script src="routes.js"></script>
+<script src="weather.js"></script>
 <script src="flight.js"></script>
 </body></html>
