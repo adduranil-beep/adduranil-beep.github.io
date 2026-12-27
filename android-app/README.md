@@ -46,3 +46,5 @@ Versi 2.8 (versionCode 19): bandara lebih hidup dengan pesawat AI dekoratif, ken
 Versi 2.9 (versionCode 20): tekstur rumput, rumpun rumput 3D, lingkungan perumahan beratap miring, gedung berkaca, jalan, pekarangan, lahan dan pepohonan lebih detail. Lingkungan ilustrasi prosedural, tidak mengubah runway, cuaca aktual, navigasi atau izin Android.
 
 Versi 3.0 (versionCode 21): kontur geografis 3D dari DEM Mapzen Terrain Tiles (AWS Open Data); elevasi regional sembilan bandara dan global kasar tersimpan offline. Jalur HTTPS terbatas hanya tile PNG untuk Skyways, maksimum 600 kB; tanpa GPS atau izin baru. Runway dan apron tetap datar dalam koordinat simulasi.
+
+Versi 3.0.1 (versionCode 22): label sumber elevasi diperbarui pada setiap frame HUD; kontur dan aset lain tetap sama.
