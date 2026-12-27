@@ -156,7 +156,7 @@ body[data-camera="0"] #camera-hint{top:calc(23% - 17px);bottom:auto}
   </div>
 </section>
 <section id="route-panel" hidden aria-label="Peta satelit dan rencana rute">
-  <div class="route-head"><div><h2 id="route-title">Rencana penerbangan</h2><small id="airport-count"></small></div><div><button id="route-new" hidden>Akhiri &amp; rute baru</button> <button id="route-cancel">Tutup</button></div></div>
+  <div class="route-head"><div><h2 id="route-title">Rencana penerbangan</h2><small id="airport-count"></small><small style="display:block;font-size:9px"><a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Elevasi: Mapzen Terrain Tiles / AWS Open Data</a> · <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">Kredit DEM</a></small></div><div><button id="route-new" hidden>Akhiri &amp; rute baru</button> <button id="route-cancel">Tutup</button></div></div>
   <div class="route-body"><div class="route-options" id="route-fields">
     <label>ASAL / DEPARTURE<input id="origin-search" type="search" placeholder="Cari kota, bandara atau IATA"><select id="origin" aria-label="Bandara asal"></select></label>
     <label>TUJUAN / ARRIVAL<input id="dest-search" type="search" placeholder="Cari kota, bandara atau IATA"><select id="destination" aria-label="Bandara tujuan"></select></label>
@@ -173,5 +173,7 @@ body[data-camera="0"] #camera-hint{top:calc(23% - 17px);bottom:auto}
 <script src="weather.js"></script>
 <script src="runways.js"></script>
 <script src="navigation.js"></script>
+<script src="elevation-offline.js"></script>
+<script src="elevation.js"></script>
 <script src="flight.js"></script>
 </body></html>
