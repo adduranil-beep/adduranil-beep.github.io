@@ -164,7 +164,7 @@ public final class MainActivity extends Activity {
         String path = uri.getPath(); if(path==null || path.isEmpty() || path.equals("/")) return "web/index.html";
         if(path.equals("/legenda")||path.equals("/legenda/")) return "web/legenda/index.html";
         if(path.equals("/flight")||path.equals("/flight/")) return "web/flight/index.html";
-        if(path.equals("/flight/index.html")||path.equals("/flight/flight.js")||path.equals("/flight/audio.js")||path.equals("/flight/systems.js")||path.equals("/flight/weather.js")||path.equals("/flight/runways.js")||path.equals("/flight/navigation.js")||path.equals("/flight/elevation.js")||path.equals("/flight/elevation-offline.js")||path.equals("/flight/routes.js")||path.equals("/flight/airports.js")||path.equals("/flight/earth.webp")||path.equals("/flight/indonesia.webp")) return "web"+path;
+        if(path.equals("/flight/index.html")||path.equals("/flight/flight.js")||path.equals("/flight/audio.js")||path.equals("/flight/systems.js")||path.equals("/flight/radar.js")||path.equals("/flight/weather.js")||path.equals("/flight/runways.js")||path.equals("/flight/navigation.js")||path.equals("/flight/elevation.js")||path.equals("/flight/elevation-offline.js")||path.equals("/flight/routes.js")||path.equals("/flight/airports.js")||path.equals("/flight/earth.webp")||path.equals("/flight/indonesia.webp")) return "web"+path;
         if (path.equals("/index.html") || path.equals("/legenda/index.html") ||
             path.equals("/legenda/three.min.js") || path.equals("/tumbuhlah.mp3")) return "web"+path;
         if(path.matches("/flight/radio/(ready|climb|cruise|approach|landed|manual|weather|free)-[pa]\\.mp3")) return "web"+path;
@@ -289,8 +289,49 @@ public final class MainActivity extends Activity {
             return new WebResourceResponse("image/png",null,200,"OK",hdr,new ByteArrayInputStream(bytes));
         }catch(IOException|RuntimeException ex){return failure(503,"Service Unavailable");}finally{if(c!=null)c.disconnect();}
     }
+    /** Fixed read-only ADS-B point query around the simulator position, never device GPS. */
+    static String trafficUrl(Uri uri) {
+        if(!local(uri)||uri.getFragment()!=null||!"/flight/traffic-live".equals(uri.getPath()))return null;
+        try {
+            if(uri.getQueryParameterNames().size()!=2||uri.getQueryParameters("lat").size()!=1||uri.getQueryParameters("lon").size()!=1)return null;
+            String a=uri.getQueryParameter("lat"),b=uri.getQueryParameter("lon");
+            if(a==null||b==null||!a.matches("-?[0-9]{1,3}\\.[0-9]{2}")||!b.matches("-?[0-9]{1,3}\\.[0-9]{2}"))return null;
+            double lat=Double.parseDouble(a),lon=Double.parseDouble(b);
+            if(lat < -90||lat > 90||lon < -180||lon > 180)return null;
+            return String.format(Locale.US,"https://api.adsb.lol/v2/lat/%.2f/lon/%.2f/dist/100",lat,lon);
+        }catch(RuntimeException ignored){return null;}
+    }
+    private long lastTrafficRequest=0;
+    private WebResourceResponse trafficLimit(String retry){
+        Map<String,String> hdr=new HashMap<>();hdr.put("Cache-Control","no-store");
+        if(retry!=null&&retry.matches("[0-9]{1,6}"))hdr.put("Retry-After",retry);
+        return new WebResourceResponse("text/plain","UTF-8",429,"Too Many Requests",hdr,new ByteArrayInputStream(new byte[0]));
+    }
+    private WebResourceResponse trafficRequest(WebResourceRequest req){
+        String active=current;
+        if(active==null||!active.startsWith(ORIGIN+"/flight/")||req.isForMainFrame()||!"GET".equals(req.getMethod()))return failure(403,"Forbidden");
+        String target=trafficUrl(req.getUrl());if(target==null)return failure(400,"Bad Request");
+        synchronized(this){
+            long now=android.os.SystemClock.elapsedRealtime();
+            if(lastTrafficRequest>0&&now-lastTrafficRequest<190000)return trafficLimit(Long.toString((190000-now+lastTrafficRequest+999)/1000));
+            lastTrafficRequest=now;
+        }
+        HttpsURLConnection c=null;
+        try{
+            c=(HttpsURLConnection)new URL(target).openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(7000);c.setReadTimeout(7000);c.setUseCaches(false);
+            c.setRequestMethod("GET");c.setRequestProperty("Accept","application/json");
+            c.setRequestProperty("User-Agent","SkywaysGame/3.9 (Non-commercial civil flight game)");
+            int status=c.getResponseCode();if(status==429)return trafficLimit(c.getHeaderField("Retry-After"));
+            if(status!=200||c.getContentType()==null||!c.getContentType().startsWith("application/json")||c.getContentLength()>600000)return failure(503,"Service Unavailable");
+            ByteArrayOutputStream out=new ByteArrayOutputStream();
+            try(InputStream in=c.getInputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>600000)return failure(502,"Bad Gateway");out.write(buf,0,n);}}
+            Map<String,String> hdr=new HashMap<>();hdr.put("Cache-Control","no-store");hdr.put("X-Content-Type-Options","nosniff");
+            return new WebResourceResponse("application/json","UTF-8",200,"OK",hdr,new ByteArrayInputStream(out.toByteArray()));
+        }catch(IOException|RuntimeException ex){return failure(503,"Service Unavailable");}finally{if(c!=null)c.disconnect();}
+    }
     private WebResourceResponse serve(WebResourceRequest request) {
         Uri uri=request.getUrl();
+        if(local(uri)&&"/flight/traffic-live".equals(uri.getPath()))return trafficRequest(request);
         if(local(uri)&&"/flight/elevation-live".equals(uri.getPath()))return elevationRequest(request);
         if(local(uri)&&"/flight/satellite-live".equals(uri.getPath()))return satelliteRequest(request);
         if(local(uri)&&("/flight/weather-live".equals(uri.getPath())||"/flight/metar-live".equals(uri.getPath())))return weatherRequest(request);
