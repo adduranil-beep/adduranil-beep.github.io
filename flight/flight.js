@@ -959,7 +959,7 @@ function updateAirportLife(t,force=false){
 }
 // Sky and cloud positions are generated scenery, not observed cloud photographs.
 // Weather inputs remain the existing model/METAR measurements and manual choices.
-const skyArt={coverage:.15,storm:0,day:1,dusk:0,windX:0,windZ:0,driftX:0,driftZ:0,last:null};
+const skyArt={coverage:.15,storm:0,day:1,dusk:0,windX:0,windZ:0,driftX:0,driftZ:0,last:null,baseFog:.00006,effectiveBase:.00006,inside:0,airInside:0,vis:20000};
 function cloudField(seed){
  const sample=(x,y,n)=>{const ix=Math.floor(x),iy=Math.floor(y),u=x-ix,v=y-iy,hash=(a,b)=>{a=((a%n)+n)%n;b=((b%n)+n)%n;let k=(Math.imul(a+seed,374761393)^Math.imul(b+seed,668265263))|0;k=Math.imul(k^(k>>>13),1274126177);return ((k^(k>>>16))>>>0)/4294967296},smooth=t=>t*t*(3-2*t);return mix(mix(hash(ix,iy),hash(ix+1,iy),smooth(u)),mix(hash(ix,iy+1),hash(ix+1,iy+1),smooth(u)),smooth(v))};
  return (x,y)=>sample(x*5,y*5,5)*.47+sample(x*11,y*11,11)*.29+sample(x*23,y*23,23)*.16+sample(x*47,y*47,47)*.08;
@@ -985,16 +985,23 @@ function buildSky(){
  const cloudMap=cloudDensityMap();
  const sm=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{
   zenith:{value:color(0x397dbb)},horizon:{value:color(0xd5e6ed)},sunTint:{value:color(0xffe8af)},sunDir:{value:new T.Vector3(-.5,.45,-.7).normalize()},
-  cloudMap:{value:cloudMap},cloudCover:{value:.15},storm:{value:0},day:{value:1},dusk:{value:0},cloudShift:{value:new T.Vector2()},cloudDark:{value:color(0x8b9aa3)},cloudLight:{value:color(0xeef1ee)}
+  cloudMap:{value:cloudMap},cloudCover:{value:.15},storm:{value:0},day:{value:1},dusk:{value:0},cloudShift:{value:new T.Vector2()},cloudDark:{value:color(0x8b9aa3)},cloudLight:{value:color(0xeef1ee)},cameraHeight:{value:0}
  },vertexShader:'varying vec3 vWorld;void main(){vWorld=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:`
  varying vec3 vWorld;uniform vec3 zenith,horizon,sunTint,sunDir,cloudDark,cloudLight;
- uniform sampler2D cloudMap;uniform vec2 cloudShift;uniform float cloudCover,storm,day,dusk;
+ uniform sampler2D cloudMap;uniform vec2 cloudShift;uniform float cloudCover,storm,day,dusk,cameraHeight;
  void main(){
   vec3 d=normalize(vWorld);float up=max(d.y,0.0),h=pow(up,.46),s=max(0.0,dot(d,normalize(sunDir)));
-  vec3 col=mix(horizon,zenith,h);
-  float halo=pow(s,8.0)*.16+pow(s,72.0)*.28;
+  float altitude=smoothstep(200.0,11000.0,cameraHeight);
+  float above=smoothstep(3000.0,8500.0,cameraHeight);
+  vec3 high=mix(zenith,zenith*vec3(.47,.65,.90),altitude*.78*day);
+  high=mix(high,mix(vec3(.025,.045,.10),vec3(.10,.30,.61),day),above*day*.94);
+  vec3 hz=mix(horizon,mix(vec3(.08,.12,.22),vec3(.66,.79,.91),day),above*cloudCover*.82);
+  vec3 col=mix(hz,high,h);
+  // Wide blue scattering, a bright horizon and directional aerosol haze.
+  col=mix(col,hz,exp(-up*13.0)*(.11+.13*cloudCover));
+  float halo=pow(s,6.0)*.11+pow(s,42.0)*.17+pow(s,180.0)*.27;
   float disk=smoothstep(.99972,.99991,s);
-  col+=sunTint*(halo+disk*.85);
+  col+=(sunTint+vec3(.68,.52,.28)*above*cloudCover*day*.50)*(halo+disk*.85);
   col+=sunTint*dusk*pow(max(0.0,1.0-abs(d.y)*2.7),4.0)*pow(s,3.0)*.17;
   // The projected sheets are illustrative and driven by cloud cover, not live imagery.
   vec2 p=d.xz/(up+.21);
@@ -1005,7 +1012,8 @@ function buildSky(){
   float low=smoothstep(.74-cloudCover*.47,.92-cloudCover*.52,n);
   float veil=smoothstep(.31,.68,cloudCover)*(.34+.36*n);
   // As rain cover approaches 100%, cloud base is gray, dense and broad.
-  float alpha=clamp((low*.87+veil)*smoothstep(-.05,.08,d.y),0.0,.99);
+  float highCloud=1.0-smoothstep(1700.0,6600.0,cameraHeight);
+  float alpha=clamp((low*.72+veil)*smoothstep(-.05,.10,d.y)*(highCloud*.92+.08),0.0,.94);
   vec3 cl=mix(cloudDark,cloudLight,clamp(n*1.18+pow(s,10.0)*.12,0.0,1.0));
   cl*=1.0-storm*.13;
   col=mix(col,cl,alpha);
@@ -1015,13 +1023,70 @@ function buildSky(){
   gl_FragColor=vec4(col,1.0);
  }`});
  sky=mesh(scene,new T.SphereGeometry(26000,32,20),sm);sky.renderOrder=-100;
- // Only 36 mobile-friendly billboards, reusing six hand-generated soft cloud maps.
- const maps=Array.from({length:6},(_,i)=>cloudPuffTexture(i,i>=3)),rows=6,cols=6;
+ // Distant soft cloud sprites remain a cheap horizon representation. The
+ // nearest clouds are actual bounded 3D volumes, sharing geometry and noise.
+ const maps=Array.from({length:6},(_,i)=>cloudPuffTexture(i,i>=3)),rows=6,cols=6,boxGeo=new T.BoxGeometry(2,2,2);
  for(let i=0;i<rows*cols;i++){
-  const j=i%cols,k=Math.floor(i/cols),layer=i%4===0?2:i%3===0?1:0,ix=(j-2.5)*4050+(rnd()-.5)*2400,iz=(k-2.5)*4300+(rnd()-.5)*2400,y=layer===0?760+rnd()*480:layer===1?1900+rnd()*850:4400+rnd()*1900,w=(layer===2?3100:layer===1?2100:1450)*(1+rnd()*.7),h=w*(layer===2?.19:layer===1?.33:.50);
+  const j=i%cols,k=Math.floor(i/cols),layer=i%4===0?2:i%3===0?1:0,ix=(j-2.5)*4050+(rnd()-.5)*2400,iz=(k-2.5)*4300+(rnd()-.5)*2400,y=layer===0?760+rnd()*480:layer===1?1900+rnd()*850:4400+rnd()*1900,w=(layer===2?3100:layer===1?2600:1900)*(1+rnd()*.7),h=w*(layer===2?.19:layer===1?.40:.60),depth=w*(layer===2?.62:.84);
   const s=new T.Sprite(new T.SpriteMaterial({map:maps[layer===2?3+i%3:i%3],transparent:true,depthWrite:false,opacity:.75,color:0xffffff}));
-  s.position.set(ix,y,iz);s.scale.set(w,h,1);s.userData.skyArt={x:ix,z:iz,y,layer,w,h,gate:((i*17)%36)/36};scene.add(s);clouds.push(s)
+  s.position.set(ix,y,iz);s.scale.set(w,h,1);const a={x:ix,z:iz,y,layer,w,h,depth,gate:((i*17)%36)/36,active:false};
+  s.userData.skyArt=a;scene.add(s);clouds.push(s);
+  a.volume=mesh(scene,boxGeo,cloudVolumeMaterial(cloudMap,i),ix,y,iz);
+  a.volume.scale.set(w*.5,h*.5,depth*.5);a.volume.visible=false;
  }
+
+}
+function cloudVolumeMaterial(noise,index){
+ return new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{
+  eye:{value:new T.Vector3()},inside:{value:0},shapeSeed:{value:index*.137},phase:{value:0},sunLocal:{value:new T.Vector3(-.5,.65,-.5)},noiseMap:{value:noise},cloudDark:{value:color(0x899eac)},cloudLight:{value:color(0xf4f5f3)},thickness:{value:1},fade:{value:1}
+ },vertexShader:'varying vec3 localPos;void main(){localPos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:`
+ varying vec3 localPos;uniform vec3 eye,sunLocal,cloudDark,cloudLight;
+ uniform sampler2D noiseMap;uniform float inside,shapeSeed,phase,thickness,fade;
+ float field(vec3 p){
+  vec3 q=p;float n=texture2D(noiseMap,p.xz*.42+p.y*.19+vec2(shapeSeed,phase*.018)).r;
+  float n2=texture2D(noiseMap,p.xy*.96+p.z*.33+vec2(.31+shapeSeed,phase*.026)).r;
+  float base=1.0-length((q-vec3(0.,-.20,0.))*vec3(1.14,1.72,1.15));
+  float first=1.0-length((q-vec3(-.36,.14,.06))*vec3(1.96,1.65,1.83));
+  float top=1.0-length((q-vec3(.27,.24,-.08))*vec3(1.85,1.63,1.78));
+  float small=1.0-length((q-vec3(.06,.43,.23))*vec3(2.25,2.10,2.18));
+  float lobe=1.0-length((q-vec3(-.56,.04,-.15))*vec3(2.7,2.45,2.28));
+  float cap=1.0-length((q-vec3(.43,.01,.28))*vec3(2.6,2.2,2.7));
+  float n3=texture2D(noiseMap,p.yz*1.7+p.x*.4+vec2(.67+shapeSeed,.15)).r;
+  float f=max(max(max(base,first),max(top,small)),max(lobe,cap))+(n-.51)*.87+(n2-.5)*.34+(n3-.5)*.14;
+  return smoothstep(-.09,.40,f)*smoothstep(-.94,-.69,p.y)*(1.0-smoothstep(.84,1.0,max(max(abs(p.x),abs(p.y)),abs(p.z))));
+ }
+ void main(){
+  if((inside>.5&&gl_FrontFacing)||(inside<.5&&!gl_FrontFacing))discard;
+  vec3 rd=normalize(localPos-eye),inv=sign(rd+vec3(.000001))/max(abs(rd),vec3(.000001));
+  vec3 a=(-vec3(1.)-eye)*inv,b=(vec3(1.)-eye)*inv,lo=min(a,b),hi=max(a,b);
+  float nearT=max(max(lo.x,lo.y),max(lo.z,0.)),farT=min(min(hi.x,hi.y),hi.z);
+  if(farT<=nearT)discard;
+  const int STEPS=16;float stepLen=(farT-nearT)/float(STEPS);
+  vec4 sum=vec4(0.);float jitter=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453);
+  for(int i=0;i<STEPS;i++){
+   vec3 p=eye+rd*(nearT+(float(i)+.35+jitter*.3)*stepLen);
+   float den=field(p);if(den>.009){
+    float exposure=clamp(.36+.52*p.y+.78*(den-field(p+sunLocal*.20)),.03,.98);
+    vec3 lit=mix(cloudDark,cloudLight,exposure);
+    float silver=pow(max(0.,dot(rd,sunLocal)),6.)*(1.0-smoothstep(.05,.62,den))*.24;
+    lit=mix(lit,cloudLight,silver);
+    float alpha=1.0-exp(-den*stepLen*5.4*thickness);
+    sum.rgb+=(1.-sum.a)*alpha*lit;sum.a+=(1.-sum.a)*alpha;
+    if(sum.a>.985)break;
+   }
+  }
+  if(sum.a<.005)discard;gl_FragColor=vec4(sum.rgb/max(sum.a,.001),sum.a*fade);
+ }`});
+}
+// A continuous weather-density estimate evaluated in real scene coordinates
+// for the aircraft and camera independently. It is a visual effect, not a
+// simulated collision or change to flight dynamics.
+function cloudProximity(point,a){
+ const v=a.volume,p=v.position,k=v.scale;
+ const x=(point.x-p.x)/k.x,y=(point.y-p.y)/k.y,z=(point.z-p.z)/k.z;
+ const dist=(dx,dy,dz,rx,ry,rz)=>1-Math.hypot((x-dx)*rx,(y-dy)*ry,(z-dz)*rz);
+ const f=Math.max(dist(0,-.20,0,1.14,1.72,1.15),dist(-.36,.14,.06,1.96,1.65,1.83),dist(.27,.24,-.08,1.85,1.63,1.78),dist(.06,.43,.23,2.25,2.10,2.18));
+ const r=clamp((f+.12)/.48,0,1);return r*r*(3-2*r)*clamp((y+.94)/.25,0,1);
 }
 function setSkyWeather(d,daylight,dusk,amount,storm){
  const u=sky.material.uniforms,wet=storm?1:d.kind==='rain'?.65:0;skyArt.coverage=amount;skyArt.storm=wet;skyArt.day=daylight;skyArt.dusk=dusk;
@@ -1029,23 +1094,54 @@ function setSkyWeather(d,daylight,dusk,amount,storm){
  u.cloudCover.value=amount;u.storm.value=wet;u.day.value=daylight;u.dusk.value=dusk;
  u.cloudDark.value.copy(new T.Color(0x8d9fab).lerp(new T.Color(0x39434f),wet).lerp(new T.Color(0x202e45),1-daylight));
  u.cloudLight.value.copy(new T.Color(0xf2f2ec).lerp(new T.Color(0xa1a6ad),wet).lerp(new T.Color(0xe8b28d),dusk*.42).lerp(new T.Color(0x465773),1-daylight));
- clouds.forEach(s=>{const a=s.userData.skyArt,lim=.12+amount*.88;s.visible=a.gate<lim;
+ skyArt.vis=Math.max(120,Number(d.vis)||20000);
+ // Cloud height is generated from the weather regime, not measured 3D cloud locations.
+ clouds.forEach(s=>{const a=s.userData.skyArt,v=a.volume,lim=amount<.10?.035:.065+amount*.935;
+  a.active=a.gate<lim;s.visible=a.active;
   s.material.opacity=clamp(.64+amount*.22-(a.layer===2?.14:0),.35,.90);
   s.material.color.copy(new T.Color(0xe8edf0).lerp(new T.Color(0x8c97a2),wet).lerp(new T.Color(0xf3c3a4),dusk*.32).lerp(new T.Color(0x526482),1-daylight));
   const sw=1+amount*.22;s.scale.set(a.w*sw,a.h*(1+amount*.08),1);
-  // Cloud base varies visually with weather; not a measured ceiling.
-  s.position.y=Math.max(380,a.y*(1-amount*.11-wet*.26));
+  s.position.y=Math.max(380,a.y*(1-amount*.11-wet*.26));v.position.y=s.position.y;
+  v.scale.set(s.scale.x*.5,s.scale.y*.5,a.depth*.5*sw);
+  const vu=v.material.uniforms;
+  vu.cloudDark.value.copy(u.cloudDark.value);vu.cloudLight.value.copy(u.cloudLight.value);
+  vu.sunLocal.value.copy(u.sunDir.value).divide(v.scale).normalize();vu.thickness.value=.72+amount*.52+wet*.55;
  });
+
 }
 function updateSky(t){
  if(!camera||!sky)return;const st=skyArt,dt=st.last==null?0:clamp((t-st.last)*.001,0,.17);st.last=t;
  st.driftX=(st.driftX+st.windX*dt)%26000;st.driftZ=(st.driftZ+st.windZ*dt)%26000;
  sky.material.uniforms.cloudShift.value.set(st.driftX/22000,st.driftZ/22000);
- const span=26000,wrapNear=(x,c)=>c+((x-c+span*.5)%span+span)%span-span*.5;
- for(const s of clouds){const a=s.userData.skyArt;if(!a)continue;const k=a.layer===2?1.5:a.layer===1?1.20:1;
-  s.position.x=wrapNear(a.x+st.driftX*k,camera.position.x);s.position.z=wrapNear(a.z+st.driftZ*k,camera.position.z);
+ sky.material.uniforms.cameraHeight.value=camera.position.y;
+ const span=26000,wrapNear=(x,c)=>c+((x-c+span*.5)%span+span)%span-span*.5,photo=photoMode()&&!state?.ground;
+ const near=[],air=state?new T.Vector3(state.x,state.y,state.z):camera.position;
+ let camDensity=0,airDensity=0;
+ for(const s of clouds){const a=s.userData.skyArt,v=a.volume,k=a.layer===2?1.5:a.layer===1?1.20:1;
+  s.position.x=wrapNear(a.x+st.driftX*k,camera.position.x);s.position.z=wrapNear(a.z+st.driftZ*k,camera.position.z);v.position.copy(s.position);
+  s.visible=a.active&&!photo;v.visible=false;
+  if(!a.active)continue;
+  const distance=camera.position.distanceTo(v.position),cd=cloudProximity(camera.position,a),ad=cloudProximity(air,a);
+  camDensity=Math.max(camDensity,cd);airDensity=Math.max(airDensity,ad);
+  if(!photo&&(distance<7200||cd>.001||ad>.001))near.push([distance,a,s]);
+ }
+ // At most five expensive volumes; distant puffs remain low-cost sprites.
+ near.sort((a,b)=>a[0]-b[0]);for(const [distance,a,s] of near.slice(0,5)){
+  const v=a.volume,u=v.material.uniforms;v.visible=true;s.visible=false;
+  u.eye.value.copy(camera.position).sub(v.position).divide(v.scale);
+  const e=u.eye.value;u.inside.value=Math.max(Math.abs(e.x),Math.abs(e.y),Math.abs(e.z))<1?1:0;
+  // Retain opaque aircraft/terrain occlusion even inside the volume;
+  // world fog and the light mist overlay handle the nearby air.
+  v.material.depthTest=true;u.phase.value=t*.001%3600;u.fade.value=1;
+ }
+ const smooth=1-Math.exp(-dt*3.8);st.inside=mix(st.inside,photo?0:camDensity,smooth);st.airInside=mix(st.airInside,airDensity,smooth);
+ if(scene.fog){
+  const a=clamp((camera.position.y-4500)/4000,0,1);st.effectiveBase=mix(st.baseFog,Math.min(st.baseFog,.000045),a*a*(3-2*a));
+  scene.fog.density=mix(st.effectiveBase,Math.max(st.effectiveBase,.0024),photo?0:st.inside);
+  scene.fog.color.copy(sky.material.uniforms.horizon.value).lerp(new T.Color(0xb6cce1),a*st.day*.68).lerp(sky.material.uniforms.cloudLight.value,photo?0:st.inside*.75);
  }
 }
+
 // Flight stages: manual departure, accelerated geographical cruise, manual arrival.
 function trueH(h){return wrap(h+rad(W.heading||0))}
 function navPosition(){if(routeSession&&routeSession.phase==='cruise')return {lat:routeSession.lat,lon:routeSession.lon};if(freeGeo)return freeGeo;return layout&&state?N.geo(layout,state.x,state.z):null}
@@ -1360,7 +1456,7 @@ function applyWeather(d,loc,status){
  const hor=new T.Color(0x17263d).lerp(new T.Color(0xd2e6ed),daylight).lerp(new T.Color(0xe8a66e),dusk*.72).lerp(new T.Color(daylight>.45?(storm?0x7b8798:0xaebcc6):0x303845),overcast*.55);
  sky.material.uniforms.zenith.value.copy(zen);sky.material.uniforms.horizon.value.copy(hor);sky.material.uniforms.sunDir.value.copy(direction);
  sky.material.uniforms.sunTint.value.copy(new T.Color(dusk>.4?0xffb362:0xffedc7).multiplyScalar(daylight*(1-overcast*.91)));
- scene.fog.color.copy(hor);scene.fog.density=clamp(1.35/Math.max(d.vis,120),.000033,.009);if(routeSession&&routeSession.phase==='cruise')scene.fog.density=Math.min(scene.fog.density,.00017);
+ scene.fog.color.copy(hor);scene.fog.density=clamp(1.35/Math.max(d.vis,120),.000033,.009);if(routeSession&&routeSession.phase==='cruise')scene.fog.density=Math.min(scene.fog.density,.00017);skyArt.baseFog=scene.fog.density;
  sun.position.copy(direction.clone().multiplyScalar(8000));if(sun.position.y<100)sun.position.y=100;
  sun.color.set(dusk>.4?0xffbb80:0xffefdf);sun.intensity=.035+daylight*(1.15-overcast*.86);
  hemi.color.set(daylight>.55?0xe3efff:0x617ea3);hemi.groundColor.set(daylight>.5?0x676f52:0x28344b);hemi.intensity=.30+daylight*.97;
@@ -1374,6 +1470,13 @@ function applyWeather(d,loc,status){
 }
 function weatherFX(t){
  const f=$('weatherfx'),w=innerWidth,h=innerHeight,scale=Math.min(devicePixelRatio||1,1.4);if(f.width!==Math.round(w*scale)||f.height!==Math.round(h*scale)){f.width=Math.round(w*scale);f.height=Math.round(h*scale)}const ctx=f.getContext('2d');ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,w,h);
+ if(!photoMode()&&skyArt.inside>.012){
+  const q=skyArt.inside,sec=t*.001,base=weatherSun>.35?'214,226,235':'104,120,143';
+  // Soft wisps pass over the scene before the cockpit panel is drawn, so HUD
+  // and controls stay readable. The world fog already hides distant terrain.
+  for(let i=0;i<5;i++){const xx=((i*.381+sec*.37+2)%1)*w,yy=(.12+(i*.277+sec*.06)% .71)*h,rr=Math.max(w,h)*(.29+i*.045),g=ctx.createRadialGradient(xx,yy,0,xx,yy,rr);
+   g.addColorStop(0,'rgba('+base+','+(q*.105)+')');g.addColorStop(1,'rgba('+base+',0)');ctx.fillStyle=g;ctx.fillRect(0,0,w,h)}
+ }
  if(!wxData)return;const d=wxData,kind=d.kind,storm=kind==='storm',rain=kind==='rain'||storm,snow=kind==='snow';const sec=t*.001;
  if(weatherSun<.17&&!rain&&!snow&&d.cloud<70){ctx.fillStyle='rgba(195,222,252,.65)';for(let i=0;i<52;i++){const x=((i*928.17)%w),y=((i*342.83)%(h*.32));if(i%3===0)ctx.fillRect(x,y,1.5,1.5);else ctx.fillRect(x,y,.8,.8)}}
  if(!rain&&!snow)return;
@@ -1609,7 +1712,7 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU()}const s=state,h=s.h,front
  sky.position.copy(camera.position);updateSky(t);water.material.uniforms.time.value=t*.001;if(airportRoot?.userData.natural){const u=airportRoot.userData.natural.uniforms;u.uTerrainTime.value=t*.001;u.uWorldReady.value=cruiseTex?.image?1:0;u.uIndoReady.value=indoTex?.image?1:0;}updateAirportLife(t);
  localDownImage();updateCruiseMap();renderer.render(scene,camera);weatherFX(t);paintCockpit();routeHud(t);updateTrail(t);N.tick(t);const speed=Math.round(s.v*1.94384),alt=Math.max(0,Math.round((s.y-3.31)*3.28)),hdg=String(Math.round(deg(trueH(h)))%360).padStart(3,'0');
  $('flightinfo').textContent='SPD  '+speed+' kt\nALT  '+alt+' ft\nHDG  '+hdg+'°\nV/S  '+Math.round(s.vs*197)+' ft/m\n'+(s.ground?'DI DARAT':'MENGUDARA')+(airportLife&&!freeSector&&(!routeSession||routeSession.phase!=='cruise')?'\nTRAFIK SIM':'')+(wxData?'\n'+(WX.mode==='live'?(wxStatus==='offline'?'SIMULASI':wxStatus==='cached'?'TERAKHIR':wxData.source==='METAR'?'METAR':'MODEL'):'MANUAL')+' '+Math.round(wxData.wind)+' kt\nVIS '+(wxData.vis/1000).toFixed(1)+' km':'');$('hudstrip').textContent=speed+' KT  •  '+alt+' FT  •  '+hdg+'°';$('message').textContent=paused&&started?'Penerbangan dijeda.':showMsg>0?msg:(routeSession?(routeSession.phase==='cruise'?'Jelajah satelit • NASA Blue Marble':((routeSession.phase==='departure'?routeSession.from:routeSession.to)[0]+' • '+(routeSession.phase==='departure'?routeSession.from:routeSession.to)[1])):(s.ground?('RWY '+W.le+'/'+W.he+' • '+airport[0]+(W.actual?'':' (latihan)')):('Terbang bebas • '+airport[0])));$('power').textContent=Math.round(s.thr*100)+'%';$('throttle').value=Math.round(s.thr*100);
- const reliefSource=(freeSector||routeSession?.phase==='cruise')?(geoRelief?.source||'DEM offline kasar'):(terrainField?.source||'DEM tidak ada');$('flightinfo').textContent+='\n'+reliefSource;const art=airportRoot?.userData.natural;if(!freeSector&&routeSession?.phase!=='cruise'&&art)$('flightinfo').textContent+='\n'+(art.detail||art.near||art.wide?'CITRA EOX 2024':'CITRA NASA / SIM');else if(photoMode()){const p=navPosition();$('flightinfo').textContent+='\n'+(p&&(N.covers(cruiseAerial?.near,p.lat,p.lon,0)||N.covers(cruiseAerial?.wide,p.lat,p.lon,0))?'CITRA EOX 2024':'CITRA NASA / SIM');}
+ const reliefSource=(freeSector||routeSession?.phase==='cruise')?(geoRelief?.source||'DEM offline kasar'):(terrainField?.source||'DEM tidak ada');$('flightinfo').textContent+='\n'+reliefSource;if(skyArt.airInside>.18)$('flightinfo').textContent+='\nDALAM AWAN · SIM\nVIS SIM '+(1.35/mix(skyArt.baseFog,Math.max(skyArt.baseFog,.0024),skyArt.airInside)/1000).toFixed(1)+' km';const art=airportRoot?.userData.natural;if(!freeSector&&routeSession?.phase!=='cruise'&&art)$('flightinfo').textContent+='\n'+(art.detail||art.near||art.wide?'CITRA EOX 2024':'CITRA NASA / SIM');else if(photoMode()){const p=navPosition();$('flightinfo').textContent+='\n'+(p&&(N.covers(cruiseAerial?.near,p.lat,p.lon,0)||N.covers(cruiseAerial?.wide,p.lat,p.lon,0))?'CITRA EOX 2024':'CITRA NASA / SIM');}
 }
 function loop(t){requestAnimationFrame(loop);const dt=clamp((t-last)/1000,0,.12);last=t;acc+=dt;while(acc>=1/60){sim(1/60);acc-=1/60}if(t-lastFrame<28)return;lastFrame=t;render(t)}
 document.querySelectorAll('[data-mission]').forEach(b=>b.addEventListener('click',()=>start(b.dataset.mission)));

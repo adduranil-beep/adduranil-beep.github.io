@@ -51,7 +51,7 @@
    const L=$('weather-location'),S=$('weather-data'),P=$('weather-source');if(!L||!S||!P)return;
    L.textContent=loc?loc.label:'Lokasi latihan';
    if(!d){$('weather').textContent='Cuaca: '+(status==='loading'?'memuat…':'offline');S.textContent=status==='loading'?'Mengambil kondisi terbaru…':'Data aktual tidak tersedia. Pilih kondisi simulasi manual atau coba lagi.';P.textContent='Sumber tidak tersambung; pemandangan fallback bukan cuaca aktual.';return}
-   const title=mode==='live'?description(d.code):({clear:'Cerah',cloud:'Berawan',rain:'Hujan',fog:'Kabut',evening:'Senja',night:'Malam'}[mode]||description(d.code));$('weather').textContent='Cuaca: '+(mode==='live'?title:('Manual '+title));
+   const title=mode==='live'?description(d.code):({clear:'Cerah',scattered:'Awan sebagian',cloud:'Berawan',rain:'Hujan',fog:'Kabut',evening:'Senja',night:'Malam'}[mode]||description(d.code));$('weather').textContent='Cuaca: '+(mode==='live'?title:('Manual '+title));
    S.textContent=title+' • '+(d.temp==null?'—':Math.round(d.temp)+'°C')+' • Awan '+Math.round(d.cloud)+'% • Angin '+Math.round(d.wind)+' kt '+Math.round(d.windDir)+'° • Jarak pandang '+(d.vis/1000).toFixed(1)+' km';
    if(mode!=='live'){P.textContent='Cuaca simulasi manual. Bukan kondisi aktual.';return}
    let timestamp='';try{timestamp=new Intl.DateTimeFormat('id-ID',{timeZone:d.timezone,hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short',timeZoneName:'short'}).format(new Date(d.time))}catch(e){timestamp=new Date(d.time).toISOString().slice(0,16)+' UTC'}
@@ -82,8 +82,8 @@
  function manual(which){
   mode=which;requestId++;if(controller)controller.abort();pending=false;controller=null;
   const loc=normalized(callbacks.location())||{lat:-6.13,lon:106.65,label:'Latihan',key:'training'};
-  const d=fallback(loc),m={clear:[0,8,25000,0,1],cloud:[3,92,14000,0,1],rain:[63,100,3500,.9,1],fog:[45,100,700,0,1],evening:[1,35,20000,0,1],night:[0,20,18000,0,0]}[which]||[0,10,20000,0,1];
-  Object.assign(d,{code:m[0],cloud:m[1],vis:m[2],precip:m[3],day:!!m[4],kind:precipitationKind(m[0]),manual:which,wind:which==='rain'?14:0,gust:which==='rain'?25:0,windDir:which==='rain'?260:0});apply(d,loc,'manual');
+  const d=fallback(loc),m={clear:[0,8,25000,0,1],scattered:[2,45,22000,0,1],cloud:[3,92,14000,0,1],rain:[63,100,3500,.9,1],fog:[45,100,700,0,1],evening:[1,35,20000,0,1],night:[0,20,18000,0,0]}[which]||[0,10,20000,0,1];
+  Object.assign(d,{code:m[0],cloud:m[1],vis:m[2],precip:m[3],day:!!m[4],kind:precipitationKind(m[0]),manual:which,wind:which==='rain'?14:which==='cloud'?10:which==='scattered'?8:which==='fog'?3:0,gust:which==='rain'?25:which==='cloud'?13:which==='scattered'?11:0,windDir:which==='rain'?260:230});apply(d,loc,'manual');
  }
  function live(){mode='live';lastReq=0;request(callbacks.location(),true)}
  function init(opts){
