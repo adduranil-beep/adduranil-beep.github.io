@@ -47,3 +47,5 @@
 - Mode jelajah dan terbang bebas di luar area bandara menyelaraskan tekstur bergerak dengan koordinat pesawat. Dalam kamera CITRA, skala peta lebih dekat dan percepatan jelajah dikurangi menjadi seperempat agar pemandangan dapat diamati; fisika kendali tidak berubah. Relief jelajah masih disederhanakan untuk game. Permintaan citra dibatasi (detail sekurangnya 12 detik, regional 28 detik, cache/timeout); citra yang tidak mencakup lokasi tidak digunakan sebagai data lokasi saat ini.
 
 - v3.2.1: kamera observasi eksternal menyesuaikan framing layar dan zoom agar piksel citra tidak diperbesar berlebihan pada layar tegak; ketinggian kamera virtual dapat berbeda dari pesawat.
+
+- v3.3: sebelas visual airframe komersial memakai badan berprofil halus dengan ciri hidung Boeing/Airbus, 747 hump dan A380 double deck, tekstur panel dan livery asli Skyways, wingtip, sayap tersegmentasi, flap serta aileron dekoratif mengikuti kontrol/roll, fan mesin berputar dan lampu beacon. Detail roda dan mesin ditingkatkan. Tidak mengubah fisika atau model operasional, bukan replika teknis bersertifikasi.

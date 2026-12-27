@@ -54,3 +54,5 @@ Versi 3.1 (versionCode 23): permukaan DEM memakai tekstur hutan, batu, rumput, p
 Versi 3.2 (versionCode 24): kamera Bawah dengan mode CITRA (pandangan ke tanah, utara di atas dan zoom) atau 3D (pesawat/model ilustrasi). Detail citra dinamis .035/.06/.12 derajat dan regional .48 mengikuti posisi permainan ketika terbang bebas dan jelajah. Hanya endpoint WMS yang sudah diizinkan, ukuran respons tetap dibatasi, tanpa GPS atau izin baru.
 
 Versi 3.2.1 (versionCode 25): kamera CITRA menyesuaikan lebar pandangan HP tegak/mendatar, memilih cakupan foto yang sesuai zoom dan sudut; kamera virtual tidak mengubah posisi/ketinggian pesawat.
+
+Versi 3.3 (versionCode 26): model 3D seluruh sebelas pesawat disempurnakan; hidung dan badan lebih halus, lapisan kulit/fin/sayap, fan mesin dan permukaan kendali bergerak. Model tetap ilustrasi game, tidak mengubah izin atau fisika.
