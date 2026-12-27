@@ -1,9 +1,10 @@
-/* Skyways: fictional civil airport, simplified game flight model, fully local. */
+/* Skyways: civil flight game, real-world route coordinates and historic NASA mosaic. */
 'use strict';
 (() => {
 const $=id=>document.getElementById(id), clamp=(v,a,b)=>Math.max(a,Math.min(b,v)), rad=n=>n*Math.PI/180, deg=n=>n*180/Math.PI;
 const mix=(a,b,t)=>a+(b-a)*t, wrap=n=>(n+Math.PI*2)%(Math.PI*2);
 let scene,camera,renderer,jet,sun,sky,water,clouds=[],vehicles=[],quality=1,view=0,weather=0,paused=true,started=false,last=0,acc=0;
+const R=window.SkyRoutes;let routeSession=null,cruisePlane=null,cruiseTex=null,indoTex=null,airportObjects=[],mapPaused=true,routeHudAt=0;
 let mission='takeoff', held=new Set(), keys=new Set(), msg='Pilih misi penerbangan.', showMsg=0, state, lastFrame=0;
 const W={runwayZ:0,length:3400,width:52}, T=window.THREE;
 if(!T){$('err').hidden=false;return}
@@ -23,21 +24,134 @@ function grassTexture(){return tex(256,256,(c,w,h)=>{c.fillStyle='#718654';c.fil
 function terrainY(x,z){const d=Math.max(0,Math.hypot((x-0)*.8,z*.35)-1800);return clamp(d/3100,0,1)*(150+90*Math.sin(x*.00054)+70*Math.cos(z*.00073)+105*Math.sin((x+z)*.00031))+Math.max(0,Math.sin(x*.00056+z*.0007))*100*clamp(d/2300,0,1)}
 function instanced(parent,geo,mat,items){if(!items.length)return;let m=new T.InstancedMesh(geo,mat,items.length), o=new T.Object3D();items.forEach((p,i)=>{o.position.set(p[0],p[1],p[2]);o.scale.set(p[3]||1,p[4]||1,p[5]||1);o.rotation.set(0,p[6]||0,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.instanceMatrix.needsUpdate=true;parent.add(m);return m}
 function buildAircraft(parent,scale=1,paint=0xe8ecee){
- const g=new T.Group();g.scale.setScalar(scale);parent.add(g);const key=String(paint);if(!aircraftMaterials.has(key))aircraftMaterials.set(key,[material(paint,.4,.18),material(0x245876,.46,.2),material(0x192b38,.4,.15),material(0x232a2d),material(0x9faab1,.3,.7)]);const [body,trim,dark,rubber,metal]=aircraftMaterials.get(key);
- // Nose points down -Z. Rounded nose and tail cone, swept tapered wings.
- const points=[];for(let i=0;i<=32;i++){let z=-19+i*38/32;let radius=2.05*Math.pow(Math.sin(Math.PI*i/32),.40);if(i===0||i===32)radius=.02;points.push(new T.Vector2(radius,z))}
- let fus=mesh(g,new T.LatheGeometry(points,32),body,0,0,0);fus.rotation.x=Math.PI/2;
- function wing(side,tail=false){let p=new T.Shape();let a=tail?3.6:3.0,tip=tail?7.4:18.2,front=tail?11:-5,back=tail?15:4; p.moveTo(a*side,front);p.lineTo(tip*side,(tail?14:3));p.lineTo(tip*side,(tail?16:5.5));p.lineTo(a*side,back);p.closePath();let o=mesh(g,new T.ExtrudeGeometry(p,{depth:tail?.18:.32,bevelEnabled:false}),body);o.rotation.x=Math.PI/2;o.position.y=tail?.65:-.45;return o}
- wing(1);wing(-1);wing(1,true);wing(-1,true);
- const fin=new T.Shape();fin.moveTo(-.5,10);fin.lineTo(5.8,17);fin.lineTo(0,17);fin.lineTo(0,9);fin.closePath();let f=mesh(g,new T.ExtrudeGeometry(fin,{depth:.23,bevelEnabled:false}),trim,0,.8,0);f.rotation.y=-Math.PI/2; // separate upright fin using triangular geometry
- g.remove(f);const finG=new T.BufferGeometry();finG.setAttribute('position',new T.Float32BufferAttribute([0,1,9,0,7,15,0,1,18, 0,1,18,0,7,15,0,1,9],3));finG.computeVertexNormals();const fm=trim;fm.side=T.DoubleSide;mesh(g,finG,fm);
- for(const side of [-1,1]){let e=cyl(g,side*7,-1.2,-3,1.45,1.4,4.4,body,24);e.rotation.x=Math.PI/2;let intake=cyl(g,side*7,-1.2,-5.22,1.28,1.28,.1,dark,24);intake.rotation.x=Math.PI/2;let spinner=cyl(g,side*7,-1.2,-5.32,.35,.58,.5,metal,12);spinner.rotation.x=Math.PI/2;for(let k=0;k<16;k++){let a=k*Math.PI/8;let b=box(g,side*7+.74*Math.sin(a),-1.2+.74*Math.cos(a),-5.29,.13,.82,.055,metal);b.rotation.z=-a+.3}
- for(let i=0;i<22;i++)box(g,side*1.985,.45,-12+i*1.15,.05,.37,.52,dark);
- box(g,side*1.60,.85,-14.5,.10,.52,1.04,dark).rotation.y=side*.28;
- let nav=mesh(g,new T.SphereGeometry(.18,8,6),new T.MeshBasicMaterial({color:side<0?0xff4444:0x48ff9b}),side*18.2,-.3,3.8);
+ // Original, non-type-specific twin-engine passenger jet. All dimensions are game-space metres;
+ // nose remains -Z, gear datum remains y=-3.30 and the group remains independently poseable.
+ const g=new T.Group();g.scale.setScalar(scale);parent.add(g);
+ const key=String(paint);
+ if(!aircraftMaterials.has(key)){
+  const shell=material(paint,.34,.12),trim=material(0x174e81,.39,.14),dark=material(0x17232c,.54,.18),rubber=material(0x222427,.94,.03),metal=material(0x89959d,.31,.65),wingPaint=material(0xbdcad2,.46,.25),panel=material(0x81949f,.47,.26);
+  // Draw decals directly onto the curved barrel UVs (one texture instead of dozens of window meshes).
+  const bw=1024,bh=2048;
+  const livery=tex(bw,bh,(c,w,h)=>{
+   const zY=z=>(19-z)*h/38, aX=a=>a*w/(Math.PI*2);
+   const col='#'+new T.Color(paint).getHexString();
+   c.fillStyle=col;c.fillRect(0,0,w,h);
+   const belly=c.createLinearGradient(w*.28,0,w*.72,0);belly.addColorStop(0,'#bec9d0');belly.addColorStop(.5,'#e2e8eb');belly.addColorStop(1,'#bec9d0');
+   c.fillStyle=belly;c.fillRect(w*.30,0,w*.40,h);
+   for(const u of [.28,.72]){
+    c.fillStyle='#174e81';c.fillRect(w*u-4,zY(15.3),8,zY(-16.6)-zY(15.3));
+    c.fillStyle='#5aaec0';c.fillRect(w*u+(u<.5?5:-7),zY(14.5),2,zY(-16)-zY(14.5));
+   }
+   const rounded=(x,y,ww,hh,r)=>{
+    c.beginPath();c.moveTo(x+r,y);c.arcTo(x+ww,y,x+ww,y+hh,r);c.arcTo(x+ww,y+hh,x,y+hh,r);c.arcTo(x,y+hh,x,y,r);c.arcTo(x,y,x+ww,y,r);c.closePath();
+   };
+   for(const side of [-1,1]){
+    const u=side===1?.207:.793,wx=w*u;
+    for(let j=0;j<26;j++){
+     let z=-11.4+j*.91;
+     if(Math.abs(z+11)<.5||Math.abs(z-1)<.59||Math.abs(z-10.8)<.6)continue;
+     const y=zY(z)-13;rounded(wx-17,y,34,26,9);c.fillStyle='#a0aeba';c.fill();
+     rounded(wx-13,y+3,26,20,7);const glass=c.createLinearGradient(wx-13,y,wx+13,y);glass.addColorStop(0,'#132937');glass.addColorStop(.45,'#35556b');glass.addColorStop(1,'#14283a');c.fillStyle=glass;c.fill();
+     c.fillStyle='rgba(199,227,240,.31)';c.fillRect(wx-9,y+7,16,2);
+    }
+    for(const z of [-13.2,-.05,12.3]){
+     let y=zY(z);rounded(wx-31,y-25,98,50,8);c.strokeStyle='#94a2ac';c.lineWidth=2;c.stroke();
+     rounded(wx-15,y-11,26,22,6);c.fillStyle='#263d50';c.fill();c.fillStyle='#9bacb6';c.fillRect(wx+38,y-4,8,3);
+    }
+    // Cockpit glazing follows curved nose instead of protruding rectangular blocks.
+    const poly=(pts,fill)=>{c.beginPath();pts.forEach(([u,z],i)=>{const x=w*(side>0?u:1-u),y=zY(z);if(!i)c.moveTo(x,y);else c.lineTo(x,y)});c.closePath();c.fillStyle=fill;c.fill();c.strokeStyle='#829ba7';c.lineWidth=3;c.stroke()};
+    const cockpit=c.createLinearGradient(0,zY(-16.6),0,zY(-13.9));cockpit.addColorStop(0,'#456c83');cockpit.addColorStop(.35,'#112c40');cockpit.addColorStop(1,'#172b37');
+    poly([[.035,-16.55],[.104,-16.05],[.14,-14.85],[.063,-15.0]],cockpit);
+    poly([[.112,-16.02],[.183,-15.24],[.19,-13.9],[.147,-14.81]],cockpit);
+    poly([[.19,-15.18],[.223,-14.59],[.22,-13.68],[.199,-13.88]],cockpit);
+    c.save();c.translate(w*(side>0?.116:.884),zY(-8.6));c.rotate(side>0?Math.PI/2:-Math.PI/2);c.scale(1,-1);c.textAlign='center';c.textBaseline='middle';c.fillStyle='#174e81';c.font='bold 43px Arial';c.fillText('SKYWAYS',0,0);c.fillStyle='#4c849b';c.font='18px Arial';c.fillText('I N D O N E S I A',0,43*side);c.restore();
+    c.save();c.translate(w*(side>0?.34:.66),zY(12));c.rotate(side>0?Math.PI/2:-Math.PI/2);c.scale(1,-1);c.font='bold 25px Arial';c.fillStyle='#2e4f63';c.textAlign='center';c.fillText('PK-SKY',0,0);c.restore();
+   }
+   // Subtle radome seam, tailcone seam, cargo panels; no invented external image.
+   c.strokeStyle='rgba(89,111,125,.26)';c.lineWidth=2;for(const z of [-16.8,16.4]){c.beginPath();c.moveTo(0,zY(z));c.lineTo(w,zY(z));c.stroke()}
+   for(const z of [-8,9.6]){rounded(w*.295,zY(z)-29,94,58,6);c.stroke()}
+  });
+  livery.anisotropy=4;const skin=new T.MeshStandardMaterial({map:livery,roughness:.36,metalness:.12});
+  const navL=new T.MeshBasicMaterial({color:0xff273e}),navR=new T.MeshBasicMaterial({color:0x31ec91}),beacon=new T.MeshBasicMaterial({color:0xff5c49}),whiteLight=new T.MeshBasicMaterial({color:0xf5f4dc});
+  aircraftMaterials.set(key,[shell,trim,dark,rubber,metal,wingPaint,panel,skin,navL,navR,beacon,whiteLight]);
  }
- box(g,0,1.48,-15.7,2.35,.5,.9,dark);
- const wheels=new T.Group();g.add(wheels);for(const [x,z] of [[0,-13],[-3.2,3],[3.2,3]]){cyl(wheels,x,-2.0,z,.13,.13,1.7,metal);for(const s of [-1,1]){let tire=cyl(wheels,x+s*.28,-2.82,z,.48,.48,.24,rubber,16);tire.rotation.z=Math.PI/2;let hub=cyl(wheels,x+s*.4,-2.82,z,.20,.2,.08,metal);hub.rotation.z=Math.PI/2}}
+ const [body,trim,dark,rubber,metal,wingPaint,panel,skin,navL,navR,beacon,whiteLight]=aircraftMaterials.get(key);
+ // Indexed, smoothly shaded cross-sections. Cockpit, constant-diameter cabin and upswept tail.
+ function barrel(sections,n=40){
+  const pos=[],uv=[],idx=[];for(let j=0;j<sections.length;j++){
+   const [z,rx,ry,cy=0]=sections[j];for(let i=0;i<=n;i++){const a=i/n*Math.PI*2;pos.push(Math.sin(a)*rx,cy+Math.cos(a)*ry,z);uv.push(i/n,(z+19)/38)}
+   if(j){for(let i=0;i<n;i++){const a=(j-1)*(n+1)+i,b=j*(n+1)+i;idx.push(a,b,a+1,a+1,b,b+1)}}
+  }
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx);geo.computeVertexNormals();
+  // Match coincident normals at the longitudinal texture seam.
+  const normals=geo.attributes.normal;for(let j=0;j<sections.length;j++){const i=j*(n+1),k=i+n,v=new T.Vector3(normals.getX(i)+normals.getX(k),normals.getY(i)+normals.getY(k),normals.getZ(i)+normals.getZ(k)).normalize();normals.setXYZ(i,v.x,v.y,v.z);normals.setXYZ(k,v.x,v.y,v.z)}
+  return geo;
+ }
+ const profile=[[-19,.015,.015,-.22],[-18.85,.48,.48,-.16],[-18.45,.9,.84,-.07],[-17.9,1.25,1.16,.03],[-17.2,1.58,1.48,.08],[-16.4,1.78,1.74,.05],[-15.4,1.96,1.96,.02],[-13.8,2.05,2.09,0],[-10,2.05,2.09,0],[0,2.05,2.09,0],[9.6,2.05,2.09,0],[11.7,1.98,2.0,.07],[13.3,1.74,1.78,.23],[15.2,1.33,1.44,.48],[16.6,.9,1.02,.72],[17.8,.48,.55,.85],[18.6,.23,.28,.85],[19,.02,.02,.80]];
+ mesh(g,barrel(profile,48),skin);
+ // Loft a rounded leading edge and tapered trailing edge; all sections share the same winding.
+ function foil(sections,side,vertical=false,mat=wingPaint){
+  const pts=[],uv=[],idx=[],n=18;
+  for(let i=0;i<sections.length;i++){
+   const [span,y,lead,chord,th]=sections[i];
+   for(let j=0;j<=n;j++){
+    const theta=j/n*Math.PI*2,q=(1-Math.cos(theta))/2,shape=Math.sin(theta)*(.62+.38*(1-q));
+    const h=th*shape*.5,zz=lead+chord*q,xx=vertical?h:span*side,yy=vertical?span:y+h;
+    pts.push(xx,yy,zz);uv.push(q,i/(sections.length-1));
+   }
+   if(i)for(let j=0;j<n;j++){const a=(i-1)*(n+1)+j,b=i*(n+1)+j;const flip=!vertical&&side===1;if(flip)idx.push(a,a+1,b,a+1,b+1,b);else idx.push(a,b,a+1,a+1,b,b+1)}
+  }
+  const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(pts,3));geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geom.setIndex(idx);geom.computeVertexNormals();return mesh(g,geom,mat);
+ }
+ for(const side of [-1,1]){
+  // Wing root fairing to slender swept tips and vertical sharklets.
+  foil([[1.45,-.62,-5.2,10.25,1.18],[3.8,-.59,-4.8,9.4,1.04],[7.7,-.35,-2.3,7.0,.68],[12.6,.12,.45,4.6,.43],[16.8,.58,2.8,2.65,.24],[18.18,.81,3.8,1.65,.14]],side);
+  // Separate outboard aileron and inboard flaps with narrow shadow gaps.
+  foil([[3.8,-.48,3.12,1.25,.12],[7.7,-.23,3.52,1.08,.11],[11.4,.09,4.15,.76,.08]],side,false,panel);
+  foil([[12.0,.23,4.33,.55,.08],[16.65,.65,5.04,.35,.05],[17.6,.75,5.15,.24,.04]],side,false,panel);
+  foil([[18.05,.80,3.85,1.50,.13],[18.35,1.30,4.08,1.26,.12],[18.55,2.05,4.44,.82,.09],[18.6,2.85,4.73,.39,.06]],side,false,trim);
+  foil([[1.08,1.0,11.15,5.85,.62],[3.4,1.05,12.6,4.45,.33],[6.9,1.35,14.45,2.12,.20],[7.6,1.45,15.05,1.35,.11]],side);
+  // Engine pylons and nacelles: continuous swept pylons, hollow lip, fan disc and rear nozzle.
+  const fair=mesh(g,new T.SphereGeometry(1,18,12),wingPaint,side*6.9,-.84,-1.7);fair.scale.set(.46,.92,2.15);
+  const eg=new T.Group();eg.position.set(side*6.9,-1.35,-2.95);g.add(eg);
+  function nacelle(profile,m){const points=profile.map(([r,z])=>new T.Vector2(r,z));const q=mesh(eg,new T.LatheGeometry(points,36),m);q.rotation.x=Math.PI/2;return q}
+  nacelle([[1.16,-2.78],[1.37,-2.83],[1.54,-2.61],[1.62,-2.13],[1.61,-.75],[1.51,.65],[1.27,1.72],[.97,2.15],[.86,2.19]],body);
+  nacelle([[1.17,-2.77],[1.26,-2.83],[1.38,-2.77],[1.52,-2.59],[1.46,-2.44],[1.29,-2.44],[1.17,-2.58]],metal);
+  nacelle([[1.16,-2.78],[1.17,-2.52],[1.22,-1.7],[1.15,-1.27]],dark);
+  let disc=cyl(eg,0,0,-1.48,1.16,1.16,.13,dark,32);disc.rotation.x=Math.PI/2;
+  const blades=new T.InstancedMesh(new T.BoxGeometry(.125,.83,.12),metal,20),dummy=new T.Object3D();
+  for(let i=0;i<20;i++){const a=i*Math.PI*2/20;dummy.position.set(Math.sin(a)*.69,Math.cos(a)*.69,-1.58);dummy.rotation.set(.11,.22,-a-.3);dummy.updateMatrix();blades.setMatrixAt(i,dummy.matrix)}
+  eg.add(blades);
+  const spinner=mesh(eg,new T.SphereGeometry(.30,18,12),metal,0,0,-1.72);spinner.scale.z=1.45;
+  nacelle([[.83,2.15],[.79,2.42],[.56,2.65],[.45,2.65]],metal);
+  let nozzle=cyl(eg,0,0,2.42,.52,.52,.10,dark,24);nozzle.rotation.x=Math.PI/2;
+  // Flap-track fairings are teardrops under wings and navigation lights are flush-mounted.
+  for(const [sx,yy,z,l] of [[4.7,-1.04,3.2,1.35],[8.8,-.55,4.0,.87],[13.0,-.08,4.80,.56]]){let a=mesh(g,new T.SphereGeometry(1,14,8),wingPaint,side*sx,yy,z);a.scale.set(.22,.18,l)}
+  const light=mesh(g,new T.SphereGeometry(.14,10,6),side<0?navL:navR,side*18.27,.96,4.5);light.scale.set(1,.95,1.65);
+ }
+ // Full-volume swept vertical fin (not a paper triangle), with contrasting leading edge and rudder.
+ foil([[.75,0,10.35,7.8,.78],[2.0,0,11.1,7.2,.59],[4.1,0,12.8,5.3,.42],[6.5,0,14.7,3.1,.26],[7.4,0,15.30,2.24,.18]],1,true,trim);
+ foil([[1.7,0,17.42,.67,.13],[4.1,0,17.34,.63,.09],[7.1,0,17.05,.46,.05]],1,true,panel);
+ mesh(g,new T.SphereGeometry(.12,10,6),whiteLight,0,7.3,17.35);
+ const beaconTop=mesh(g,new T.SphereGeometry(.13,10,6),beacon,0,2.13,1);beaconTop.scale.y=.54;
+ let beaconBottom=mesh(g,new T.SphereGeometry(.12,10,6),beacon,0,-2.1,2.7);beaconBottom.scale.y=.52;
+ // Belly keel and retractable undercarriage remain grouped under the existing gear toggle.
+ const belly=mesh(g,new T.SphereGeometry(1,22,12),body,0,-1.54,.5);belly.scale.set(1.86,.62,5.3);
+ const wheels=new T.Group();g.add(wheels);
+ for(const [x,z,nose] of [[0,-13,true],[-3.05,3,false],[3.05,3,false]]){
+  const length=nose?.94:1.12,top=nose?-1.91:-1.68;
+  cyl(wheels,x,top-length*.5,z,.12,.16,length,metal,10);
+  cyl(wheels,x,-2.61,z,.18,.18,.42,metal,12);
+  let cross=cyl(wheels,x,-2.82,z,.105,.105,nose?.78:1.03,metal,10);cross.rotation.z=Math.PI/2;
+  for(const side of [-1,1]){const dx=nose?.29:.39;
+   let tire=cyl(wheels,x+side*dx,-2.82,z,.48,.48,.25,rubber,20);tire.rotation.z=Math.PI/2;
+   let hub=cyl(wheels,x+side*(dx+.13),-2.82,z,.24,.24,.055,metal,18);hub.rotation.z=Math.PI/2;
+   let center=cyl(wheels,x+side*(dx+.16),-2.82,z,.105,.105,.035,dark,12);center.rotation.z=Math.PI/2;
+  }
+  const brace=mesh(wheels,new T.CylinderGeometry(.07,.07,.83,8),metal,x,-2.30,z+.28);brace.rotation.x=.75;
+  // Body-colour wheel-well doors are part of the visible deployed group.
+  for(const side of [-1,1]){const door=box(wheels,x+side*.36,top-.13,z,.13,.44,.95,body);door.rotation.z=side*.40}
+ }
  g.userData.wheels=wheels;return g;
 }
 function batchStatic(root,skip){
@@ -98,18 +212,69 @@ function buildSky(){
  const ct=tex(128,64,(c,w,h)=>{for(let i=0;i<15;i++){let x=20+rnd()*88,y=18+rnd()*26,r=12+rnd()*23,g=c.createRadialGradient(x,y,1,x,y,r);g.addColorStop(0,'rgba(255,255,255,.84)');g.addColorStop(.55,'rgba(242,246,251,.68)');g.addColorStop(1,'rgba(220,233,245,0)');c.fillStyle=g;c.fillRect(0,0,w,h)}});
  for(let i=0;i<42;i++){let s=new T.Sprite(new T.SpriteMaterial({map:ct,transparent:true,depthWrite:false,opacity:.82}));s.position.set((rnd()-.5)*24000,550+rnd()*1150,(rnd()-.5)*26000);let size=500+rnd()*1300;s.scale.set(size,size*.30,1);scene.add(s);clouds.push(s)}
 }
-function init(){renderer=new T.WebGLRenderer({canvas:$('scene'),antialias:true,alpha:false,powerPreference:'high-performance'});renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.45));scene=new T.Scene();scene.fog=new T.FogExp2(0xc4dce8,.000057);camera=new T.PerspectiveCamera(66,1,.5,35000);scene.add(new T.HemisphereLight(0xe2f4ff,0x69754f,1.05));sun=new T.DirectionalLight(0xffedcb,1.32);sun.position.set(-6000,7000,-8000);scene.add(sun);buildSky();makeAirport();batchStatic(scene,new Set([water,sky,...vehicles.map(a=>a.v)]));jet=buildAircraft(scene);resize();setWeather(0);reset('takeoff');requestAnimationFrame(loop)}
+// Flight stages: manual departure, accelerated geographical cruise, manual arrival.
+function initGeo(){
+ airportObjects=scene.children.filter(o=>o!==sky&&!clouds.includes(o)&&!o.isLight&&o!==jet);
+ cruiseTex=new T.TextureLoader().load('earth.webp');cruiseTex.encoding=T.sRGBEncoding;cruiseTex.wrapS=T.RepeatWrapping;cruiseTex.wrapT=T.ClampToEdgeWrapping;cruiseTex.anisotropy=4;indoTex=new T.TextureLoader().load('indonesia.webp');indoTex.encoding=T.sRGBEncoding;indoTex.wrapS=indoTex.wrapT=T.ClampToEdgeWrapping;indoTex.generateMipmaps=false;indoTex.minFilter=T.LinearFilter;indoTex.anisotropy=4;
+ cruisePlane=plane(scene,0,-35,0,76000,76000,new T.MeshBasicMaterial({map:cruiseTex,color:0xffffff}));cruisePlane.visible=false;
+}
+function cruiseScenery(on){
+ if(!cruisePlane)return;for(const o of airportObjects)o.visible=!on;cruisePlane.visible=on;
+}
+function resetRoute(){
+ routeSession=null;cruiseScenery(false);if(R)R.setFlight(null);$('route-mission').hidden=true;
+}
+function beginRoute(r){
+ routeSession=r;cruiseScenery(false);reset('takeoff');paused=false;started=true;$('overlay').hidden=true;$('pause').textContent='Jeda';
+ routeSession.phase='departure';$('route-mission').hidden=false;R.setFlight(r);routeHud(0,true);
+ say('Berangkat '+r.from[0]+' • '+r.from[1]+'. Naikkan daya dan lepas landas.',14);
+}
+function beginCruise(){
+ const r=routeSession;if(!r||r.phase!=='departure')return;r.phase='cruise';r.progress=0;
+ const a=R.point(r.from,r.to,0),b=R.point(r.from,r.to,.001);
+ Object.assign(state,{x:0,z:0,y:2600,h:R.bearing(a,b),p:0,r:0,v:122,vs:0,thr:.73,gear:false,flaps:0,ground:false,stage:0});
+ cruiseScenery(true);sync();R.setFlight(r);say('JELAJAH • mengikuti rute geografis dengan waktu dipercepat. PETA / RUTE memperlihatkan lokasi.',9);
+}
+function beginApproach(){
+ const r=routeSession;if(!r||r.phase!=='cruise')return;r.phase='arrival';r.progress=1;r.lat=r.to[4];r.lon=r.to[5];cruiseScenery(false);reset('landing');R.setFlight(r);paused=false;sync();
+ say('TIBA DI '+r.to[0]+' • '+r.to[1]+'. Pendaratan manual; gunakan rem setelah menyentuh landasan.',11);
+}
+function routeHud(t,force=false){
+ if(!routeSession){$('route-mission').hidden=true;return}if(!force&&t-routeHudAt<350)return;routeHudAt=t;
+ const r=routeSession,phase={departure:'BERANGKAT',cruise:'JELAJAH ×'+r.speedup,arrival:'PENDARATAN',complete:'MISI SELESAI'}[r.phase]||'PENERBANGAN';
+ $('route-mission').hidden=false;$('route-mission').textContent=r.from[0]+' → '+r.to[0]+'  |  '+phase+'  |  '+Math.round(r.progress*100)+'%  |  '+R.formatKm(r.km*(1-r.progress))+' tersisa';
+ if(!$('route-panel').hidden)R.refresh();
+}
+function cruiseSim(dt){
+ const s=state,r=routeSession;let pitch=(active('down')?1:0)-(active('up')?1:0),roll=(active('right')?1:0)-(active('left')?1:0);
+ s.p=clamp(pitch?s.p+pitch*rad(10)*dt:mix(s.p,0,dt*.8),rad(-12),rad(12));s.r=clamp(roll?s.r-roll*rad(22)*dt:mix(s.r,0,dt*1.4),rad(-32),rad(32));
+ s.v=mix(s.v,clamp(46+s.thr*110-s.flaps*4-(s.gear?7:0),40,154),dt*.17);
+ s.vs=mix(s.vs,s.v*Math.sin(s.p),dt*1.1);s.y=clamp(s.y+s.vs*dt,1100,5500);
+ R.advance(r,s.v,dt);const a={lat:r.lat,lon:r.lon},b=R.point(r.from,r.to,Math.min(1,r.progress+.0015));if(r.progress<.9999)s.h=R.bearing(a,b);s.airTime+=dt;
+ if(r.progress>=1)beginApproach();if(showMsg>0)showMsg-=dt;
+}
+function updateCruiseMap(){
+ if(!routeSession||routeSession.phase!=='cruise'||!cruiseTex)return;const r=routeSession,lat=clamp(r.lat,-82,82),latSpan=6,lonSpan=latSpan/Math.max(.2,Math.cos(rad(lat)));
+ const useIndo=indoTex&&indoTex.image&&r.lon-lonSpan/2>=90&&r.lon+lonSpan/2<=150&&lat-latSpan/2>=-16&&lat+latSpan/2<=12;
+ const tex=useIndo?indoTex:cruiseTex;
+ if(cruisePlane.material.map!==tex){cruisePlane.material.map=tex;cruisePlane.material.needsUpdate=true}
+ if(useIndo){tex.repeat.set(lonSpan/60,latSpan/28);tex.offset.set((r.lon-90)/60-lonSpan/120,(lat+16)/28-latSpan/56)}
+ else{tex.repeat.set(lonSpan/360,latSpan/180);tex.offset.set((r.lon+180)/360-lonSpan/720,(lat+90)/180-latSpan/360)}
+ cruisePlane.position.set(state.x,-35,state.z);
+}
+function init(){renderer=new T.WebGLRenderer({canvas:$('scene'),antialias:true,alpha:false,powerPreference:'high-performance'});renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.45));scene=new T.Scene();scene.fog=new T.FogExp2(0xc4dce8,.000057);camera=new T.PerspectiveCamera(66,1,.5,35000);scene.add(new T.HemisphereLight(0xe2f4ff,0x69754f,1.05));sun=new T.DirectionalLight(0xffedcb,1.32);sun.position.set(-6000,7000,-8000);scene.add(sun);buildSky();makeAirport();batchStatic(scene,new Set([water,sky,...vehicles.map(a=>a.v)]));jet=buildAircraft(scene);initGeo();resize();setWeather(0);reset('takeoff');if(R)R.init({start:beginRoute,open:()=>{mapPaused=paused;paused=true;held.clear();keys.clear()},close:()=>{paused=mapPaused},approach:beginApproach,newRoute:()=>{resetRoute();started=false;paused=true;$('overlay').hidden=false;$('resume').hidden=true}});requestAnimationFrame(loop)}
 function resize(){const w=innerWidth,h=innerHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?74:62;camera.updateProjectionMatrix();let c=$('cockpit'),r=Math.min(devicePixelRatio||1,1.7);c.width=Math.round(w*r);c.height=Math.round(h*r)}
 function setWeather(v){weather=v;const choices=[{name:'Cerah',sky:0x397dbb,h:0xd5e6ed,f:0xc4dce8,d:.000057,s:1.05,st:0xffedcb},{name:'Berawan',sky:0x66889e,h:0xd0d9db,f:0xb9cbd2,d:.00012,s:.68,st:0xe2edff},{name:'Senja',sky:0x426a9e,h:0xeec5a0,f:0xe3c9ae,d:.000079,s:1.12,st:0xffb77d}];const q=choices[v];sky.material.uniforms.zenith.value.set(q.sky);sky.material.uniforms.horizon.value.set(q.h);scene.fog.color.set(q.f);scene.fog.density=q.d;sun.intensity=q.s;sun.color.set(q.st);sky.material.uniforms.sunDir.value.set(-.6,v===2?.11:.46,-.68).normalize();clouds.forEach((c,i)=>{c.visible=v===1||i%3!==0;c.material.opacity=v===1?.98:.78});$('weather').textContent='Cuaca: '+q.name}
 function say(s,seconds=4){msg=s;showMsg=seconds}
 function reset(m){mission=m;held.clear();keys.clear();state={x:0,y:3.31,z:1510,h:0,p:0,r:0,v:0,vs:0,thr:0,gear:true,flaps:1,assist:true,brake:false,ground:true,score:0,done:false,stage:0,airTime:0,lastLanding:0};if(m==='landing')Object.assign(state,{z:4350,y:167,v:76,p:rad(-2.8),vs:-3.6,thr:.36,flaps:2,ground:false});if(m==='free')Object.assign(state,{z:-950,y:435,x:350,v:102,p:rad(1),thr:.61,gear:false,flaps:0,ground:false});$('throttle').value=Math.round(state.thr*100);say(m==='takeoff'?'Naikkan THRUST ke 100%. Lepas landas setelah kecepatan cukup.':m==='landing'?'Sejajarkan pesawat dengan runway. Kecepatan dan tinggi memengaruhi penilaian.':'Jelajahi bandara dan pesisir. Ubah kamera, cuaca, atau kendali pesawat.',12);sync()}
 function sync(){for(const [id,on,txt] of [['gear',state.gear,'RODA '+(state.gear?'↓':'↑')],['assist',state.assist,'BANTU '+(state.assist?'ON':'OFF')],['brake',state.brake,state.brake?'REM ON':'REM'],['flaps',state.flaps>0,'FLAP '+state.flaps]]){$(id).classList.toggle('on',on);$(id).textContent=txt}$('power').textContent=Math.round(state.thr*100)+'%';$('throttle').value=Math.round(state.thr*100)}
-function start(m){reset(m);paused=false;started=true;$('overlay').hidden=true;$('pause').textContent='Jeda'}
+function start(m){resetRoute();reset(m);paused=false;started=true;$('overlay').hidden=true;$('pause').textContent='Jeda'}
 function togglePause(){if(!started)return;paused=!paused;held.clear();keys.clear();$('pause').textContent=paused?'Lanjut':'Jeda';say(paused?'Penerbangan dijeda.':'Lanjut terbang.',2)}
-function action(k){if(k==='gear')state.gear=!state.gear;else if(k==='flaps')state.flaps=(state.flaps+1)%3;else if(k==='assist')state.assist=!state.assist;else if(k==='brake')state.brake=!state.brake;else if(k==='view'){view=(view+1)%3;$('view').textContent='Kamera: '+['Kokpit','Belakang','Sayap'][view];$('cockpit').style.display=view===0?'block':'none';$('crosshair').style.display=view===0?'block':'none'}sync()}
+function action(k){if(k==='gear')state.gear=!state.gear;else if(k==='flaps')state.flaps=(state.flaps+1)%3;else if(k==='assist')state.assist=!state.assist;else if(k==='brake')state.brake=!state.brake;else if(k==='view'){view=(view+1)%4;$('view').textContent='Kamera: '+['Kokpit','Belakang','Sayap','Satelit'][view];$('cockpit').style.display=view===0?'block':'none';$('crosshair').style.display=view===0?'block':'none'}sync()}
 const active=k=>held.has(k)||keys.has(k);
 function sim(dt){let s=state;if(!started||paused||s.done)return;
  if(active('more'))s.thr=clamp(s.thr+.30*dt,0,1);if(active('less'))s.thr=clamp(s.thr-.30*dt,0,1);
+ if(routeSession&&routeSession.phase==='cruise'){cruiseSim(dt);return}
  let pitch=(active('down')?1:0)-(active('up')?1:0),roll=(active('right')?1:0)-(active('left')?1:0),yaw=(active('yawR')?1:0)-(active('yawL')?1:0);
  const groundY=terrainY(s.x,s.z)+3.31; const onRunway=Math.abs(s.x)<26&&Math.abs(s.z)<1700;
  if(s.ground){
@@ -129,10 +294,10 @@ function sim(dt){let s=state;if(!started||paused||s.done)return;
    if(gentle){s.score=Math.max(0,Math.round(100-Math.abs(s.lastLanding)*7-Math.abs(s.x)*.7-Math.abs(Math.sin(s.h))*30));say('Mendarat! Skor '+s.score+'/100. Gunakan REM untuk berhenti.',10);s.stage=2}
    else {s.thr=0;s.brake=true;s.v*=.35;say('Pendaratan belum aman. Coba ulangi misi.',12);s.stage=3}
   }
-  if(mission==='takeoff'&&s.y>175&&s.stage===0){s.stage=1;say('MISI BERHASIL • pesawat naik melewati 175 m. Lanjut terbang bebas!',10)}
+  if(mission==='takeoff'&&s.y>175&&s.stage===0){if(routeSession&&routeSession.phase==='departure'){beginCruise();return}s.stage=1;say('MISI BERHASIL • pesawat naik melewati 175 m. Lanjut terbang bebas!',10)}
  }
  const movement=s.v*dt;s.x+=Math.sin(s.h)*movement;s.z-=Math.cos(s.h)*movement;
- if(s.stage===2&&s.ground&&s.v<2){s.done=true;say('MISI BERHASIL • berhenti dengan aman. Skor '+s.score+'/100.',999)}
+ if(s.stage===2&&s.ground&&s.v<2){s.done=true;if(routeSession&&routeSession.phase==='arrival'){routeSession.phase='complete';routeSession.score=s.score;R.setFlight(routeSession);say('RUTE SELESAI • '+routeSession.from[0]+' → '+routeSession.to[0]+' • skor '+s.score+'/100.',999)}else say('MISI BERHASIL • berhenti dengan aman. Skor '+s.score+'/100.',999)}
  if(s.stage===3&&s.ground&&s.v<2){s.done=true;say('Misi selesai. Tekan ULANG untuk mencoba lagi.',999)}
  if(Math.abs(s.x)>11000||Math.abs(s.z)>14500||s.y>4200){s.done=true;say('Batas area simulasi. Tekan ULANG atau pilih misi baru.',999)}
  if(showMsg>0)showMsg-=dt;
@@ -173,16 +338,17 @@ function paintCockpit(){if(view!==0)return;let w=innerWidth,h=innerHeight;g.setT
 function render(t){const s=state,h=s.h,front=new T.Vector3(Math.sin(h),0,-Math.cos(h)),right=new T.Vector3(Math.cos(h),0,Math.sin(h));jet.position.set(s.x,s.y,s.z);jet.rotation.order='YXZ';jet.rotation.set(s.p,-h,s.r,'YXZ');jet.userData.wheels.visible=s.gear;jet.visible=view!==0;
  if(view===0){camera.position.set(s.x,s.y+1.38,s.z);camera.position.addScaledVector(front,14.4);let dir=front.clone().multiplyScalar(Math.cos(s.p-rad(10))).add(new T.Vector3(0,Math.sin(s.p-rad(10)),0));camera.up.set(Math.sin(s.r)*Math.cos(h),Math.cos(s.r),Math.sin(s.r)*Math.sin(h));camera.lookAt(camera.position.clone().add(dir))}
  else if(view===1){camera.up.set(0,1,0);camera.position.set(s.x,s.y+13,s.z);camera.position.addScaledVector(front,-45);camera.lookAt(jet.position.clone().addScaledVector(front,12))}
- else{camera.up.set(0,1,0);camera.position.set(s.x,s.y+7,s.z);camera.position.addScaledVector(right,36);camera.position.addScaledVector(front,-8);camera.lookAt(jet.position.clone().addScaledVector(front,6))}
+ else if(view===2){camera.up.set(0,1,0);camera.position.set(s.x,s.y+7,s.z);camera.position.addScaledVector(right,36);camera.position.addScaledVector(front,-8);camera.lookAt(jet.position.clone().addScaledVector(front,6))}
+ else{camera.up.set(0,0,-1);camera.position.set(s.x,s.y+(s.ground?108:85),s.z);camera.lookAt(jet.position)}
  sky.position.copy(camera.position);water.material.uniforms.time.value=t*.001;vehicles.forEach(({v,i})=>{let z=((t*.0025+i*145)%1330)-665;v.position.set(260+i%3*12,0,z);v.rotation.y=i%2?0:Math.PI});
- renderer.render(scene,camera);paintCockpit();const speed=Math.round(s.v*1.94384),alt=Math.max(0,Math.round((s.y-3.31)*3.28)),hdg=String(Math.round(deg(h))%360).padStart(3,'0');
- $('flightinfo').textContent='SPD  '+speed+' kt\nALT  '+alt+' ft\nHDG  '+hdg+'°\nV/S  '+Math.round(s.vs*197)+' ft/m\n'+(s.ground?'DI DARAT':'MENGUDARA');$('hudstrip').textContent=speed+' KT  •  '+alt+' FT  •  '+hdg+'°';$('message').textContent=paused&&started?'Penerbangan dijeda.':showMsg>0?msg:(s.ground?'Landasan 36 / 18 • Bandara Pesisir':'Penerbangan bebas • Bandara Pesisir');$('power').textContent=Math.round(s.thr*100)+'%';$('throttle').value=Math.round(s.thr*100)}
+ updateCruiseMap();renderer.render(scene,camera);paintCockpit();routeHud(t);const speed=Math.round(s.v*1.94384),alt=Math.max(0,Math.round((s.y-3.31)*3.28)),hdg=String(Math.round(deg(h))%360).padStart(3,'0');
+ $('flightinfo').textContent='SPD  '+speed+' kt\nALT  '+alt+' ft\nHDG  '+hdg+'°\nV/S  '+Math.round(s.vs*197)+' ft/m\n'+(s.ground?'DI DARAT':'MENGUDARA');$('hudstrip').textContent=speed+' KT  •  '+alt+' FT  •  '+hdg+'°';$('message').textContent=paused&&started?'Penerbangan dijeda.':showMsg>0?msg:(routeSession?(routeSession.phase==='cruise'?'Jelajah satelit • NASA Blue Marble':((routeSession.phase==='departure'?routeSession.from:routeSession.to)[0]+' • '+(routeSession.phase==='departure'?routeSession.from:routeSession.to)[1])):(s.ground?'Landasan 36 / 18 • Bandara Pesisir':'Penerbangan bebas • Bandara Pesisir'));$('power').textContent=Math.round(s.thr*100)+'%';$('throttle').value=Math.round(s.thr*100)}
 function loop(t){requestAnimationFrame(loop);const dt=clamp((t-last)/1000,0,.12);last=t;acc+=dt;while(acc>=1/60){sim(1/60);acc-=1/60}if(t-lastFrame<28)return;lastFrame=t;render(t)}
 document.querySelectorAll('[data-mission]').forEach(b=>b.addEventListener('click',()=>start(b.dataset.mission)));
 document.querySelectorAll('[data-hold]').forEach(b=>{const k=b.dataset.hold;b.addEventListener('pointerdown',e=>{e.preventDefault();held.add(k);b.setPointerCapture(e.pointerId);b.classList.add('on')});for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,()=>{held.delete(k);b.classList.remove('on')})});
 for(const id of ['gear','flaps','assist','brake','view'])$(id).addEventListener('click',()=>action(id));
 $('throttle').addEventListener('input',e=>{state.thr=Number(e.target.value)/100;$('power').textContent=e.target.value+'%'});
-$('weather').addEventListener('click',()=>setWeather((weather+1)%3));$('pause').addEventListener('click',togglePause);$('reset').addEventListener('click',()=>start(mission));
+$('weather').addEventListener('click',()=>setWeather((weather+1)%3));$('pause').addEventListener('click',togglePause);$('reset').addEventListener('click',()=>{if(routeSession){const r=R.route(routeSession.from,routeSession.to);beginRoute(r)}else start(mission)});
 $('home').addEventListener('click',()=>{paused=true;held.clear();keys.clear();$('overlay').hidden=false;$('resume').hidden=!started});$('resume').addEventListener('click',()=>{$('overlay').hidden=true;paused=false;$('pause').textContent='Jeda'});
 const km={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',a:'yawL',d:'yawR',w:'more',s:'less'};
 window.addEventListener('keydown',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;if(km[k]){e.preventDefault();keys.add(km[k])}else if(!e.repeat){const a={g:'gear',f:'flaps',b:'brake',c:'view'}[k];if(a)action(a);else if(k==='Escape')togglePause()}});
