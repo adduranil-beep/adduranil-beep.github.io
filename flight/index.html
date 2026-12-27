@@ -94,12 +94,213 @@ body[data-camera="0"] #camera-hint{top:calc(47% - 17px);bottom:auto}
 #camera-photo[hidden]{display:none!important}#camera-photo{font-size:10px;padding:4px 6px}body[data-camera="0"] #camera-tools{top:23%;bottom:auto}
 body[data-camera="0"] #camera-hint{top:calc(23% - 17px);bottom:auto}
 @media(orientation:portrait){body[data-camera="0"] #camera-tools{top:43.5%;bottom:auto}body[data-camera="0"] #camera-hint{top:calc(43.5% - 17px);bottom:auto}}
+/* Skyways flight deck: one restrained visual system shared by every panel. */
+:root{--ink:#0c1925;--surface:rgba(10,24,36,.92);--surface-soft:rgba(18,38,52,.91);--stroke:rgba(161,202,219,.26);--text:#eff6f9;--muted:#a1b7c8;--mint:#6ce1c2;--gold:#f4ce88;--radius:13px;--edge:12px;--header-top:max(8px,env(safe-area-inset-top))}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.01em;color:var(--text)}
+button{border:1px solid var(--stroke);border-radius:9px;background:linear-gradient(155deg,#263c4c,#152634);box-shadow:0 2px 4px #0002;color:var(--text);font-weight:650}
+button:active,button.on,button[aria-pressed=true]{background:linear-gradient(140deg,#1f6b60,#164d49);border-color:#75d8b896;color:#ddfff1}
+button:disabled{opacity:.42}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#top{top:var(--header-top);left:var(--edge);right:var(--edge);z-index:4;flex-wrap:nowrap;gap:10px}
+#brand{min-width:142px;position:relative;align-self:stretch;display:flex;gap:8px;align-items:center;padding:7px 12px 7px 9px;background:var(--surface);border:1px solid var(--stroke);box-shadow:0 4px 14px #03101b3b;border-radius:11px;letter-spacing:.13em;font-size:12px}
+#brand .brand-icon{width:27px;height:27px;display:grid;place-items:center;color:var(--mint);background:#254a4d;border-radius:7px;flex-shrink:0}
+#brand .brand-icon svg{width:20px;height:20px}#brand b{line-height:1.05;display:block}#brand small{font-size:8px;color:var(--muted);letter-spacing:.035em;margin-top:4px;white-space:nowrap}
+#actions{gap:5px;flex-wrap:nowrap;align-items:stretch}
+#actions button{font-size:11px;white-space:nowrap;min-height:36px;padding:7px 10px;background:var(--surface)}
+#actions #route-btn{color:#aff6e4;border-color:#73c7b16b}
+#actions #focus-toggle[aria-pressed=true]{background:#205c56}
+#message,#route-mission{z-index:2;top:58px;left:50%;right:auto;transform:translateX(-50%);width:max-content;max-width:45%;padding:8px 13px;background:var(--surface);border:1px solid var(--stroke);border-radius:10px;color:#deedf2;font-size:11px;line-height:1.35;box-shadow:0 5px 16px #06141e32}
+#route-mission{top:98px;font:600 10px system-ui,sans-serif;color:var(--mint);max-width:46%;margin:0}
+#flightinfo{top:58px;left:var(--edge);width:166px;max-width:25%;padding:7px;z-index:3;background:var(--surface);border:1px solid var(--stroke);border-radius:12px;box-shadow:0 5px 16px #07121d33;white-space:normal;font-family:system-ui,sans-serif;pointer-events:auto}
+.flight-metrics{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.metric{padding:7px 6px 6px;border:1px solid #9dbac322;border-radius:7px;background:#142c3bc4;min-width:0}
+.metric label{display:block;font-size:8px;letter-spacing:.095em;font-weight:680;color:var(--muted);white-space:nowrap}
+.metric strong{display:block;font-size:17px;line-height:1.2;font-weight:720;letter-spacing:-.035em;font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+.metric small{font-size:8px;color:#a3c3cb}
+#flight-status{display:flex;align-items:center;gap:5px;font-weight:700;font-size:9px;color:var(--mint);margin:6px 0 0;letter-spacing:.06em}
+#flight-status:before{content:"";width:6px;height:6px;border-radius:50%;background:#79e1c4;box-shadow:0 0 7px #79e1c455;flex:none}
+#flight-status.cloud:before{background:var(--gold)}#flight-status.cloud{color:var(--gold)}
+#info-toggle{font-size:9px;padding:4px 7px;background:#122637;min-height:25px;width:100%;margin-top:6px;text-align:left;display:flex;align-items:center;justify-content:space-between}
+#info-toggle:after{content:"⌄";font-size:12px}#info-toggle[aria-expanded=true]:after{content:"⌃"}
+#flight-detail{margin-top:6px;font-size:9px;color:#b4c9d5;white-space:pre-line;line-height:1.45;max-height:100px;overflow:auto}
+#hudstrip{display:none!important}#crosshair{border-color:#f4e5c777;color:#f4e5c7bb;opacity:.75}
+#nav-panel{top:58px;right:var(--edge);width:204px;border:1px solid var(--stroke);border-radius:12px;background:var(--surface);box-shadow:0 5px 16px #06141e33}
+.nav-head{display:flex;align-items:center;justify-content:space-between;background:#172d3c;padding:6px;gap:3px;flex-wrap:wrap;border-bottom:1px solid #88b8c32c;font-family:system-ui,sans-serif;font-size:9px}
+.nav-head strong{font-size:9px;color:#b9dddf;letter-spacing:.055em}
+.nav-head>div{display:flex;gap:3px}.nav-head button{padding:5px 7px;min-height:24px;font-size:10px;border-radius:6px}
+#nav-canvas{height:110px}.nav-read{padding:6px 7px 3px;gap:4px;font-size:9px;color:#d3e5ed}#nav-rwy{padding:0 7px 6px!important;font-size:9px!important}#nav-credit{padding:3px 6px;font-size:7px}
+#nav-panel.expanded{top:58px;right:4%;width:92%;height:calc(100% - 77px);z-index:6;border-color:#86c9ce77}
+#camera-hint{display:none}#camera-tools,body[data-camera="0"] #camera-tools,body:not([data-camera="0"]) #camera-tools{top:137px;bottom:auto;left:50%;max-width:48%;gap:4px;background:var(--surface);border:1px solid var(--stroke);padding:4px;border-radius:10px;box-shadow:0 4px 12px #03131f32;z-index:3}
+#camera-tools button{min-width:30px;min-height:31px;font-size:15px;padding:4px 7px;background:#223745}
+#camera-zoom-value{color:#d7f4e9;min-width:38px;font:650 11px system-ui,sans-serif}
+#camera-photo{font-size:10px;color:var(--mint)}
+body.focus-ui #nav-panel,body.focus-ui #flight-detail,body.focus-ui #info-toggle{display:none!important}
+body.focus-ui #flightinfo{background:#0a1828a8;box-shadow:none}
+#geo-credit{bottom:142px;background:#102538d9;color:#e0edf4;padding:5px 8px;border-radius:7px;font-size:8px;max-width:65%}
+/* Tactile flight modules are visually aligned, not piled over the instruments. */
+#controls{left:var(--edge);right:var(--edge);bottom:max(9px,env(safe-area-inset-bottom));grid-template-columns:118px minmax(210px,270px) 116px;gap:10px}
+.pilot-module,#center-buttons,.engine{padding:7px;gap:5px;border:1px solid var(--stroke);border-radius:14px;background:linear-gradient(150deg,#203745f5,#101e2bf7);box-shadow:0 6px 17px #030b1443,inset 0 1px 0 #c2e0df14}
+.module-title{height:16px;color:#b9cfd9;font-size:9px;letter-spacing:.075em}.module-title b{color:var(--mint);font-size:12px}
+.module-title button{border-radius:6px;min-height:21px;background:#1b3041}
+#ap-indicator{color:var(--mint);font-size:8px}
+.pilot-stick{border-color:#809ca466;background:radial-gradient(circle,#2a4858,#172c38 51%,#0b1822 70%,#68848a 75%,#243b49 78%);box-shadow:inset 0 4px 8px #08131e95}
+.pedal-strip button{border-radius:6px;height:28px;max-width:36px}
+#center-buttons .lever-switch{height:63px;background:linear-gradient(145deg,#172e3b,#0e202c);border:1px solid #8faab52e;border-radius:8px}
+#center-buttons .lever-switch.on{background:linear-gradient(145deg,#25574e,#183c39);border-color:#63c3aa65}
+.lever-switch span{font-size:8px;letter-spacing:.055em;color:#c9dde6}.lever-switch b{font-size:10px;color:#a5edc9}
+#center-buttons .system-row button{font:650 9px system-ui,sans-serif;min-height:32px;border-radius:7px}
+.thrust-quadrant{border-radius:9px;background:linear-gradient(90deg,#0f1e29,#182f3e,#0b1924);border-color:#7a9aa94a}
+.engine .row button{min-height:27px;border-radius:7px;font:650 10px system-ui,sans-serif}
+#flight-extra{bottom:158px;border:1px solid var(--stroke);border-radius:14px;background:linear-gradient(155deg,#213a4a,#0b1a28);padding:12px;box-shadow:0 12px 34px #06111a80;z-index:5}
+#flight-extra header{font-family:system-ui,sans-serif;letter-spacing:.07em;color:var(--mint);font-size:10px}
+.fcu-item{border:1px solid #8db4c12c;background:#132a38;border-radius:8px;padding:7px}
+.fcu-item label{font-size:9px;font-weight:650;color:var(--muted)}.fcu-item output{color:var(--gold);background:#071c28;border:1px solid #68818b33;border-radius:6px}
+#ap-toggle{font-family:system-ui,sans-serif;font-weight:650;min-height:31px;border-radius:7px}
+/* A spacious and consistent flight selection menu. */
+#overlay{padding:14px;background:linear-gradient(145deg,#04101bdd,#0c243793);touch-action:pan-y}
+#overlay .panel{max-height:calc(100dvh - 22px);width:min(720px,96vw);border-radius:22px;padding:22px;background:linear-gradient(145deg,#182f42f5,#0b1d2bf8);border:1px solid #8bb7cc55;box-shadow:0 22px 65px #0006;overflow:auto;touch-action:pan-y}
+.menu-header{display:flex;align-items:center;justify-content:space-between;gap:15px;padding-bottom:15px;border-bottom:1px solid #b4cbd52b;margin-bottom:15px}
+.menu-header .kicker{color:var(--mint);font:700 10px system-ui,sans-serif;letter-spacing:.20em}
+.menu-header h1{font-size:clamp(28px,5vw,43px);letter-spacing:-.045em;margin:5px 0 3px;font-weight:760;line-height:1.03}
+.menu-header p{font-size:13px;color:#b4c7d5;margin:6px 0 0;max-width:430px;line-height:1.45}
+.menu-emblem{width:77px;height:77px;border-radius:18px;display:grid;place-items:center;background:radial-gradient(circle at 20% 15%,#38766e,#1a3d50 70%);border:1px solid #9ae4d268;color:#b9fee7;flex-shrink:0}
+.menu-emblem svg{width:46px;height:46px}
+.menu-grid{display:grid;grid-template-columns:1fr 1.1fr;gap:15px;align-items:start}
+.section-caption{font-size:10px;font-weight:720;color:var(--mint);letter-spacing:.12em;margin:0 0 8px}
+.fleet-form{display:grid;grid-template-columns:1fr;gap:11px;padding:12px;border-radius:12px;border:1px solid #9bbac92e;background:#102535}
+.fleet-form label,.route-options label{font:650 10px system-ui,sans-serif;color:#a8c6d7;letter-spacing:.06em}
+.fleet-form select,.fleet-form input,.route-options input,.route-options select{border:1px solid #7899ae55;color:#eef9fd;background:#193346;border-radius:8px;min-height:36px;padding:8px;font-size:13px;margin-top:5px}
+#fleet-info{padding:9px 1px 0;color:#9dc0d0;font:11px system-ui,sans-serif;margin:0}
+#route-menu{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:12px 13px;margin:0 0 8px;border-radius:11px;background:linear-gradient(125deg,#237b71,#164e62);border:1px solid #83d9c162;box-shadow:0 5px 12px #061d2840;font-size:14px;font-weight:750}
+.route-menu-note{float:none;font-size:9px;color:#d9fff3;letter-spacing:.06em;text-align:right}
+.missions{display:grid;grid-template-columns:1fr;gap:7px}
+.missions button{display:grid;grid-template-columns:31px 1fr;align-items:center;gap:9px;min-height:51px;padding:9px 10px;text-align:left;font-size:13px;background:#162f3f;border-color:#9ab8c036;border-radius:10px}
+.missions button em{font-style:normal;font-size:10px;color:var(--mint);display:grid;place-items:center;width:29px;height:29px;border-radius:7px;border:1px solid #addcda36;background:#214655}
+.missions button b{display:block;font-weight:680}.missions button small{font-size:10px;color:#92b1c4;margin:3px 0 0;font-weight:450}
+#resume{min-height:41px;border-color:#7fdbb374;color:#d1ffee;background:#205e53}
+.menu-foot{padding-top:11px;border-top:1px solid #a6c3d52a;font:10px system-ui,sans-serif;color:#91afc0;line-height:1.5;margin:14px 0 0}
+/* Route planner and weather share card hierarchy, clear input labels and sticky actions. */
+#route-panel{background:linear-gradient(155deg,#102638,#081722);padding:12px;gap:9px}
+.route-head{padding:4px 4px 9px;border-bottom:1px solid var(--stroke);align-items:center}
+.route-head h2{font-size:25px;font-weight:730;letter-spacing:-.035em}.route-head small{color:var(--muted)}.route-head a{color:#a2d9df}
+.route-head button{min-height:34px}.route-body{grid-template-columns:minmax(236px,30%) minmax(0,1fr);gap:9px}
+.route-options{padding:11px;border-radius:12px;border:1px solid var(--stroke);background:#132a3b;gap:8px}
+.route-presets button{background:#203e50;border-radius:7px;padding:6px;font-size:10px;text-align:center}
+.route-map-wrap{border-radius:12px;border-color:#9cc8d23e;background:#0d2539}
+.route-map-tools{top:9px;left:9px;gap:4px}.route-map-tools button{background:#102535eb;min-height:30px;border-radius:7px;padding:6px 9px}
+.route-foot{border-radius:12px;padding:10px;background:#152d3f;border:1px solid var(--stroke);gap:8px}
+.route-foot span{font-weight:620;font-size:12px;color:#c9e7ee}
+.route-foot button{min-height:37px;background:#207466;border-color:#87dbc066;color:#ecfff8;border-radius:8px;font-weight:720}
+.route-foot #route-free{background:#25465b}
+#weather-panel{background:linear-gradient(145deg,#061624ed,#143143a8);padding:14px}
+.weather-card{width:min(640px,96vw);max-height:calc(100dvh - 24px);overflow:auto;touch-action:pan-y;background:linear-gradient(155deg,#19384b,#102534);border:1px solid #a0c3d14d;border-radius:20px;padding:20px;box-shadow:0 20px 55px #030f194f}
+.weather-card h2{font-size:25px;font-weight:740;letter-spacing:-.04em}.weather-card header button{min-height:34px}
+.weather-kicker,.weather-manual-title{color:var(--mint);font:700 10px system-ui,sans-serif;letter-spacing:.12em}
+.weather-card #weather-data{margin:12px 0 7px;padding:12px;border:1px solid #94c3d23a;background:#102938;border-radius:11px;line-height:1.55;font-size:15px;color:#e2f7fa;font-weight:650}
+.weather-card #weather-source{color:#a3bac8;font-size:11px;line-height:1.45}
+.weather-live-actions button{min-height:39px;background:#28505b;color:#e2f2f3;font-size:12px}
+.weather-manual{gap:7px;grid-template-columns:repeat(4,1fr);margin:8px 0}
+.weather-manual button{min-height:39px;padding:7px;font-size:11px;text-align:center;background:#193849}
+.weather-card small{color:#93b4c7;line-height:1.45}
+@media(orientation:portrait){
+ :root{--edge:8px}
+ #top{display:flex;flex-direction:column;align-items:stretch;gap:5px}
+ #brand{align-self:stretch;min-width:0;min-height:36px;padding:5px 8px;gap:7px}#brand .brand-icon{width:24px;height:24px}#brand .brand-icon svg{width:18px;height:18px}#brand>div:last-child{display:flex;align-items:center;justify-content:space-between;flex:1}#brand small{margin:0;font-size:9px}
+ #actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+ #actions button{min-height:30px;white-space:nowrap;padding:5px 4px;font-size:10px;overflow:hidden;text-overflow:ellipsis}
+ #flightinfo{top:calc(var(--header-top) + 112px);left:var(--edge);right:var(--edge);width:auto;max-width:none;padding:5px}
+ .flight-metrics{grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}.metric{padding:5px 7px}.metric strong{font-size:17px}.metric small{font-size:8px}
+ #flight-status{margin:6px 5px 1px;font-size:9px;display:inline-flex}
+ #info-toggle{float:right;width:auto;min-height:20px;margin:4px 3px 0;padding:3px 7px;gap:8px}
+ #flight-detail{clear:both}
+ #message{top:calc(var(--header-top) + 213px);max-width:calc(100% - 16px);font-size:10px;padding:6px 10px;max-height:42px;overflow:hidden;z-index:2}
+ #route-mission{top:calc(var(--header-top) + 260px);max-width:96%;font-size:9px;padding:5px 9px}
+ #camera-tools,body[data-camera="0"] #camera-tools,body:not([data-camera="0"]) #camera-tools{top:auto;left:var(--edge);bottom:161px;transform:none;max-width:calc(100% - 16px);gap:3px;padding:4px}
+ #camera-tools button{min-width:29px;min-height:30px;font-size:14px}
+ #nav-panel{top:calc(var(--header-top) + 290px);right:var(--edge);width:152px}#nav-canvas{height:82px}
+ .nav-head{padding:5px}.nav-head button{min-height:23px;padding:3px 6px}.nav-read{font-size:8px;padding:4px}#nav-rwy{font-size:8px!important}
+ #nav-panel.expanded{top:calc(var(--header-top) + 112px);right:var(--edge);width:calc(100% - 16px);height:calc(100% - 135px);z-index:6}
+ #geo-credit{bottom:207px;max-width:94%;font-size:7px}
+ #controls{grid-template-columns:86px minmax(132px,1fr) 84px;gap:5px;left:var(--edge);right:var(--edge);bottom:max(9px,env(safe-area-inset-bottom))}
+ .pilot-module,#center-buttons,.engine{padding:5px;gap:4px;border-radius:11px}
+ .pilot-stick{width:68px;height:68px}.module-title{font-size:8px;letter-spacing:0}
+ #center-buttons .lever-switch{height:57px}.lever-switch span{font-size:7px}.lever-switch b{font-size:9px}
+ #center-buttons .system-row button{font-size:8px;min-height:30px;padding:4px 1px}
+ .engine .row button{font-size:9px;min-height:25px}
+ .thrust-quadrant{height:70px}.thrust-quadrant input{height:61px}.thrust-scale{height:60px}
+ #flight-extra{bottom:164px;z-index:5;width:calc(100% - 20px)}
+ #overlay .panel{padding:18px;max-height:calc(100dvh - 22px)}.menu-header{padding-bottom:13px;margin-bottom:13px;gap:10px}.menu-header h1{font-size:31px}.menu-header p{font-size:12px}
+ .menu-emblem{width:58px;height:58px;border-radius:14px}.menu-emblem svg{width:35px;height:35px}
+ .menu-grid{grid-template-columns:1fr;gap:12px}
+ .fleet-form{grid-template-columns:1fr 1fr;gap:7px;padding:9px}
+ .fleet-form label{font-size:9px;letter-spacing:0}.fleet-form select,.fleet-form input{min-height:34px;padding:6px;font-size:12px}
+ #fleet-info{font-size:10px;line-height:1.4}.missions button{min-height:47px;padding:8px}
+ #route-panel{padding:9px}.route-body{display:flex;flex-direction:column;min-height:0;overflow:visible}.route-head h2{font-size:19px}.route-head small{font-size:10px}.route-options{display:grid;grid-template-columns:1fr 1fr;gap:6px;overflow:visible}.route-options input,.route-options select{font-size:11px;padding:5px;min-height:31px}
+ .route-options>small{grid-column:1/-1}
+ .route-map-wrap{min-height:270px;flex:1 0 270px}.route-map-wrap canvas{min-height:270px;height:270px}.route-foot{flex-wrap:wrap;position:sticky;bottom:0;padding:8px}.route-foot span{flex-basis:100%;font-size:11px}.route-foot button{flex:1;min-height:35px;font-size:11px}
+ .weather-card{padding:15px}.weather-card h2{font-size:21px}.weather-manual{grid-template-columns:repeat(3,1fr)}
+}
+@media(max-height:440px) and (orientation:landscape){
+ :root{--edge:7px;--header-top:max(5px,env(safe-area-inset-top))}
+ #brand{min-width:125px;padding:4px 7px;gap:6px}#brand .brand-icon{width:23px;height:23px}#brand .brand-icon svg{width:16px;height:16px}
+ #actions{gap:4px}#actions button{font-size:10px;padding:5px 8px;min-height:30px}
+ #flightinfo{top:47px;width:148px;padding:5px;max-width:23%}.metric{padding:4px 5px}.metric strong{font-size:15px}.metric label{font-size:7px}.metric small{font-size:7px}#flight-status{font-size:8px;margin-top:5px}
+ #message{top:47px;font-size:10px;padding:5px 9px;max-width:49%}#route-mission{top:78px;font-size:9px;padding:4px 8px;max-width:49%}
+ #camera-tools,body[data-camera="0"] #camera-tools,body:not([data-camera="0"]) #camera-tools{top:105px;bottom:auto}.camera-tools button,#camera-tools button{min-height:26px;font-size:13px;padding:2px 6px}
+ #nav-panel{top:47px;width:182px}#nav-canvas{height:74px}.nav-head{padding:4px}.nav-head button{min-height:22px;padding:3px 5px}.nav-read{font-size:8px}
+ #nav-panel.expanded{top:45px;height:calc(100% - 55px)}
+ #controls{grid-template-columns:100px minmax(190px,250px) 100px;gap:6px;bottom:6px}.pilot-module,#center-buttons,.engine{padding:4px;gap:3px;border-radius:10px}.pilot-stick{width:58px;height:58px}.pedal-strip button{height:22px}
+ #center-buttons .lever-switch{height:48px}.module-title{height:15px;font-size:8px}#center-buttons .system-row button{min-height:25px;font-size:8px}
+ .thrust-quadrant{height:60px}.thrust-quadrant input{height:50px}.thrust-scale{height:49px}.engine .row button{min-height:21px;font-size:9px}
+ #flight-extra{bottom:121px;padding:9px}#geo-credit{bottom:121px;font-size:7px}
+ #overlay .panel{padding:13px 16px;max-height:calc(100dvh - 16px)}.menu-header{padding-bottom:8px;margin-bottom:8px}.menu-header h1{font-size:27px}.menu-header p{font-size:11px;margin:3px 0 0}.menu-emblem{width:50px;height:50px;border-radius:12px}.menu-emblem svg{width:30px;height:30px}
+ .menu-grid{gap:10px}.section-caption{margin:0 0 5px;font-size:9px}.fleet-form{padding:8px;gap:6px}.fleet-form input,.fleet-form select{min-height:28px;height:28px;font-size:11px;margin-top:3px}
+ #fleet-info{font-size:10px;padding-top:5px}
+ #route-menu{font-size:12px;padding:7px 9px;margin-bottom:5px}.route-menu-note{font-size:8px}
+ .missions{gap:4px}.missions button{min-height:35px;padding:5px 7px;font-size:11px;grid-template-columns:24px 1fr;gap:6px}.missions button em{width:23px;height:23px;font-size:9px}.missions button small{font-size:9px;margin:1px 0 0}
+ .menu-foot{margin:7px 0 0;padding-top:6px;font-size:9px}
+ #route-panel{padding:6px;gap:5px}.route-head{padding:2px 3px 5px}.route-head h2{font-size:18px}.route-head button{min-height:27px;font-size:10px}
+ .route-options{padding:7px;gap:4px}.route-options input,.route-options select{min-height:24px;height:24px;padding:3px;font-size:11px;margin-top:2px}
+ .route-presets button{font-size:9px;padding:3px}.route-foot{padding:6px;gap:5px}.route-foot button{min-height:31px;font-size:11px}
+ .weather-card{padding:12px}.weather-card h2{font-size:21px}.weather-card #weather-data{font-size:13px;padding:8px;margin:8px 0 5px}.weather-live-actions{margin-bottom:8px}.weather-live-actions button{min-height:31px}.weather-manual button{min-height:30px;padding:4px}
+}
+@media(max-width:350px) and (orientation:portrait){#controls{grid-template-columns:75px minmax(116px,1fr) 75px;gap:3px}.pilot-stick{width:60px;height:60px}.pilot-module,#center-buttons,.engine{padding:4px}.module-title{font-size:7px}#center-buttons .system-row button{font-size:7px}.lever-switch span{font-size:7px}.metric strong{font-size:15px}.fleet-form{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+
+/* Keep status cards clear of the flight instruments and safe-area margins. */
+#overlay .panel{width:min(720px,100%)}
+.metric{line-height:1.1}.metric strong{line-height:1.13}.metric small{display:block;line-height:1.05;margin-top:2px}
+.weather-manual button.on{background:#28665b;border-color:#72d0bc;color:#e6fff6}
+@media(orientation:portrait){
+ #flightinfo{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px;padding:5px}
+ .flight-metrics{grid-column:1/-1}.metric{padding:5px 6px}
+ #flight-status{margin:2px 5px;line-height:1.1}
+ #info-toggle{float:none;margin:0 3px;line-height:1.1;min-height:23px}
+ #flight-detail{grid-column:1/-1;margin:0 5px 4px}
+ #nav-canvas{height:60px}.nav-head strong{font-size:8px}
+ #nav-panel.expanded #nav-canvas{height:0}
+}
+@media(max-height:440px) and (orientation:landscape){
+ .metric{padding:3px 5px}.metric strong{font-size:15px;line-height:1.05}
+ #flight-status{line-height:1.1}#info-toggle{min-height:22px;margin-top:4px}
+ #nav-canvas{height:60px}.nav-read{line-height:1.12}
+ #nav-panel.expanded #nav-canvas{height:0}
+ #message{max-height:34px;overflow:hidden}#route-mission{top:83px}
+ #camera-tools,body[data-camera="0"] #camera-tools,body:not([data-camera="0"]) #camera-tools{top:111px}
+}
+@media(orientation:portrait) and (max-height:680px){
+ #nav-panel:not(.expanded) #nav-canvas,#nav-panel:not(.expanded) .nav-read,#nav-panel:not(.expanded) #nav-rwy,#nav-panel:not(.expanded) #nav-credit{display:none}
+ #nav-panel:not(.expanded) .nav-head{padding:5px}#nav-panel:not(.expanded) #nav-minus,#nav-panel:not(.expanded) #nav-plus{display:none}
+}
+
 </style>
 </head>
 <body>
 <canvas id="scene" aria-label="Dunia penerbangan 3D"></canvas><canvas id="weatherfx" aria-hidden="true"></canvas><canvas id="cockpit" aria-label="Instrumen kokpit"></canvas>
-<div id="top"><div id="brand">SKYWAYS <small>SOFIA &amp; ALI • <span id="aircraft-label">A320</span></small></div><div id="actions"><button id="route-btn">PETA / RUTE</button><button id="view">Kamera: Kokpit</button><button id="weather">Cuaca: memuat…</button><button id="pause">Jeda</button><button id="home">Menu</button></div></div>
-<div id="message" role="status">Pilih misi penerbangan.</div><div id="route-mission" hidden></div><div id="flightinfo"></div><div id="crosshair">+</div><div id="hudstrip"></div>
+<div id="top"><div id="brand"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3L18.5 13L29 21L28 24L18 20L18 26L21.5 29L20 30L16 28L12 30L10.5 29L14 26L14 20L4 24L3 21L13.5 13Z" fill="currentColor"/><path d="M16 7V22" stroke="#17394a" stroke-linecap="round" stroke-width="1.3"/></svg></span><div><b>SKYWAYS</b><small>SOFIA &amp; ALI · <span id="aircraft-label">A320</span></small></div></div><div id="actions"><button id="route-btn">PETA / RUTE</button><button id="view">Kamera: Kokpit</button><button id="weather">Cuaca: memuat…</button><button id="pause">Jeda</button><button id="focus-toggle" aria-pressed="false" title="Sembunyikan peta dan rincian untuk fokus terbang">Fokus</button><button id="home">Menu</button></div></div>
+<div id="message" role="status">Pilih misi penerbangan.</div><div id="route-mission" hidden></div><div id="flightinfo" role="group" aria-label="Informasi penerbangan">
+<div class="flight-metrics"><div class="metric"><label>KECEPATAN</label><strong id="metric-speed">0</strong><small>KT</small></div><div class="metric"><label>ALTITUDE</label><strong id="metric-alt">0</strong><small>FT</small></div><div class="metric"><label>HEADING</label><strong id="metric-hdg">000°</strong><small>TRUE</small></div><div class="metric"><label>VERTIKAL</label><strong id="metric-vs">0</strong><small>FT/M</small></div></div>
+<div id="flight-status">DI DARAT</div><button id="info-toggle" aria-expanded="false" aria-controls="flight-detail">Detail</button><div id="flight-detail" hidden></div></div><div id="crosshair">+</div><div id="hudstrip"></div>
 <aside id="nav-panel" hidden aria-label="Peta navigasi aktif">
   <div class="nav-head"><strong>PETA NAV • <span id="nav-source">NASA</span></strong><div><button id="nav-minus" aria-label="Perkecil">−</button><button id="nav-plus" aria-label="Perbesar">+</button><button id="nav-full">Perbesar</button></div></div>
   <canvas id="nav-canvas" aria-label="Posisi pesawat, arah heading dan lintasan"></canvas>
@@ -144,8 +345,8 @@ body[data-camera="0"] #camera-hint{top:calc(23% - 17px);bottom:auto}
  </div>
  <button id="ap-toggle">AP SIM • OFF</button><small id="ap-status">Penahan arah dan tinggi untuk permainan terbang bebas. Tidak digunakan untuk operasi pesawat nyata.</small>
 </section>
-<div id="overlay"><div class="panel"><div class="kicker">FLIGHT SIMULATOR • 01</div><h1>Selamat datang, Kapten!</h1><p>Jet penumpang dua mesin, terminal pesisir, landasan, kota dan pegunungan. Pilih misi, lalu kendalikan pesawat sendiri.</p><div class="fleet-form"><label>PESAWAT KOMERSIAL<select id="fleet-select" aria-label="Pilihan pesawat komersial"><option value="A220">Airbus A220</option><option value="A320" selected>Airbus A320</option><option value="A321">Airbus A321</option><option value="B737-800">Boeing 737-800</option><option value="B737-MAX">Boeing 737 MAX</option><option value="A330">Airbus A330</option><option value="B787">Boeing 787</option><option value="A350">Airbus A350</option><option value="B777">Boeing 777</option><option value="B747">Boeing 747</option><option value="A380">Airbus A380</option></select></label><label>BANDARA LATIHAN / BEBAS<input id="practice-search" type="search" placeholder="Cari kota atau IATA"><select id="practice-airport" aria-label="Bandara latihan"></select></label></div><div id="fleet-info" class="note">Pilih tipe pesawat sebelum mulai.</div>
-<button id="route-menu">Penerbangan antar kota <span class="route-menu-note">PETA SATELIT • DUNIA</span></button><div class="missions"><button data-mission="takeoff">01 • Lepas landas<small>Mulai di landasan</small></button><button data-mission="landing">02 • Pendaratan<small>Mulai di udara menuju landasan</small></button><button data-mission="free">03 • Terbang bebas<small>Peta aktif dan arah geografis</small></button></div><button id="resume" hidden>Lanjutkan terbang</button><div class="note">HP: tombol arah, tarik THRUST, roda, flap &amp; rem. PC: panah, W/S daya, A/D kemudi, G roda, F flap, B rem, C kamera.<br>Simulator hiburan, bukan replika bersertifikasi atau instruksi terbang nyata.</div></div></div>
+<div id="overlay"><div class="panel"><div class="menu-header"><div><div class="kicker">SOFIA &amp; ALI • FLIGHT SIMULATOR</div><h1>Selamat datang, Kapten.</h1><p>Pilih pesawat komersial, jelajahi dunia, dan nikmati penerbangan dengan cuaca serta peta geografis.</p></div><div class="menu-emblem"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3L18.5 13L29 21L28 24L18 20L18 26L21.5 29L20 30L16 28L12 30L10.5 29L14 26L14 20L4 24L3 21L13.5 13Z" fill="currentColor"/><path d="M16 7V22" stroke="#17394a" stroke-linecap="round" stroke-width="1.3"/></svg></div></div><div class="menu-grid"><div><div class="section-caption">01 &nbsp; PERSIAPAN</div><div class="fleet-form"><label>PESAWAT KOMERSIAL<select id="fleet-select" aria-label="Pilihan pesawat komersial"><option value="A220">Airbus A220</option><option value="A320" selected>Airbus A320</option><option value="A321">Airbus A321</option><option value="B737-800">Boeing 737-800</option><option value="B737-MAX">Boeing 737 MAX</option><option value="A330">Airbus A330</option><option value="B787">Boeing 787</option><option value="A350">Airbus A350</option><option value="B777">Boeing 777</option><option value="B747">Boeing 747</option><option value="A380">Airbus A380</option></select></label><label>BANDARA LATIHAN / BEBAS<input id="practice-search" type="search" placeholder="Cari kota atau IATA"><select id="practice-airport" aria-label="Bandara latihan"></select></label></div><div id="fleet-info" class="note">Pilih tipe pesawat sebelum mulai.</div></div><div><div class="section-caption">02 &nbsp; PILIH PENERBANGAN</div>
+<button id="route-menu">Penerbangan antar kota <span class="route-menu-note">PETA SATELIT • DUNIA</span></button><div class="missions"><button data-mission="takeoff"><em>01</em><span><b>Lepas landas</b><small>Mulai di runway</small></span></button><button data-mission="landing"><em>02</em><span><b>Pendaratan</b><small>Pendekatan menuju runway</small></span></button><button data-mission="free"><em>03</em><span><b>Terbang bebas</b><small>Pemandangan dan navigasi geografis</small></span></button></div></div></div><button id="resume" hidden>Lanjutkan terbang</button><div class="menu-foot">HP: tombol arah, tarik THRUST, roda, flap &amp; rem. PC: panah, W/S daya, A/D kemudi, G roda, F flap, B rem, C kamera.<br>Simulator hiburan, bukan replika bersertifikasi atau instruksi terbang nyata.</div></div></div>
 <section id="weather-panel" hidden aria-label="Cuaca terkini">
   <div class="weather-card"><header><div><div class="weather-kicker">SKYWAYS • CUACA LOKASI</div><h2 id="weather-location">Cuaca bandara</h2></div><button id="weather-close">Tutup</button></header>
     <div id="weather-data">Menunggu cuaca terkini…</div><p id="weather-source">Mengambil data sumber cuaca.</p>

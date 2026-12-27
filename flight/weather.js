@@ -50,6 +50,7 @@
  function info(d,loc,status){
    const L=$('weather-location'),S=$('weather-data'),P=$('weather-source');if(!L||!S||!P)return;
    L.textContent=loc?loc.label:'Lokasi latihan';
+   document.querySelectorAll('[data-weather]').forEach(b=>{const sel=b.dataset.weather===mode;b.classList.toggle('on',sel);b.setAttribute('aria-pressed',String(sel))});$('weather-live').setAttribute('aria-pressed',String(mode==='live'));
    if(!d){$('weather').textContent='Cuaca: '+(status==='loading'?'memuat…':'offline');S.textContent=status==='loading'?'Mengambil kondisi terbaru…':'Data aktual tidak tersedia. Pilih kondisi simulasi manual atau coba lagi.';P.textContent='Sumber tidak tersambung; pemandangan fallback bukan cuaca aktual.';return}
    const title=mode==='live'?description(d.code):({clear:'Cerah',scattered:'Awan sebagian',cloud:'Berawan',rain:'Hujan',fog:'Kabut',evening:'Senja',night:'Malam'}[mode]||description(d.code));$('weather').textContent='Cuaca: '+(mode==='live'?title:('Manual '+title));
    S.textContent=title+' • '+(d.temp==null?'—':Math.round(d.temp)+'°C')+' • Awan '+Math.round(d.cloud)+'% • Angin '+Math.round(d.wind)+' kt '+Math.round(d.windDir)+'° • Jarak pandang '+(d.vis/1000).toFixed(1)+' km';

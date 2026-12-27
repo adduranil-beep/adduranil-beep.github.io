@@ -58,3 +58,5 @@ Versi 3.2.1 (versionCode 25): kamera CITRA menyesuaikan lebar pandangan HP tegak
 Versi 3.3 (versionCode 26): model 3D seluruh sebelas pesawat disempurnakan; hidung dan badan lebih halus, lapisan kulit/fin/sayap, fan mesin dan permukaan kendali bergerak. Model tetap ilustrasi game, tidak mengubah izin atau fisika.
 
 Versi 3.4 (versionCode 27): awan bervolume 3D dekat pesawat dengan batas lima volume ray-march, lapisan jauh ringan, pergeseran berdasarkan angin, kabut transisi masuk/keluar awan dan langit sesuai altitudo. Tidak ada izin tambahan atau perubahan mekanika penerbangan.
+
+Versi 3.5 (versionCode 28): antarmuka Skyways lebih rapi dengan kartu instrumen, panel rute/cuaca/menu konsisten, mode Fokus, detail sumber yang dapat dibuka, dan kendali lebih kompak. Data dan mekanika penerbangan tetap.
