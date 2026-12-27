@@ -56,3 +56,5 @@ Versi 3.2 (versionCode 24): kamera Bawah dengan mode CITRA (pandangan ke tanah, 
 Versi 3.2.1 (versionCode 25): kamera CITRA menyesuaikan lebar pandangan HP tegak/mendatar, memilih cakupan foto yang sesuai zoom dan sudut; kamera virtual tidak mengubah posisi/ketinggian pesawat.
 
 Versi 3.3 (versionCode 26): model 3D seluruh sebelas pesawat disempurnakan; hidung dan badan lebih halus, lapisan kulit/fin/sayap, fan mesin dan permukaan kendali bergerak. Model tetap ilustrasi game, tidak mengubah izin atau fisika.
+
+Versi 3.4 (versionCode 27): awan bervolume 3D dekat pesawat dengan batas lima volume ray-march, lapisan jauh ringan, pergeseran berdasarkan angin, kabut transisi masuk/keluar awan dan langit sesuai altitudo. Tidak ada izin tambahan atau perubahan mekanika penerbangan.
