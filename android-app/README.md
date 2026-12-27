@@ -50,3 +50,5 @@ Versi 3.0 (versionCode 21): kontur geografis 3D dari DEM Mapzen Terrain Tiles (A
 Versi 3.0.1 (versionCode 22): label sumber elevasi diperbarui pada setiap frame HUD; kontur dan aset lain tetap sama.
 
 Versi 3.1 (versionCode 23): permukaan DEM memakai tekstur hutan, batu, rumput, petak lahan, perairan dan citra Sentinel-2 historis yang diproyeksikan langsung pada geometri lokal dan regional. Mode offline memakai tekstur ilustrasi dan warna NASA; tidak ada izin tambahan.
+
+Versi 3.2 (versionCode 24): kamera Bawah dengan mode CITRA (pandangan ke tanah, utara di atas dan zoom) atau 3D (pesawat/model ilustrasi). Detail citra dinamis .035/.06/.12 derajat dan regional .48 mengikuti posisi permainan ketika terbang bebas dan jelajah. Hanya endpoint WMS yang sudah diizinkan, ukuran respons tetap dibatasi, tanpa GPS atau izin baru.

@@ -91,7 +91,7 @@ body[data-camera="0"] #camera-hint{top:calc(47% - 17px);bottom:auto}
 @media(max-height:440px) and (orientation:landscape){#controls{grid-template-columns:105px minmax(200px,260px) 105px;bottom:5px}.pilot-stick{height:64px;width:64px}.pilot-module,#center-buttons,.engine{padding:4px;gap:3px}.pedal-strip button{height:20px}.thrust-quadrant{height:65px}.thrust-quadrant input{height:55px}.thrust-scale{height:54px}#center-buttons .lever-switch{height:52px}#center-buttons .system-row button{min-height:24px}#flight-extra{bottom:133px}body:not([data-camera="0"]) #camera-tools{bottom:135px}body:not([data-camera="0"]) #camera-hint{bottom:168px}}
 
 /* The camera bar lives in the windshield area; it must not cover the FCU instruments. */
-body[data-camera="0"] #camera-tools{top:23%;bottom:auto}
+#camera-photo[hidden]{display:none!important}#camera-photo{font-size:10px;padding:4px 6px}body[data-camera="0"] #camera-tools{top:23%;bottom:auto}
 body[data-camera="0"] #camera-hint{top:calc(23% - 17px);bottom:auto}
 @media(orientation:portrait){body[data-camera="0"] #camera-tools{top:43.5%;bottom:auto}body[data-camera="0"] #camera-hint{top:calc(43.5% - 17px);bottom:auto}}
 </style>
@@ -109,7 +109,7 @@ body[data-camera="0"] #camera-hint{top:calc(23% - 17px);bottom:auto}
 <div id="geo-credit" hidden><a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless – s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)</a></div>
 <div id="camera-hint">Geser untuk putar · cubit untuk zoom</div>
 <div id="camera-tools" aria-label="Atur pandangan kamera">
-<button id="camera-left" aria-label="Putar kamera ke kiri">↶</button><button id="camera-minus" aria-label="Perkecil kamera">−</button><span id="camera-zoom-value" aria-live="polite">1.0×</span><button id="camera-plus" aria-label="Perbesar kamera">+</button><button id="camera-right" aria-label="Putar kamera ke kanan">↷</button><button id="camera-reset" aria-label="Reset kamera">◎</button>
+<button id="camera-left" aria-label="Putar kamera ke kiri">↶</button><button id="camera-minus" aria-label="Perkecil kamera">−</button><span id="camera-zoom-value" aria-live="polite">1.0×</span><button id="camera-plus" aria-label="Perbesar kamera">+</button><button id="camera-right" aria-label="Putar kamera ke kanan">↷</button><button id="camera-reset" aria-label="Reset kamera">◎</button><button id="camera-photo" hidden aria-label="Ganti pandangan bawah citra atau tiga dimensi" aria-pressed="true">CITRA</button>
 </div><div id="controls" aria-label="Kendali jet">
  <div class="pilot-module">
   <div class="module-title"><span id="pilot-type">SIDE-STICK</span><button id="control-mode" aria-label="Ganti ke tombol arah">↔</button></div>
