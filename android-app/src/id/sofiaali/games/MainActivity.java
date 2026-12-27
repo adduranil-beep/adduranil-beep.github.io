@@ -138,9 +138,10 @@ public final class MainActivity extends Activity {
         scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
         add(content,label("✦  PETUALANGAN KELUARGA  ✦",12,0xffffd98e,Typeface.BOLD),0);
         add(content,label("Sofia & Ali",36,0xfffff3d1,Typeface.BOLD),8);
-        add(content,label("Dua dunia, satu petualangan!",17,0xffe0eafa,Typeface.NORMAL),4);
+        add(content,label("Tiga dunia, satu petualangan!",17,0xffe0eafa,Typeface.NORMAL),4);
         add(content,card("🌟  Petualangan Super\n30 level • platformer",0xff265b8c,new View.OnClickListener(){public void onClick(View v){launch(ORIGIN+"/");}}),20);
         add(content,card("⚔  Legenda Kakak & Adik\n20 level • RPG",0xff7350a2,new View.OnClickListener(){public void onClick(View v){launch(ORIGIN+"/legenda/");}}),12);
+        add(content,card("✈  Skyways — Simulator Penerbangan\nJet penumpang • kokpit 3D",0xff286989,new View.OnClickListener(){public void onClick(View v){launch(ORIGIN+"/flight/");}}),12);
         add(content,label("Main sendiri tanpa internet. Progres tersimpan di aplikasi ini.",13,0xffd2e3ff,Typeface.NORMAL),14);
         add(content,card("🌐  Buka versi web online",0xff3a776d,new View.OnClickListener(){public void onClick(View v){openOnline();}}),12);
         add(content,label("Versi web membuka browser, bukan ruang permainan offline.",12,0xffd2e3ff,Typeface.NORMAL),6);
@@ -158,6 +159,8 @@ public final class MainActivity extends Activity {
         if (!local(uri)) return null;
         String path = uri.getPath(); if(path==null || path.isEmpty() || path.equals("/")) return "web/index.html";
         if(path.equals("/legenda")||path.equals("/legenda/")) return "web/legenda/index.html";
+        if(path.equals("/flight")||path.equals("/flight/")) return "web/flight/index.html";
+        if(path.equals("/flight/index.html")||path.equals("/flight/flight.js")) return "web"+path;
         if (path.equals("/index.html") || path.equals("/legenda/index.html") ||
             path.equals("/legenda/three.min.js") || path.equals("/tumbuhlah.mp3")) return "web"+path;
         if(path.matches("/alb/n(?:0[1-9]|1[0-7])\\.webp")) return "web"+path;

@@ -1,6 +1,6 @@
 # Sofia & Ali Android (edisi offline)
 
-Satu APK dengan menu dua game. Platformer 30 level dan RPG 20 level dikemas dari checkout GitHub yang sama; file game web di root tidak diubah. Pemain dapat berpindah lewat portal atau tombol kembali, dan simpanan localStorage memakai origin lokal tetap. Simpanan dari browser bukan dimigrasikan ke APK. Multiplayer publik tersedia melalui pilihan web online di browser; APK offline tidak memiliki izin internet/mikrofon atau jembatan JavaScript.
+Satu APK dengan menu tiga game. Platformer 30 level dan RPG 20 level dikemas dari checkout GitHub yang sama; file game web di root tidak diubah. Pemain dapat berpindah lewat portal atau tombol kembali, dan simpanan localStorage memakai origin lokal tetap. Simpanan dari browser bukan dimigrasikan ke APK. Multiplayer publik tersedia melalui pilihan web online di browser; APK offline tidak memiliki izin internet/mikrofon atau jembatan JavaScript.
 
 - Paket: `id.sofiaali.games`, min Android 7 / API 24, target API 35.
 - `prepare_assets.py` hanya menyesuaikan navigasi portal dan sumber Three.js lokal dari aset repo; foto, simpanan dan gameplay tidak diubah. Edisi 1.1 mengompresi audio asli milik proyek menjadi 64 kbps agar paket lebih kecil, tanpa mengubah lagu di web.
@@ -28,3 +28,5 @@ Versi 1.9 (versionCode 10): peningkatan visual seluruh petualangan Platformer da
 Versi 2.0 (versionCode 11): karakter manusia dan hewan memiliki bentuk, detail material, serta rig animasi lebih natural di Platformer dan Legenda RPG. Mekanisme, data simpanan, foto dan audio tetap sama.
 
 Versi 2.1 (versionCode 12): detail bentuk, tekstur, dan animasi musuh serta guardian kedua game diperbarui. Mekanisme, data simpanan, foto dan audio asli tetap sama.
+
+Versi 2.2 (versionCode 13): Skyways, simulator jet penumpang 3D offline, tersedia lewat menu launcher. Platformer dan RPG tidak diubah.
