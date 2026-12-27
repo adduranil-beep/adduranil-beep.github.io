@@ -8,7 +8,7 @@ function setup(route=false){
  const routeSession=route?{phase:'cruise',lat:-6.3,lon:110.4,progress:.4}:null;
  let syncCalls=0,routeCleared=false,weatherCalls=0,cruiseCalls=0,msg='';
  const c={state,routeSession,started:true,paused:false,mission:route?'takeoff':'free',freeGeo:null,freeSector:false,
-  R:{setFlight:r=>{assert.equal(r,null);routeCleared=true}},WX:{locationChanged:()=>weatherCalls++},$:()=>({hidden:false}),sync:()=>syncCalls++,say:t=>msg=t,
+  SkySystems:{notify:()=>{}},R:{setFlight:r=>{assert.equal(r,null);routeCleared=true}},WX:{locationChanged:()=>weatherCalls++},$:()=>({hidden:false}),sync:()=>syncCalls++,say:t=>msg=t,
   apAvailable:()=>true,apOff:()=>{state.ap=false},releasePilot:()=>{},updateFCU:()=>{},clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),rad:n=>n*Math.PI/180,Math,active:()=>false,pilotAxes:()=>({pitch:0,roll:0,yaw:0}),cruiseSim:()=>cruiseCalls++};
  vm.createContext(c);vm.runInContext(controls+simHead,c);
  return {c,metrics:()=>({syncCalls,routeCleared,weatherCalls,cruiseCalls,msg})};
