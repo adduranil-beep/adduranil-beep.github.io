@@ -28,6 +28,6 @@ with zipfile.ZipFile(w/"unsigned.apk","a",compression=zipfile.ZIP_DEFLATED) as a
         archive.write(p,p.name)
 PY
 "$ANDROID_BUILD_TOOLS/zipalign" -f -p 4 "$WORK/unsigned.apk" "$WORK/aligned.apk"
-"$ANDROID_BUILD_TOOLS/apksigner" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks "$SOFIA_SIGNING_KEY" --ks-key-alias sofia-ali --ks-pass "file:$SOFIA_KEYSTORE_PASSWORD_FILE" --out "$OUT/Sofia-Ali-v2.7.apk" "$WORK/aligned.apk"
-"$ANDROID_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$OUT/Sofia-Ali-v2.7.apk"
-"$ANDROID_BUILD_TOOLS/zipalign" -c -v 4 "$OUT/Sofia-Ali-v2.7.apk" | tail -n 1
+"$ANDROID_BUILD_TOOLS/apksigner" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks "$SOFIA_SIGNING_KEY" --ks-key-alias sofia-ali --ks-pass "file:$SOFIA_KEYSTORE_PASSWORD_FILE" --out "$OUT/Sofia-Ali-v2.8.apk" "$WORK/aligned.apk"
+"$ANDROID_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$OUT/Sofia-Ali-v2.8.apk"
+"$ANDROID_BUILD_TOOLS/zipalign" -c -v 4 "$OUT/Sofia-Ali-v2.8.apk" | tail -n 1
