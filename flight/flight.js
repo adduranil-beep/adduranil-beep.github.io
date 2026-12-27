@@ -1005,9 +1005,21 @@ function resetDownScene(){
  downRequestAt=0;downRequestSeq++;downPending=false;
 }
 function photoMode(){return view===3&&downPhoto}
+function photoGround(){return !freeSector&&routeSession?.phase!=='cruise'&&state?terrainY(state.x,state.z):0}
+function photoBaseFov(){return innerWidth<innerHeight?88:84}
+function photoFov(){return clamp(photoBaseFov()/cameraViews[3].zoom,24,108)}
+function photoCameraHeight(){
+ const aspect=Math.max(.25,innerWidth/Math.max(1,innerHeight));
+ // In portrait, an aircraft-height camera crops most of a satellite raster and
+ // massively enlarges its ~10 m pixels. Frame a useful geographic area instead.
+ // It is an external observation camera; aircraft altitude and physics do not move.
+ const minWidth=aspect<1?2600:3000;
+ const target=minWidth/(2*Math.tan(rad(photoBaseFov()/2))*aspect);
+ return Math.max(150,(state?.y||0)-photoGround()+12,target)
+}
 function currentAerialSpan(){
- const q=cameraViews[3],local=!freeSector&&routeSession?.phase!=='cruise',ground=local&&state?terrainY(state.x,state.z):0,alt=Math.max(150,(state?.y||0)-ground),sceneSpan=alt/111195*4.2/Math.max(.45,q.zoom)*(1+Math.abs(q.pitch)*.7);
- return sceneSpan<=.023?.035:sceneSpan<=.045?.06:.12
+ const aspect=Math.max(.25,innerWidth/Math.max(1,innerHeight)),h=photoCameraHeight(),width=2*h*Math.tan(rad(photoFov()/2))*Math.max(1,aspect),sceneSpan=width/111195*1.18*(1+Math.abs(cameraViews[3].pitch)*.75);
+ return sceneSpan<=.035?.035:sceneSpan<=.061?.06:sceneSpan<=.121?.12:.24
 }
 function localDownImage(){
  const art=airportRoot?.userData.natural,group=airportRoot?.userData.landscapeGroup;
@@ -1200,7 +1212,7 @@ const cameraPointers=new Map();
 let cameraGesture=null;
 function cameraBaseFov(){return innerWidth<innerHeight?74:62}
 function updateCameraUI(){
- const q=cameraViews[view]; document.body.dataset.camera=String(view);$('camera-photo').hidden=view!==3;$('camera-photo').textContent=downPhoto?'CITRA':'3D';$('camera-photo').setAttribute('aria-pressed',String(downPhoto)); $('camera-zoom-value').textContent=q.zoom.toFixed(1)+'×';
+ const q=cameraViews[view]; document.body.dataset.camera=String(view);$('camera-photo').hidden=view!==3;$('camera-photo').textContent=downPhoto?'CITRA':'3D';$('camera-photo').setAttribute('aria-pressed',String(downPhoto));$('camera-hint').textContent=photoMode()?'Pandangan peta · cubit untuk zoom':'Geser untuk putar · cubit untuk zoom'; $('camera-zoom-value').textContent=q.zoom.toFixed(1)+'×';
  $('camera-reset').setAttribute('aria-label','Kembalikan sudut kamera dan zoom');
  $('camera-minus').disabled=q.zoom<=.45; $('camera-plus').disabled=q.zoom>=2.5;
 }
@@ -1239,7 +1251,7 @@ function cameraInput(){
 }
 function positionCamera(s,front,right){
  const q=cameraViews[view], scale=jet.userData.cameraDistance||1;
- const fov=photoMode()?clamp((innerWidth<innerHeight?88:84)/q.zoom,24,108):view===0?clamp(cameraBaseFov()/q.zoom,30,100):cameraBaseFov();
+ const fov=photoMode()?photoFov():view===0?clamp(cameraBaseFov()/q.zoom,30,100):cameraBaseFov();
  if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}
  if(view===0){
   camera.position.set(s.x,s.y+(jet.userData.cockpit?.up||1.38),s.z);
@@ -1252,8 +1264,7 @@ function positionCamera(s,front,right){
  if(view===3){
   const angle=rad(W.heading||0)+q.yaw, tilt=-q.pitch;
   if(photoMode()&&!s.ground){
-   camera.position.set(s.x,s.y+12,s.z);
-   const ground=freeSector||routeSession?.phase==='cruise'?0:terrainY(s.x,s.z),height=Math.max(50,s.y-ground);
+   const ground=photoGround(),height=photoCameraHeight();camera.position.set(s.x,ground+height,s.z);
    camera.up.set(-Math.sin(angle)*Math.cos(tilt),Math.sin(tilt),-Math.cos(angle)*Math.cos(tilt));
    const offset=Math.tan(clamp(tilt,0,rad(65)))*height;camera.lookAt(s.x-Math.sin(angle)*offset,ground,s.z-Math.cos(angle)*offset);return;
   }
