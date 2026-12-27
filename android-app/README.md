@@ -40,3 +40,5 @@ Versi 2.5 (versionCode 16): 11 pilihan model jet komersial, 1.719 runway dari 1.
 Versi 2.6 (versionCode 17): kamera geser dan putar, cubit untuk zoom, tombol zoom/rotasi/reset pada empat mode kamera. Runway memiliki tekstur permukaan, marka aus, jejak roda, lampu pendekatan serta apron ilustratif lebih rinci. Geometri OurAirports, pilihan pesawat, cuaca, navigasi dan izin Android tetap sama.
 
 Versi 2.7 (versionCode 18): flight deck orisinal dengan layar instrumen dan panel lebih realistis, kendali analog side-stick/yoke, pedal, tuas thrust bersama, gear/flaps/speedbrake, pitch trim serta penahan heading dan tinggi simulasi di udara. Mode tombol arah tetap tersedia. Semua adalah simulasi permainan; bukan sistem pesawat atau perangkat latihan bersertifikasi. Tidak ada izin baru.
+
+Versi 2.8 (versionCode 19): bandara lebih hidup dengan pesawat AI dekoratif, kendaraan layanan, kru apron, windsock, pencahayaan terminal dan lampu malam. Langit dan awan prosedural berlapis merespons data cuaca/model/observasi yang telah tersedia serta mode manual. Lalu lintas dan awan adalah ilustrasi simulasi, bukan tracking pesawat atau citra awan langsung. Tidak ada izin baru.
