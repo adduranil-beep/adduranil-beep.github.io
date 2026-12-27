@@ -326,6 +326,22 @@ body.focus-ui #flightinfo{background:#0a1828a8;box-shadow:none}
 #radio-caption[hidden]{display:none}
 @media(orientation:portrait){#radio-caption{bottom:201px;max-width:calc(100% - 22px);font-size:10px}#flight-extra{max-height:47vh}}
 @media(max-height:440px) and (orientation:landscape){#flight-extra{max-height:53vh}.sys-tabs button{min-height:24px}.lights-grid button{min-height:33px}.sys-actions button{min-height:24px}#radio-caption{bottom:116px;max-width:52%;font-size:9px}#radio-log{max-height:61px}}
+
+/* Traffic radar: one bounded, responsive situational display; no flight-control advice. */
+#radar-open{font-size:9px;padding:4px 7px;min-height:25px;width:100%;margin-top:4px;background:#173b43;color:#a3f2db}
+#radar-panel[hidden]{display:none!important}
+#radar-panel{position:absolute;inset:52px max(8px,3vw) 8px;z-index:9;max-width:750px;margin:auto;background:#0c222e;border:1px solid #78cbbb80;border-radius:15px;padding:11px;display:flex;flex-direction:column;gap:6px;box-shadow:0 12px 45px #000b;overflow:auto;touch-action:pan-y}
+.radar-head,.radar-controls,.radar-summary{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.radar-head strong{font-size:14px;letter-spacing:.09em;color:#a1f9dc}.radar-head button,.radar-controls button{font-size:10px;min-height:27px;padding:5px 9px}
+.radar-controls>div{display:flex;gap:4px}.radar-summary{font-size:10px;color:#83d7c2}.radar-summary span[data-sim=true]{color:#fbd08e}
+.radar-grid{display:grid;grid-template-columns:1.1fr 1fr;gap:10px;flex:1;min-height:0}
+#radar-canvas{display:block;width:100%;height:100%;min-height:145px;max-height:300px;border:1px solid #57968d55;border-radius:10px;box-sizing:border-box}
+#radar-list{overflow-y:auto;touch-action:pan-y;min-height:0;max-height:300px;background:#132e3a;border-radius:9px;padding:4px}
+.radar-contact{padding:5px 7px;border-bottom:1px solid #86c6b52b;font-size:10px;display:grid;gap:2px}.radar-contact b{color:#b7f6e7;letter-spacing:.03em}.radar-contact span,#radar-list p{font-size:9px;color:#aec8d2;line-height:1.35}
+.radar-foot{font-size:9px;color:#9ebfc8;line-height:1.4}.radar-foot a{color:#a7e8d4}
+@media(orientation:portrait){#radar-open{width:auto;min-height:23px;margin:0 3px;font-size:9px}#flightinfo{grid-template-columns:1fr auto auto}#radar-panel{inset:120px 8px 12px;max-height:calc(100dvh - 132px)}.radar-grid{grid-template-columns:1fr;grid-template-rows:minmax(140px,1fr) minmax(80px,.5fr)}#radar-canvas{max-height:300px}#radar-list{max-height:165px}.radar-head strong{font-size:13px}}
+@media(max-height:440px) and (orientation:landscape){#radar-panel{inset:42px 8px 5px;padding:7px;gap:4px}.radar-head button,.radar-controls button{min-height:23px;padding:3px 7px}.radar-foot{font-size:8px}#radar-open{min-height:22px}}
+@media(max-width:720px) and (orientation:landscape){#brand{min-width:0;gap:4px;padding:4px 5px}#brand .brand-icon{width:20px;height:20px}#brand small{font-size:6px}#brand b{font-size:10px}#actions{gap:3px}#actions button{font-size:9px;padding:4px 5px}#top{gap:5px}#audio-toggle{font-size:8px;padding:3px 4px}}
 </style>
 </head>
 <body>
@@ -333,13 +349,20 @@ body.focus-ui #flightinfo{background:#0a1828a8;box-shadow:none}
 <div id="top"><div id="brand"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3L18.5 13L29 21L28 24L18 20L18 26L21.5 29L20 30L16 28L12 30L10.5 29L14 26L14 20L4 24L3 21L13.5 13Z" fill="currentColor"/><path d="M16 7V22" stroke="#17394a" stroke-linecap="round" stroke-width="1.3"/></svg></span><div class="brand-text"><b>SKYWAYS</b><small>SOFIA &amp; ALI · <span id="aircraft-label">A320</span></small></div><button id="audio-toggle" aria-pressed="true">Suara ON</button></div><div id="actions"><button id="route-btn">PETA / RUTE</button><button id="view">Kamera: Kokpit</button><button id="weather">Cuaca: memuat…</button><button id="pause">Jeda</button><button id="focus-toggle" aria-pressed="false" title="Sembunyikan peta dan rincian untuk fokus terbang">Fokus</button><button id="home">Menu</button></div></div>
 <div id="message" role="status">Pilih misi penerbangan.</div><div id="route-mission" hidden></div><div id="flightinfo" role="group" aria-label="Informasi penerbangan">
 <div class="flight-metrics"><div class="metric"><label>KECEPATAN</label><strong id="metric-speed">0</strong><small>KT</small></div><div class="metric"><label>ALTITUDE</label><strong id="metric-alt">0</strong><small>FT</small></div><div class="metric"><label>HEADING</label><strong id="metric-hdg">000°</strong><small>TRUE</small></div><div class="metric"><label>VERTIKAL</label><strong id="metric-vs">0</strong><small>FT/M</small></div></div>
-<div id="flight-status">DI DARAT</div><button id="info-toggle" aria-expanded="false" aria-controls="flight-detail">Detail</button><div id="flight-detail" hidden></div></div><div id="crosshair">+</div><div id="hudstrip"></div>
+<div id="flight-status">DI DARAT</div><button id="info-toggle" aria-expanded="false" aria-controls="flight-detail">Detail</button><button id="radar-open" aria-expanded="false" aria-controls="radar-panel">◉ RADAR</button><div id="flight-detail" hidden></div></div><div id="crosshair">+</div><div id="hudstrip"></div>
 <aside id="nav-panel" hidden aria-label="Peta navigasi aktif">
   <div class="nav-head"><strong>PETA NAV • <span id="nav-source">NASA</span></strong><div><button id="nav-minus" aria-label="Perkecil">−</button><button id="nav-plus" aria-label="Perbesar">+</button><button id="nav-full">Perbesar</button></div></div>
   <canvas id="nav-canvas" aria-label="Posisi pesawat, arah heading dan lintasan"></canvas>
   <div class="nav-read"><span id="nav-readout">000° T</span><span id="nav-scale">18 km</span></div><div id="nav-rwy" style="font:9px monospace;padding:0 4px 3px;color:#a4d7e6"></div>
   <a id="nav-credit" hidden href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless – s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)</a>
 </aside>
+<section id="radar-panel" hidden aria-label="Radar lalu lintas pesawat">
+<header class="radar-head"><strong>◉ TRAFFIC RADAR</strong><button id="radar-close">Tutup</button></header>
+<div class="radar-controls"><div><button id="radar-live" aria-pressed="true">ADS-B LIVE</button><button id="radar-sim" aria-pressed="false">SIM</button></div><div><button data-radar-range="20" aria-pressed="false">20 NM</button><button data-radar-range="40" aria-pressed="true">40 NM</button><button data-radar-range="80" aria-pressed="false">80 NM</button></div></div>
+<div class="radar-summary"><b id="radar-state">LIVE BELUM TERSEDIA</b><span id="radar-count">0 kontak</span></div>
+<div class="radar-grid"><canvas id="radar-canvas" aria-label="Radar arah utara, pesawat sendiri di tengah"></canvas><div id="radar-list" aria-label="Daftar pesawat komersial"></div></div>
+<div class="radar-foot"><span id="radar-age"></span><br>Data publik adsb.lol · ODbL 1.0 · pembaruan sekitar 3 menit. Lokasi game saja, tanpa GPS HP. Cakupan terbatas; bukan radar ATC atau navigasi nyata.</div>
+</section>
 <div id="geo-credit" hidden><a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless – s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)</a></div>
 <div id="camera-hint">Geser untuk putar · cubit untuk zoom</div>
 <div id="camera-tools" aria-label="Atur pandangan kamera">
@@ -425,5 +448,6 @@ body.focus-ui #flightinfo{background:#0a1828a8;box-shadow:none}
 <script src="elevation.js"></script>
 <script src="audio.js"></script>
 <script src="systems.js"></script>
+<script src="radar.js"></script>
 <script src="flight.js"></script>
 </body></html>
