@@ -1,0 +1,98 @@
+/* Skyways weather: latest model + optional airport METAR, explicit timestamps.
+   Travel-game visuals only; no GPS, tracking, credentials, or aviation guidance. */
+'use strict';
+(() => {
+ const $=id=>document.getElementById(id), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+ const FIELDS='temperature_2m,is_day,weather_code,cloud_cover,precipitation,rain,showers,snowfall,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility';
+ const NATIVE=location.hostname==='appassets.androidplatform.net';
+ const CACHE=new Map();let callbacks=null,mode='live',current=null,requestId=0,controller=null,lastReq=0,lastLoc=null,pending=false,refreshTimer=0;
+ const num=(x,d=0)=>typeof x==='number'&&Number.isFinite(x)?x:d;
+ const rad=x=>x*Math.PI/180,deg=x=>x*180/Math.PI;
+ const sunPos=(lat,lon,ms=Date.now())=>{
+  // Approximate astronomical solar position for scenery lighting, using UTC.
+  const d=new Date(ms),n=Math.floor((Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())-Date.UTC(d.getUTCFullYear(),0,0))/86400000);
+  const hr=d.getUTCHours()+d.getUTCMinutes()/60+d.getUTCSeconds()/3600,g=2*Math.PI*(n-1+(hr-12)/24)/365;
+  const dec=.006918-.399912*Math.cos(g)+.070257*Math.sin(g)-.006758*Math.cos(2*g)+.000907*Math.sin(2*g)-.002697*Math.cos(3*g)+.00148*Math.sin(3*g);
+  const eq=229.18*(.000075+.001868*Math.cos(g)-.032077*Math.sin(g)-.014615*Math.cos(2*g)-.040849*Math.sin(2*g));
+  const ha=rad(((hr*60+eq+4*lon)%1440+1440)%1440/4-180),l=rad(lat);
+  const elev=Math.asin(clamp(Math.sin(l)*Math.sin(dec)+Math.cos(l)*Math.cos(dec)*Math.cos(ha),-1,1));
+  const az=(Math.atan2(Math.sin(ha),Math.cos(ha)*Math.sin(l)-Math.tan(dec)*Math.cos(l))+Math.PI)%(Math.PI*2);
+  return {elevation:deg(elev),azimuth:deg(az)};
+ };
+ function description(code){
+  if(code===0)return 'Cerah';if(code===1)return 'Cerah berawan';if(code===2)return 'Berawan sebagian';if(code===3)return 'Mendung';if(code===45||code===48)return 'Berkabut';if(code>=51&&code<=57)return 'Gerimis';if(code>=61&&code<=67)return 'Hujan';if(code>=71&&code<=77)return 'Salju';if(code>=80&&code<=82)return 'Hujan lokal';if(code===85||code===86)return 'Hujan salju';if(code>=95)return 'Badai petir';return 'Cuaca berubah';
+ }
+ function precipitationKind(code){return code>=95?'storm':(code>=71&&code<=77||code===85||code===86)?'snow':(code>=51&&code<=67||code>=80&&code<=82)?'rain':'none'}
+ function normalized(loc){if(!loc||!Number.isFinite(loc.lat)||!Number.isFinite(loc.lon)||Math.abs(loc.lat)>90||Math.abs(loc.lon)>180)return null;return {lat:Math.round(loc.lat*100)/100,lon:Math.round(loc.lon*100)/100,label:String(loc.label||'Lokasi rute').slice(0,80),icao:/^[A-Z]{4}$/.test(loc.icao||'')?loc.icao:'',key:loc.key||loc.label||'cruise'}}
+ function modelData(payload,now=Date.now()){
+  const d=payload&&payload.current;if(!d||!Number.isFinite(d.time)||!Number.isFinite(d.weather_code))throw Error('Data cuaca tidak lengkap');
+  const age=now-d.time*1000;if(age< -15*60000||age>45*60000)throw Error('Data model kedaluwarsa');
+  const code=clamp(Math.round(d.weather_code),0,99),kind=precipitationKind(code);
+  return {source:'model',time:d.time*1000,modelTime:d.time*1000,timezone:payload.timezone||'UTC',offset:num(payload.utc_offset_seconds),code,kind,cloud:clamp(num(d.cloud_cover,0),0,100),temp:Number.isFinite(d.temperature_2m)?d.temperature_2m:null,precip:Math.max(0,num(d.precipitation)),snow:Math.max(0,num(d.snowfall)),wind:clamp(num(d.wind_speed_10m),0,160),windDir:((num(d.wind_direction_10m)%360)+360)%360,gust:clamp(num(d.wind_gusts_10m,num(d.wind_speed_10m)),0,200),vis:clamp(num(d.visibility,15000),80,80000),day:d.is_day===1};
+ }
+ function metarData(payload,loc,base,now=Date.now()){
+  if(!Array.isArray(payload)||!loc.icao)return null;
+  const m=payload.filter(x=>x&&x.icaoId===loc.icao&&Number.isFinite(x.obsTime)).sort((a,b)=>b.obsTime-a.obsTime)[0];
+  if(!m||now-m.obsTime*1000>90*60000||m.obsTime*1000-now>10*60000)return null;
+  const cover={SKC:0,CLR:0,CAVOK:0,NSC:0,NCD:0,FEW:20,SCT:45,BKN:78,OVC:100,VV:100};
+  let cloud=base?base.cloud:0;if(Array.isArray(m.clouds)&&m.clouds.length){cloud=Math.max(...m.clouds.map(c=>cover[c.cover]??0))}else if(m.cover in cover)cloud=cover[m.cover];
+  // METAR may omit wxString when no significant present weather.
+  const wx=String(m.wxString||'').toUpperCase();let code=cloud>=90?3:cloud>=35?2:cloud>0?1:0;
+  if(/TS/.test(wx))code=95;else if(/SN|SG|PL/.test(wx))code=73;else if(/RA/.test(wx))code=/SH/.test(wx)?80:61;else if(/DZ/.test(wx))code=51;else if(/FG|BR|HZ/.test(wx))code=45;
+  const kind=precipitationKind(code),visNum=typeof m.visib==='number'?m.visib:parseFloat(String(m.visib||''));
+  let vis=Number.isFinite(visNum)?visNum*1609.344:(base?base.vis:15000);
+  if(typeof m.rawOb==='string'&&(/\bCAVOK\b|\b9999\b/.test(m.rawOb)))vis=Math.max(10000,vis);
+  const wind=clamp(num(m.wspd,base?base.wind:0),0,160);
+  return {source:'METAR',icao:loc.icao,time:m.obsTime*1000,modelTime:base?base.modelTime:null,timezone:base?base.timezone:'UTC',offset:base?base.offset:0,code,kind,cloud,vis:clamp(vis,80,80000),temp:Number.isFinite(m.temp)?m.temp:base?base.temp:null,wind,windDir:typeof m.wdir==='number'?((m.wdir%360)+360)%360:base?base.windDir:0,gust:clamp(num(m.wgst,wind),0,200),precip:kind==='rain'||kind==='storm'?Math.max(.05,base?base.precip:0):0,snow:kind==='snow'?Math.max(.1,base?base.snow:0):0,day:base?base.day:sunPos(loc.lat,loc.lon,now).elevation>0};
+ }
+ function makeUrl(loc){const lat=loc.lat.toFixed(2),lon=loc.lon.toFixed(2);if(NATIVE)return '/flight/weather-live?lat='+lat+'&lon='+lon;const u=new URL('https://api.open-meteo.com/v1/forecast');for(const [k,v] of Object.entries({latitude:lat,longitude:lon,current:FIELDS,wind_speed_unit:'kn',timezone:'auto',timeformat:'unixtime',forecast_days:'1'}))u.searchParams.set(k,v);return u.href}
+ const cacheKey=l=>l.key==='cruise'?('cruise:'+l.lat+','+l.lon):l.key;
+ function info(d,loc,status){
+   const L=$('weather-location'),S=$('weather-data'),P=$('weather-source');if(!L||!S||!P)return;
+   L.textContent=loc?loc.label:'Lokasi latihan';
+   if(!d){$('weather').textContent='Cuaca: '+(status==='loading'?'memuat…':'offline');S.textContent=status==='loading'?'Mengambil kondisi terbaru…':'Data aktual tidak tersedia. Pilih kondisi simulasi manual atau coba lagi.';P.textContent='Sumber tidak tersambung; pemandangan fallback bukan cuaca aktual.';return}
+   const title=description(d.code);$('weather').textContent='Cuaca: '+(mode==='live'?title:('Manual '+title));
+   S.textContent=title+' • '+(d.temp==null?'—':Math.round(d.temp)+'°C')+' • Awan '+Math.round(d.cloud)+'% • Angin '+Math.round(d.wind)+' kt '+Math.round(d.windDir)+'° • Jarak pandang '+(d.vis/1000).toFixed(1)+' km';
+   if(mode!=='live'){P.textContent='Cuaca simulasi manual. Bukan kondisi aktual.';return}
+   let timestamp='';try{timestamp=new Intl.DateTimeFormat('id-ID',{timeZone:d.timezone,hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short',timeZoneName:'short'}).format(new Date(d.time))}catch(e){timestamp=new Date(d.time).toISOString().slice(0,16)+' UTC'}
+   P.textContent=(status==='cached'?'Data terakhir • ':status==='stale'?'Data usang • ':'')+(d.source==='METAR'?'METAR '+d.icao+' (observasi bandara)':'Open-Meteo (model cuaca terkini)')+' • '+timestamp+(d.source==='METAR'&&d.modelTime?' • model '+new Date(d.modelTime).toISOString().slice(11,16)+' UTC':'')+' • diperbarui sesuai sumber, bukan per detik';
+ }
+ function fallback(loc){return {source:'manual',time:Date.now(),timezone:'UTC',code:0,kind:'none',cloud:15,vis:20000,temp:null,wind:0,windDir:0,gust:0,precip:0,snow:0,day:sunPos(loc.lat,loc.lon).elevation>0}}
+ function apply(d,loc,status){current=d;callbacks.apply(d,loc,status);info(d,loc,status)}
+ async function getJson(url,signal){const res=await fetch(url,{method:'GET',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal});if(!res.ok||res.status===204)throw Error('Cuaca tidak tersedia '+res.status);return res.json()}
+ async function request(raw,force=false){
+  if(mode!=='live'||!callbacks)return;const loc=normalized(raw);if(!loc)return;
+  const now=Date.now(),changed=!lastLoc||lastLoc.key!==loc.key;
+  const moved=lastLoc?Math.hypot(loc.lat-lastLoc.lat,(((loc.lon-lastLoc.lon+180)%360+360)%360)-180)*111:Infinity;
+  if(!force&&!changed&&((pending)||(now-lastReq<300000&&(loc.key!=='cruise'||now-lastReq<60000||moved<100))))return;
+  if(force&&pending&&!changed)return;lastReq=now;lastLoc=loc;
+  if(controller)controller.abort();controller=new AbortController();const ctrl=controller,id=++requestId;pending=true;
+  const previous=CACHE.get(cacheKey(loc));if(previous&&now-previous.time<(previous.source==='METAR'?90:45)*60000){apply(previous,loc,'cached')}else{callbacks.apply(fallback(loc),loc,'offline');info(null,loc,'loading')}
+  const timeout=setTimeout(()=>ctrl.abort(),10000);
+  const model=getJson(makeUrl(loc),ctrl.signal).then(x=>modelData(x));
+  const metar=NATIVE&&loc.icao?getJson('/flight/metar-live?icao='+encodeURIComponent(loc.icao),ctrl.signal):Promise.reject(Error('Tidak ada jalur METAR'));
+  try{
+   const [a,b]=await Promise.allSettled([model,metar]);if(id!==requestId||mode!=='live')return;
+   const base=a.status==='fulfilled'?a.value:null,obs=b.status==='fulfilled'?metarData(b.value,loc,base):null,d=obs||base;
+   if(d){if(CACHE.size>48)CACHE.delete(CACHE.keys().next().value);CACHE.set(cacheKey(loc),d);apply(d,loc,'live')}
+   else if(previous&&Date.now()-previous.time<(previous.source==='METAR'?90:45)*60000)apply(previous,loc,'cached')
+   else{current=null;callbacks.apply(fallback(loc),loc,'offline');info(null,loc,'offline')}
+  }finally{clearTimeout(timeout);if(id===requestId){pending=false;controller=null}}
+ }
+ function manual(which){
+  mode=which;requestId++;if(controller)controller.abort();pending=false;controller=null;
+  const loc=normalized(callbacks.location())||{lat:-6.13,lon:106.65,label:'Latihan',key:'training'};
+  const d=fallback(loc),m={clear:[0,8,25000,0,1],cloud:[3,92,14000,0,1],rain:[63,100,3500,.9,1],fog:[45,100,700,0,1],evening:[1,35,20000,0,1],night:[0,20,18000,0,0]}[which]||[0,10,20000,0,1];
+  Object.assign(d,{code:m[0],cloud:m[1],vis:m[2],precip:m[3],day:!!m[4],kind:precipitationKind(m[0]),manual:which,wind:which==='rain'?14:0,gust:which==='rain'?25:0,windDir:which==='rain'?260:0});apply(d,loc,'manual');
+ }
+ function live(){mode='live';lastReq=0;request(callbacks.location(),true)}
+ function init(opts){
+  callbacks=opts;$('weather').addEventListener('click',()=>{$('weather-panel').hidden=!$('weather-panel').hidden;if(!$('weather-panel').hidden)callbacks.open() ;else callbacks.close()});
+  $('weather-close').addEventListener('click',()=>{$('weather-panel').hidden=true;callbacks.close()});$('weather-live').addEventListener('click',live);$('weather-refresh').addEventListener('click',()=>{if(mode==='live')request(callbacks.location(),true);else live()});
+  document.querySelectorAll('[data-weather]').forEach(b=>b.addEventListener('click',()=>manual(b.dataset.weather)));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='live'&&callbacks.started())request(callbacks.location())});
+  refreshTimer=setInterval(()=>{if(mode==='live'&&!document.hidden&&callbacks.started())request(callbacks.location())},15000);
+ }
+ function locationChanged(){if(mode==='live')request(callbacks.location())}
+ window.SkyWeather={init,request,locationChanged,modelData,metarData,sunPos,description,makeUrl,get mode(){return mode},get current(){return current},manual,live};
+})();

@@ -30,18 +30,22 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Locale;
+import java.net.URL;
+import javax.net.ssl.HttpsURLConnection;
 
-/** Offline, local-only game shell. No bridge, internet permission, or device-data access. */
+/** Local game shell. Only fixed Skyways weather requests may use HTTPS; no bridge or device-data access. */
 public final class MainActivity extends Activity {
     static final String ORIGIN = "https://appassets.androidplatform.net";
     static final String HOST = "appassets.androidplatform.net";
     static final String ONLINE = "https://adduranil-beep.github.io/";
     private WebView game;
-    private String current;
+    private volatile String current;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -142,7 +146,7 @@ public final class MainActivity extends Activity {
         add(content,card("🌟  Petualangan Super\n30 level • platformer",0xff265b8c,new View.OnClickListener(){public void onClick(View v){launch(ORIGIN+"/");}}),20);
         add(content,card("⚔  Legenda Kakak & Adik\n20 level • RPG",0xff7350a2,new View.OnClickListener(){public void onClick(View v){launch(ORIGIN+"/legenda/");}}),12);
         add(content,card("✈  Skyways — Simulator Penerbangan\nJet penumpang • kokpit 3D",0xff286989,new View.OnClickListener(){public void onClick(View v){launch(ORIGIN+"/flight/");}}),12);
-        add(content,label("Main sendiri tanpa internet. Progres tersimpan di aplikasi ini.",13,0xffd2e3ff,Typeface.NORMAL),14);
+        add(content,label("Main sendiri tanpa internet. Cuaca aktual Skyways memerlukan internet; progres tetap lokal.",13,0xffd2e3ff,Typeface.NORMAL),14);
         add(content,card("🌐  Buka versi web online",0xff3a776d,new View.OnClickListener(){public void onClick(View v){openOnline();}}),12);
         add(content,label("Versi web membuka browser, bukan ruang permainan offline.",12,0xffd2e3ff,Typeface.NORMAL),6);
         setContentView(scroll);
@@ -160,7 +164,7 @@ public final class MainActivity extends Activity {
         String path = uri.getPath(); if(path==null || path.isEmpty() || path.equals("/")) return "web/index.html";
         if(path.equals("/legenda")||path.equals("/legenda/")) return "web/legenda/index.html";
         if(path.equals("/flight")||path.equals("/flight/")) return "web/flight/index.html";
-        if(path.equals("/flight/index.html")||path.equals("/flight/flight.js")||path.equals("/flight/routes.js")||path.equals("/flight/airports.js")||path.equals("/flight/earth.webp")||path.equals("/flight/indonesia.webp")) return "web"+path;
+        if(path.equals("/flight/index.html")||path.equals("/flight/flight.js")||path.equals("/flight/weather.js")||path.equals("/flight/routes.js")||path.equals("/flight/airports.js")||path.equals("/flight/earth.webp")||path.equals("/flight/indonesia.webp")) return "web"+path;
         if (path.equals("/index.html") || path.equals("/legenda/index.html") ||
             path.equals("/legenda/three.min.js") || path.equals("/tumbuhlah.mp3")) return "web"+path;
         if(path.matches("/alb/n(?:0[1-9]|1[0-7])\\.webp")) return "web"+path;
@@ -177,8 +181,61 @@ public final class MainActivity extends Activity {
         return new WebResourceResponse("text/plain","UTF-8",status,reason,
             new HashMap<String,String>(),new ByteArrayInputStream(new byte[0]));
     }
+    private static final String WEATHER_FIELDS="temperature_2m,is_day,weather_code,cloud_cover,precipitation,rain,showers,snowfall,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility";
+    /** Only two typed, fixed public weather APIs. No arbitrary URL or arbitrary query forwarding. */
+    private static String weatherUrl(Uri uri) {
+        if(!local(uri)||uri.getFragment()!=null)return null;
+        try {
+            if("/flight/weather-live".equals(uri.getPath())){
+                if(uri.getQueryParameterNames().size()!=2||!uri.getQueryParameterNames().contains("lat")||!uri.getQueryParameterNames().contains("lon")||
+                   uri.getQueryParameters("lat").size()!=1||uri.getQueryParameters("lon").size()!=1)return null;
+                String a=uri.getQueryParameter("lat"),b=uri.getQueryParameter("lon");
+                if(a==null||b==null||!a.matches("-?[0-9]{1,3}\\.[0-9]{2}")||!b.matches("-?[0-9]{1,3}\\.[0-9]{2}"))return null;
+                double lat=Double.parseDouble(a),lon=Double.parseDouble(b);
+                if(lat < -90||lat > 90||lon < -180||lon > 180)return null;
+                return String.format(Locale.US,"https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=%s&wind_speed_unit=kn&timezone=auto&timeformat=unixtime&forecast_days=1",lat,lon,WEATHER_FIELDS);
+            }
+            if("/flight/metar-live".equals(uri.getPath())){
+                if(uri.getQueryParameterNames().size()!=1||uri.getQueryParameters("icao").size()!=1)return null;
+                String icao=uri.getQueryParameter("icao");
+                if(icao==null||!icao.matches("[A-Z]{4}"))return null;
+                return "https://aviationweather.gov/api/data/metar?ids="+icao+"&format=json";
+            }
+        } catch(RuntimeException ignored) {}
+        return null;
+    }
+    private WebResourceResponse weatherRequest(WebResourceRequest req) {
+        String active=current;
+        // Other games, non-GET, top-level pages and malformed parameters cannot use the weather route.
+        if(active==null||!active.startsWith(ORIGIN+"/flight/")||req.isForMainFrame()||!"GET".equals(req.getMethod()))return failure(403,"Forbidden");
+        String target=weatherUrl(req.getUrl());if(target==null)return failure(400,"Bad Request");
+        HttpsURLConnection c=null;
+        try{
+            c=(HttpsURLConnection)new URL(target).openConnection();
+            c.setInstanceFollowRedirects(false);c.setConnectTimeout(6500);c.setReadTimeout(6500);c.setUseCaches(false);
+            c.setRequestMethod("GET");c.setRequestProperty("Accept","application/json");
+            c.setRequestProperty("User-Agent","SkywaysGame/2.4 (Civil flight game)");
+            int status=c.getResponseCode();
+            byte[] bytes;
+            if(status==204)bytes="[]".getBytes("UTF-8");
+            else if(status==200){
+                if(c.getContentLength()>32768)return failure(502,"Bad Gateway");
+                ByteArrayOutputStream out=new ByteArrayOutputStream();
+                try(InputStream in=c.getInputStream()){
+                    byte[] buf=new byte[2048];int n;
+                    while((n=in.read(buf))!=-1){if(out.size()+n>32768)return failure(502,"Bad Gateway");out.write(buf,0,n);}
+                }
+                bytes=out.toByteArray();
+            }else return failure(503,"Service Unavailable");
+            Map<String,String> hdr=new HashMap<>();hdr.put("Cache-Control","no-store");hdr.put("X-Content-Type-Options","nosniff");
+            return new WebResourceResponse("application/json","UTF-8",200,"OK",hdr,new ByteArrayInputStream(bytes));
+        }catch(IOException|RuntimeException ex){return failure(503,"Service Unavailable");}
+        finally{if(c!=null)c.disconnect();}
+    }
     private WebResourceResponse serve(WebResourceRequest request) {
-        String path=assetPath(request.getUrl());
+        Uri uri=request.getUrl();
+        if(local(uri)&&("/flight/weather-live".equals(uri.getPath())||"/flight/metar-live".equals(uri.getPath())))return weatherRequest(request);
+        String path=assetPath(uri);
         if(path==null)return failure(404,"Not Found");
         String kind=mime(path);
         Map<String,String> hdr = new HashMap<>(); hdr.put("Cache-Control","no-store");hdr.put("X-Content-Type-Options","nosniff");
