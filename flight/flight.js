@@ -21,10 +21,10 @@ function cyl(parent,x,y,z,r1,r2,l,m,segments=12){return mesh(parent,new T.Cylind
 function tex(w,h,paint){const c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d');paint(ctx,w,h);let t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=4;return t}
 function asphaltTexture(){return tex(256,256,(c,w,h)=>{c.fillStyle='#42494a';c.fillRect(0,0,w,h);for(let i=0;i<8500;i++){let v=40+Math.floor(rnd()*55);c.fillStyle='rgba('+v+','+v+','+v+',.24)';c.fillRect(rnd()*w,rnd()*h,1+rnd()*2,1+rnd()*2)}for(let j=0;j<4;j++){c.strokeStyle='#30383a44';c.beginPath();c.moveTo(0,j*64);c.lineTo(w,j*64+2);c.stroke()}})}
 function grassTexture(){return tex(512,512,(c,w,h)=>{
- // Subtle turf variation at metre-scale, no oversized pixelated patches.
- c.fillStyle='#68794e';c.fillRect(0,0,w,h);
- for(let i=0;i<125;i++){const x=rnd()*w,y=rnd()*h,r=15+rnd()*47,g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,i%2?'#36482c23':'#9ba87527');g.addColorStop(1,'#71865400');c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)}
- for(let i=0;i<19000;i++){c.fillStyle=['#9ca56840','#4b613647','#7f925642','#52673e4f'][i%4];c.fillRect(rnd()*w,rnd()*h,.4+rnd()*1.6,.7+rnd()*2.8)}
+ // Grass blades, matted grass, exposed soil and organic colour variation.
+ c.fillStyle='#7c9057';c.fillRect(0,0,w,h);
+ for(let i=0;i<280;i++){const x=rnd()*w,y=rnd()*h,r=6+rnd()*42,g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,['#354b2670','#9bb76863','#b1a27640'][i%3]);g.addColorStop(1,'#71865400');c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)}
+ for(let i=0;i<33000;i++){let x=rnd()*w,y=rnd()*h,h1=1+rnd()*4;c.strokeStyle=['#3e542b65','#abc07a66','#738a4877','#b2a46d44','#466c4166'][i%5];c.lineWidth=.45+rnd()*.65;c.beginPath();c.moveTo(x,y);c.lineTo(x+(rnd()-.5)*2,y-h1);c.stroke()}
 })}
 function runwayAt(x,z,buffer=0){
  const rws=[{x:0,z:0,length:W.length,width:W.width,angle:0},...(W.other||[])];
@@ -242,10 +242,15 @@ function makeAirport(root=scene,layout=null){
 
  // Generic coastal airport scenery in game metres, not a surveyed real-world airfield.
  // Underlying runway collision dimensions and terrainY are unchanged.
- const gt=grassTexture();gt.wrapS=gt.wrapT=T.RepeatWrapping;gt.repeat.set(400,400);
- const tg=new T.PlaneGeometry(32000,32000,100,100);tg.rotateX(-Math.PI/2);
- let pos=tg.attributes.position;for(let i=0;i<pos.count;i++)pos.setY(i,(footprint(pos.getX(i),pos.getZ(i),420)?0:terrainY(pos.getX(i),pos.getZ(i)))-.18);
- tg.computeVertexNormals();mesh(root,tg,new T.MeshStandardMaterial({map:gt,color:0x9eaa8b,roughness:1}));
+ const gt=grassTexture();gt.wrapS=gt.wrapT=T.RepeatWrapping;gt.repeat.set(960,960);
+ // Higher terrain sampling, macro-scale variation and a consistent rendered ground sampler.
+ const size=32000,seg=240,step=size/seg,baseY=(x,z)=>(footprint(x,z,420)?0:terrainY(x,z))-.18;
+ const groundAt=(x,z)=>{const u=(x+size/2)/step,v=(z+size/2)/step,i=Math.floor(u),j=Math.floor(v),f=u-i,h=v-j,x0=i*step-size/2,z0=j*step-size/2;const a=baseY(x0,z0),b=baseY(x0+step,z0),c=baseY(x0,z0+step),d=baseY(x0+step,z0+step);return f+h<=1?a+(b-a)*f+(c-a)*h:d+(c-d)*(1-f)+(b-d)*(1-h)};
+ root.userData.groundAt=groundAt;
+ const tg=new T.PlaneGeometry(size,size,seg,seg);tg.rotateX(-Math.PI/2);
+ const pos=tg.attributes.position,vc=[],co=new T.Color();
+ for(let i=0;i<pos.count;i++){const x=pos.getX(i),z=pos.getZ(i);pos.setY(i,baseY(x,z));const n=.5+.24*Math.sin(x*.0021+z*.0018)+.20*Math.sin(z*.0033-x*.0008);co.setRGB(.72+n*.26,.76+n*.23,.60+n*.30);vc.push(co.r,co.g,co.b)}
+ tg.setAttribute('color',new T.Float32BufferAttribute(vc,3));tg.computeVertexNormals();const turfMat=new T.MeshStandardMaterial({map:gt,color:0x9fae93,vertexColors:true,roughness:1});mesh(root,tg,turfMat);
  // Local, original pavement art: micro-aggregate samples, concrete slabs and
  // faded painted markings. Repeating tiles supply fine grain; separate runway
  // overlays add non-repeating wear over the actual physical dimensions.
@@ -465,23 +470,148 @@ function makeAirport(root=scene,layout=null){
  // Animated fictional traffic and ground-service scenery are built separately.
  // Actual runway geometry remains authoritative; actor routes are checked against it.
  buildAirportLife(root,terminalRoot,{runways,primary,footprint,decorOffset,decorSide,glass,roof,frame,hard,dark,wall,lampMaterials,rzScale});
- // Distant road grid, farmland and leafy housing, mostly instanced.
- for(let x=900;x<3700;x+=410)if(!runways.some(r=>Math.abs(r.x-x)<r.length/2+200))plane(root,x,.3,2200,20,5300,mats.asphalt);
- for(let z=-500;z<5000;z+=380)if(!runways.some(r=>Math.abs(r.z-z)<r.length/2+200))plane(root,2300,.35,z,2800,16,mats.asphalt);
- const fieldm=[0x65894c,0x8c9e5d,0x96744b,0x739254,0x9fa56b].map(c=>material(c));
- for(let i=0;i<130;i++){const x=950+rnd()*2800,z=-5000+rnd()*4200;if(!footprint(x,z,180))plane(root,x,.1,z,190+rnd()*120,120+rnd()*140,fieldm[i%5])}
- const houses=[],roofs=[],city=[],windows=[],trees=[],trunks=[];
- for(let i=0;i<430;i++){const x=950+rnd()*3000,z=-400+rnd()*4700,y=terrainY(x,z),w=13+rnd()*20,d=15+rnd()*30,h=5+rnd()*10;if(footprint(x,z,80))continue;houses.push([x,y+h/2,z,w,h,d]);roofs.push([x,y+h+1,z,w*1.15,2.4,d*1.15])}
- for(let i=0;i<65;i++){const x=2400+rnd()*1600,z=1000+rnd()*1900,y=terrainY(x,z),h=26+rnd()*106,w=22+rnd()*38,d=25+rnd()*30;if(footprint(x,z,90))continue;city.push([x,y+h/2,z,w,h,d]);for(let j=5;j<h-3;j+=5)windows.push([x,y+j,z-d/2-.05,w*.82,1.3,.1])}
- instanced(root,new T.BoxGeometry(1,1,1),material(0xc9c3ac),houses);instanced(root,new T.BoxGeometry(1,1,1),material(0x915c4c),roofs);instanced(root,new T.BoxGeometry(1,1,1),material(0x8a9ca5),city);instanced(root,new T.BoxGeometry(1,1,1),material(0x345a70,.35,.3),windows);
- for(let i=0;i<1050;i++){const x=(rnd()-.5)*8400,z=(rnd()-.5)*13200;if(Math.abs(x)<825&&Math.abs(z)<1900||x<west||footprint(x,z,150))continue;const y=terrainY(x,z),h=3+rnd()*8;trunks.push([x,y+h*.25,z,.65,h*.5,.65]);trees.push([x,y+h*.74,z,h*.66,h*.75,h*.66,rnd()*6.28])}
- instanced(root,new T.CylinderGeometry(.26,.44,1,6),material(0x75604a),trunks);instanced(root,new T.IcosahedronGeometry(.72,1),material(0x416f3a),trees);
+ buildLandscape(root,{footprint,west,decorOffset,decorSide,runways,primary,groundAt});
+ makeAirport.weatherSurfaces.turf=turfMat;
 // Small flare around the lamps at night/low visibility, using scene-scaled geometry for the actual fixtures.
  const glowTexture=tex(32,32,(c,w,h)=>{let q=c.createRadialGradient(16,16,0,16,16,16);q.addColorStop(0,'rgba(255,255,255,1)');q.addColorStop(.2,'rgba(255,255,255,.8)');q.addColorStop(.5,'rgba(255,255,255,.22)');q.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=q;c.fillRect(0,0,w,h)});
  const glows=[];function glowPoints(positions,c){let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));let m=new T.PointsMaterial({color:c,map:glowTexture,size:3.4,sizeAttenuation:false,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});let p=new T.Points(g,m);at.add(p);glows.push(m)}
  const gb=[];for(let z=-1580*rzScale;z<=1580*rzScale;z+=40){gb.push(decorOffset+decorSide*156,.25,decorSide*z,decorOffset+decorSide*198,.25,decorSide*z)}
  glowPoints(allRunwayGlows.edge,0xf1f6ff);glowPoints(allRunwayGlows.green,0x52f597);glowPoints(allRunwayGlows.red,0xff574e);glowPoints(allRunwayGlows.white,0xf8f2df);glowPoints(allRunwayGlows.warm,0xffdd8b);glowPoints(gb,0x5ea9f5);
  makeAirport.weatherSurfaces.terminalGlass=glass;makeAirport.weatherSurfaces.glows=glows;
+}
+// Artist-built surroundings; layouts are not cadastral or surveyed building data.
+// Continuous surface sample matches PlaneGeometry's triangle split; not a change to flight physics.
+function buildLandscape(root,{footprint,west,decorOffset,decorSide,runways,primary,groundAt}){
+ const g=new T.Group();root.add(g);g.name='Landscape';
+ const tropical=Math.abs(airport?.[4]||0)<28;
+ const safe=(x,z,p=0)=>x>west+p&&!footprint(x,z,p+95)&&!(Math.abs(x-(decorOffset+decorSide*430))<560+p&&Math.abs(z)<1700+p);
+ const rndColor=a=>a[Math.floor(rnd()*a.length)];
+ const batches=new Map();
+ const add=(name,x,y,z,w,h,d,a=0,c=0xffffff)=>{
+  if(!batches.has(name))batches.set(name,[]);batches.get(name).push([x,y,z,w,h,d,a,c])
+ };
+ const emit=(name,geo,mat)=>{
+  const items=batches.get(name)||[],m=instanced(g,geo,mat,items);
+  if(m){items.forEach((p,i)=>m.setColorAt(i,new T.Color(p[7])));m.instanceColor.needsUpdate=true;m.name='Landscape '+name;return m}
+ };
+ // Roof tiles and wall textures are original canvas artwork, at a mobile-friendly resolution.
+ const roofTex=tex(256,256,(c,w,h)=>{
+  c.fillStyle='#bab5ac';c.fillRect(0,0,w,h);
+  for(let y=0;y<h;y+=16){for(let x=-16;x<w;x+=24){const xx=x+(y/16%2)*12,v=115+Math.floor(rnd()*55);c.fillStyle='rgb('+v+','+v+','+v+')';c.fillRect(xx,y,23,15);c.fillStyle='#4c49484f';c.fillRect(xx,y+13,23,2);c.fillStyle='#f3eade45';c.fillRect(xx+1,y+1,21,2)}}
+  for(let i=0;i<1200;i++){c.fillStyle=i%2?'#11111117':'#ffffff1d';c.fillRect(rnd()*w,rnd()*h,1+rnd()*2,1+rnd()*2)}
+ });
+ const houseTex=tex(256,128,(c,w,h)=>{
+  c.fillStyle='#e6dfcd';c.fillRect(0,0,w,h);
+  for(let i=0;i<1200;i++){c.fillStyle=i%2?'#8c877413':'#ffffff38';c.fillRect(rnd()*w,rnd()*h,1+rnd()*4,1)}
+  c.fillStyle='#babab1';c.fillRect(0,112,w,16);c.fillStyle='#807c70';c.fillRect(0,111,w,2);
+  for(const x of [29,102,176]){c.fillStyle='#9b9d8d';c.fillRect(x-3,32,47,53);c.fillStyle='#e9e0c8';c.fillRect(x,34,41,48);let gg=c.createLinearGradient(x,34,x+41,82);gg.addColorStop(0,'#8598a2');gg.addColorStop(.51,'#536b78');gg.addColorStop(1,'#223749');c.fillStyle=gg;c.fillRect(x+3,38,35,41);c.fillStyle='#c8c9bb';c.fillRect(x+19,37,3,43);c.fillRect(x+3,57,35,2);c.fillStyle='#827e70';c.fillRect(x-4,82,49,3)}
+  c.fillStyle='#989986';c.fillRect(0,13,w,3);
+ });
+ const officeTex=tex(128,128,(c,w,h)=>{
+  c.fillStyle='#c0c3bd';c.fillRect(0,0,w,h);
+  for(let y=0;y<h;y+=32){for(let x=0;x<w;x+=32){const gg=c.createLinearGradient(x,y,x+30,y+28);gg.addColorStop(0,'#7d9aa8');gg.addColorStop(.5,'#4d687b');gg.addColorStop(1,'#93a3a8');c.fillStyle=gg;c.fillRect(x+3,y+3,26,23);c.fillStyle='#d5dad8';c.fillRect(x+15,y+3,1,23);c.fillStyle='#333f49';c.fillRect(x+3,y+25,26,2)}c.fillStyle='#a8aca7';c.fillRect(0,y+29,w,3)}
+ });
+ // Faceted hip / gable roofs with actual sloped faces and texture coordinates.
+ function roofGeometry(hip){
+  const v=[],uv=[];const q=(a,b,c,d)=>{for(const [p,u,t] of [[a,0,0],[b,1,0],[c,1,1],[a,0,0],[c,1,1],[d,0,1]]){v.push(...p);uv.push(u,t)}};
+  const a=[-.5,0,-.5],b=[.5,0,-.5],c=[.5,0,.5],d=[-.5,0,.5],e=[0,1,hip?-.30:-.5],f=[0,1,hip?.30:.5];
+  q(a,e,f,d);q(b,c,f,e);q(a,b,e,e);q(d,f,c,c);
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.computeVertexNormals();return geo
+ }
+ const shades=tropical?[0xe7dad1,0xd6c7a3,0xe6e6d5,0xc0c7c0,0xdcc7af]:[0xd7d5c8,0xb9a296,0xe6dfc9,0xbec5cb,0xdbc3a0];
+ const roofs=tropical?[0x98624b,0xba7457,0x8c6251,0x71695e,0x53646b]:[0x8d5550,0x805b53,0x5d6167,0x847975];
+ const greens=tropical?[0x486d39,0x56783e,0x638849,0x395c37]:[0x536d3f,0x658346,0x718b50,0x445e36];
+ const groundBins={road:[],walk:[],field:[],stripe:[],shadow:[]};
+ function patch(kind,x,z,w,d,c,offset=.055){
+  const ar=groundBins[kind],n=Math.max(1,Math.ceil(w/48)),m=Math.max(1,Math.ceil(d/48));
+  for(let i=0;i<n;i++)for(let j=0;j<m;j++){
+   const x1=x-w/2+w*i/n,x2=x-w/2+w*(i+1)/n,z1=z-d/2+d*j/m,z2=z-d/2+d*(j+1)/m;
+   for(const [px,pz] of [[x1,z1],[x1,z2],[x2,z1],[x2,z1],[x1,z2],[x2,z2]])ar.push(px,groundAt(px,pz)+offset,pz,c)
+  }
+ }
+ const blocks=[],yards=[];
+ // A coherent neighborhood grid: parallel roads, individual lots, yards and mixed roof types.
+ // Keep whole lots away from all runway rectangles and the apron / terminal envelope.
+ for(const side of [-1,1])for(let i=0;i<9;i++)for(let j=0;j<12;j++){
+  const x=side*(1150+i*242),z=-3000+j*548+(side===-1?140:0);
+  if(!safe(x,z,310))continue;
+  const density=.5+.5*Math.sin(i*.72+j*.37+(side+1));
+  if(rnd()>.63+density*.31)continue;
+  const commercial=Math.abs(x)>2250&&Math.abs(z)<2350&&rnd()<.27;
+  const farm=!commercial&&rnd()<.18;
+  if(farm){
+   patch('field',x,z,205,480,rndColor([0x778c49,0x8a9b5d,0x9a8a50,0x657f43]));
+   for(let s=0;s<12;s++)patch('stripe',x-93+s*16.8,z,2.8,470,rndColor([0x536c35,0x6b803f]),.081);
+   continue;
+  }
+  blocks.push([x,z]);
+  for(const sd of [-1,1]){patch('walk',x+sd*105,z,3.3,520,0x9a9a88,.068);patch('walk',x,z+sd*254,210,3.4,0x9a9a88,.07)}
+  patch('road',x-116,z,15,548,0x535957,.10);patch('road',x+116,z,15,548,0x535957,.10);
+  patch('road',x,z-265,242,15,0x565957,.105);patch('road',x,z+265,242,15,0x565957,.105);
+  for(let k=0;k<10;k++)patch('stripe',x-116,z-242+k*53.2,.52,10,0xc3bfa6,.125);
+  for(let k=0;k<4;k++)patch('stripe',x-90+k*60,z-265,13,.52,0xc3bfa6,.13);
+  if(commercial){
+   for(let a=-1;a<=1;a++)for(let b=-2;b<=2;b++){
+    const bx=x+a*67,bz=z+b*94;const w=31+rnd()*20,d=28+rnd()*23,h=12+Math.floor(rnd()*10)*3.5;
+    const y=groundAt(bx,bz);if(!safe(bx,bz,Math.hypot(w,d)/2))continue;
+    add('office',bx,y+(h-4)/2,bz,w,h+4,d,0,rndColor([0xe5e5df,0xc0cbd0,0xd8ccb7]));
+    add('slab',bx,y+h+.35,bz,w+1,.7,d+1,0,0xc5c7bd);
+    add('mechanical',bx+w*.17,y+h+1.7,bz,d*.22,2.8,w*.26,0,0x7d898c);
+    patch('shadow',bx+3,bz+2,w+7,d+7,0x737868,.072);
+   }
+  }else{
+   for(let a=-1;a<=1;a++)for(let b=-4;b<=4;b++){
+    if(rnd()<.12)continue;const bx=x+a*68+(rnd()-.5)*7,bz=z+b*53+(rnd()-.5)*5;
+    const w=14+rnd()*16,d=16+rnd()*17,h=4.5+Math.floor(rnd()*4)*2.6,rh=2.2+rnd()*2.5,a0=rnd()<.40?Math.PI/2:0;
+    const y=groundAt(bx,bz);if(!safe(bx,bz,Math.hypot(w,d)/2+5))continue;
+    patch('field',bx,bz,50+rnd()*5,40+rnd()*4,rndColor([0x607b39,0x527237,0x6f864a,0x75864b]),.075);
+    patch('walk',bx-17,bz+16,4.5,19,0x9c9580,.09);
+    patch('shadow',bx+2,bz+2,w+5,d+5,0x6a715a,.085);
+    add('house',bx,y+(h-3)/2,bz,w,h+3,d,a0,rndColor(shades));
+    add(rnd()<.65?'hip':'gable',bx,y+h,bz,w+1.8,rh,d+1.8,a0,rndColor(roofs));
+    add('annex',bx-13,y+.65,bz+11,5,3.3,6,0,0xb5b6ae);
+    yards.push([bx+15,bz-13]);
+   }
+  }
+ }
+ // Roads and field geometry use shared batches; conform to terrain, not floating planes.
+ for(const [name,ar] of Object.entries(groundBins)){
+  if(!ar.length)continue;
+  const p=[],colors=[],co=new T.Color();for(let i=0;i<ar.length;i+=4){p.push(ar[i],ar[i+1],ar[i+2]);co.setHex(ar[i+3]).multiplyScalar(name==='road'?.38:name==='walk'?.53:name==='field'?.52:name==='shadow'?.37:name==='stripe'?.80:1);colors.push(co.r,co.g,co.b)}
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));geo.computeVertexNormals();const o=mesh(g,geo,new T.MeshStandardMaterial({vertexColors:true,roughness:.98,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));o.name='Landscape '+name;
+ }
+ const houseMat=new T.MeshStandardMaterial({map:houseTex,color:0xcac8bd,roughness:.87});
+ const roofMat=new T.MeshStandardMaterial({map:roofTex,color:0xaf9e94,roughness:.90,side:T.DoubleSide});
+ const officeMat=new T.MeshStandardMaterial({map:officeTex,roughness:.48,metalness:.12});
+ const boxGeo=new T.BoxGeometry(1,1,1);
+ emit('house',boxGeo,houseMat);emit('hip',roofGeometry(true),roofMat);emit('gable',roofGeometry(false),roofMat);
+ emit('office',boxGeo,officeMat);for(const k of ['mechanical','slab','annex'])emit(k,boxGeo,material(0xffffff));
+ // Trees combine layered natural crowns, trunks, and smaller planted garden shrubs.
+ const planted=(x,z,h,palm=false)=>{
+  if(!safe(x,z,10)||blocks.some(b=>Math.abs(x-b[0])<123&&Math.abs(z-b[1])<276))return;
+  const y=groundAt(x,z),col=rndColor(greens);
+  add('trunk',x,y+h*.31,z,h*.072,h*.67,h*.072,0,0x716249);
+  if(palm){add('palm',x,y+h*.82,z,h*.52,h*.32,h*.52,rnd()*6.28,col)}
+  else {add('crown',x,y+h*.75,z,h*.62,h*.70,h*.55,rnd()*6.28,col);add('crown',x+h*.16,y+h*.80,z-h*.12,h*.46,h*.52,h*.43,rnd()*6.28,rndColor(greens))}
+ };
+ for(let i=0;i<1250;i++){const x=(rnd()-.5)*9000,z=(rnd()-.5)*12600;planted(x,z,5+rnd()*8,tropical&&rnd()<.25)}
+ for(let i=0;i<yards.length;i+=2){const [x,z]=yards[i];if(!safe(x,z,8))continue;const y=groundAt(x,z),h=2.7+rnd()*4;add('crown',x,y+h*.72,z,h*.86,h,h*.74,0,rndColor(greens));add('trunk',x,y+h*.3,z,.35,h*.63,.35,0,0x70614b)}
+ emit('trunk',new T.CylinderGeometry(.38,.54,1,5),material(0xffffff));
+ emit('crown',new T.IcosahedronGeometry(.76,1),material(0xffffff,.97));
+ // Palm fronds: seven curved tapered silhouettes, shared geometry.
+ const pv=[];for(let i=0;i<8;i++){const a=i*Math.PI/4;for(let j=0;j<5;j++){const t=j/5,u=(j+1)/5;const V=(f,s)=>[Math.sin(a)*f*.84+Math.cos(a)*s,Math.sin(f*Math.PI)*.39-f*.4,Math.cos(a)*f*.84-Math.sin(a)*s];const w=t=>.16*Math.sin(Math.PI*t);pv.push(...V(t,-w(t)),...V(t,w(t)),...V(u,w(u)),...V(t,-w(t)),...V(u,w(u)),...V(u,-w(u)))}}
+ const pg=new T.BufferGeometry();pg.setAttribute('position',new T.Float32BufferAttribute(pv,3));pg.computeVertexNormals();emit('palm',pg,new T.MeshStandardMaterial({color:0xffffff,roughness:.95,side:T.DoubleSide}));
+ // Low tufts (not trees) at runway margins. Shared blade geometry; stay clear of runway
+ // pavement, lights, terminal and taxiway side. Performance bounded independently of airport size.
+ const bv=[];for(let i=0;i<4;i++){const a=i*Math.PI/2+.3,o=.10+i*.02;bv.push(Math.cos(a)*o,0,Math.sin(a)*o,Math.cos(a+1.3)*o,0,Math.sin(a+1.3)*o,Math.cos(a)*.27,1,Math.sin(a)*.27)}
+ const bg=new T.BufferGeometry();bg.setAttribute('position',new T.Float32BufferAttribute(bv,3));bg.computeVertexNormals();
+ for(let i=0;i<4400;i++){
+  const z=(rnd()-.5)*primary.length*1.07,x=-decorSide*(primary.width/2+17+rnd()*78),p=runwayAt(x,z,12);
+  if(p||x<west||Math.abs(x-(decorOffset+decorSide*430))<340&&Math.abs(z)<1600)continue;
+  const y=groundAt(x,z),h=.17+rnd()*.25;add('turf',x,y+.025,z,.72+rnd()*.6,h,.72+rnd()*.6,rnd()*6.28,rndColor([0x57793a,0x77964b,0x93a65e,0x607e42]));
+ }
+ emit('turf',bg,new T.MeshStandardMaterial({color:0xffffff,roughness:1,side:T.DoubleSide}));
+ root.userData.landscape={blocks:blocks.length,houses:(batches.get('house')||[]).length,offices:(batches.get('office')||[]).length,trees:(batches.get('trunk')||[]).length,tufts:(batches.get('turf')||[]).length};
 }
 // === Ambient airport life (fictional, not real aircraft tracking) ===
 function buildAirportLife(root,decor,opt){
@@ -720,8 +850,8 @@ function discardRoot(root){
  root.parent?.remove(root);for(const g of geos)g.dispose();for(const m of materials){for(const k of ['map','normalMap','roughnessMap','alphaMap'])if(m[k])m[k].dispose();m.dispose()}
 }
 function satelliteGround(im,root,lo){
- if(!im||root!==airportRoot)return;const b=im.bounds,seg=36,p=[],uv=[],idx=[];
- for(let j=0;j<=seg;j++)for(let i=0;i<=seg;i++){const u=i/seg,v=j/seg,lat=b.south+(b.north-b.south)*v,lon=b.west+(b.east-b.west)*u,a=N.local(lo,lat,lon);p.push(a.x,terrainY(a.x,a.z)+.025,a.z);uv.push(u,v)}
+ if(!im||root!==airportRoot)return;const b=im.bounds,seg=120,p=[],uv=[],idx=[];
+ for(let j=0;j<=seg;j++)for(let i=0;i<=seg;i++){const u=i/seg,v=j/seg,lat=b.south+(b.north-b.south)*v,lon=b.west+(b.east-b.west)*u,a=N.local(lo,lat,lon);p.push(a.x,(root.userData.groundAt||terrainY)(a.x,a.z)+.015,a.z);uv.push(u,v)}
  for(let j=0;j<seg;j++)for(let i=0;i<seg;i++){const a=j*(seg+1)+i,c=a+seg+1;idx.push(a,a+1,c,a+1,c+1,c)}
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
  const texture=new T.Texture(im.image);texture.encoding=T.sRGBEncoding;texture.needsUpdate=true;texture.anisotropy=4;texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;
@@ -905,6 +1035,7 @@ function applyWeather(d,loc,status){
  const surf=makeAirport.weatherSurfaces||{};for(const m of [surf.runway,surf.secondaryRunway,surf.apron,surf.taxiway,surf.shoulder]){if(!m)continue;if(!m.userData.weatherBase)m.userData.weatherBase={color:m.color.clone(),roughness:m.roughness,metalness:m.metalness};const base=m.userData.weatherBase;m.color.copy(base.color).multiplyScalar(1-weatherWet*.29);m.roughness=mix(base.roughness,.30,weatherWet);m.metalness=mix(base.metalness,.18,weatherWet)}
  for(const m of (surf.lights||[])){if(!m.userData.weatherLight)m.userData.weatherLight=m.color.clone();m.color.copy(m.userData.weatherLight).multiplyScalar(1+night*1.8+overcast*.16);if(m.toneMapped!==(daylight>.65)){m.toneMapped=daylight>.65;m.needsUpdate=true}}
  for(const m of (surf.glows||[]))m.opacity=clamp(night*.83+(d.vis<4500?.25:0),0,.95);
+ if(surf.turf){surf.turf.color.set(0x9fae93).multiplyScalar(1-weatherWet*.13);}
  if(surf.terminalGlass){surf.terminalGlass.emissive.set(0xe6b77a);surf.terminalGlass.emissiveIntensity=night*.49;}
 }
 function weatherFX(t){

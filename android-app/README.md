@@ -42,3 +42,5 @@ Versi 2.6 (versionCode 17): kamera geser dan putar, cubit untuk zoom, tombol zoo
 Versi 2.7 (versionCode 18): flight deck orisinal dengan layar instrumen dan panel lebih realistis, kendali analog side-stick/yoke, pedal, tuas thrust bersama, gear/flaps/speedbrake, pitch trim serta penahan heading dan tinggi simulasi di udara. Mode tombol arah tetap tersedia. Semua adalah simulasi permainan; bukan sistem pesawat atau perangkat latihan bersertifikasi. Tidak ada izin baru.
 
 Versi 2.8 (versionCode 19): bandara lebih hidup dengan pesawat AI dekoratif, kendaraan layanan, kru apron, windsock, pencahayaan terminal dan lampu malam. Langit dan awan prosedural berlapis merespons data cuaca/model/observasi yang telah tersedia serta mode manual. Lalu lintas dan awan adalah ilustrasi simulasi, bukan tracking pesawat atau citra awan langsung. Tidak ada izin baru.
+
+Versi 2.9 (versionCode 20): tekstur rumput, rumpun rumput 3D, lingkungan perumahan beratap miring, gedung berkaca, jalan, pekarangan, lahan dan pepohonan lebih detail. Lingkungan ilustrasi prosedural, tidak mengubah runway, cuaca aktual, navigasi atau izin Android.
