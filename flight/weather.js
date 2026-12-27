@@ -51,7 +51,7 @@
    const L=$('weather-location'),S=$('weather-data'),P=$('weather-source');if(!L||!S||!P)return;
    L.textContent=loc?loc.label:'Lokasi latihan';
    if(!d){$('weather').textContent='Cuaca: '+(status==='loading'?'memuat…':'offline');S.textContent=status==='loading'?'Mengambil kondisi terbaru…':'Data aktual tidak tersedia. Pilih kondisi simulasi manual atau coba lagi.';P.textContent='Sumber tidak tersambung; pemandangan fallback bukan cuaca aktual.';return}
-   const title=description(d.code);$('weather').textContent='Cuaca: '+(mode==='live'?title:('Manual '+title));
+   const title=mode==='live'?description(d.code):({clear:'Cerah',cloud:'Berawan',rain:'Hujan',fog:'Kabut',evening:'Senja',night:'Malam'}[mode]||description(d.code));$('weather').textContent='Cuaca: '+(mode==='live'?title:('Manual '+title));
    S.textContent=title+' • '+(d.temp==null?'—':Math.round(d.temp)+'°C')+' • Awan '+Math.round(d.cloud)+'% • Angin '+Math.round(d.wind)+' kt '+Math.round(d.windDir)+'° • Jarak pandang '+(d.vis/1000).toFixed(1)+' km';
    if(mode!=='live'){P.textContent='Cuaca simulasi manual. Bukan kondisi aktual.';return}
    let timestamp='';try{timestamp=new Intl.DateTimeFormat('id-ID',{timeZone:d.timezone,hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short',timeZoneName:'short'}).format(new Date(d.time))}catch(e){timestamp=new Date(d.time).toISOString().slice(0,16)+' UTC'}
