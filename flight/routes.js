@@ -60,7 +60,7 @@
     g.textAlign='left';g.fillStyle='#e5f1f9';g.font='10px system-ui';g.fillText('NASA Blue Marble • citra komposit Juli 2004',9,h-10);
   }
   function change(){if(!active){fit();const r=selected();$('route-summary').textContent=r? r.from[0]+' → '+r.to[0]+'  •  '+formatKm(r.km)+'  •  '+Math.round(r.km/850*60)+' menit perkiraan jelajah nyata':'Pilih dua bandara yang berbeda.';$('route-start').disabled=!r}}
-  function open(){if(onOpen)onOpen();$('route-panel').hidden=false;$('route-start').hidden=!!active;$('route-new').hidden=!active;$('route-skip').hidden=!(active&&active.phase==='cruise');$('route-cancel').textContent=active?'Kembali ke kokpit':'Tutup';$('route-title').textContent=active?'Peta penerbangan':'Rencana penerbangan';$('route-fields').hidden=!!active;$('route-panel').classList.toggle('tracking',!!active);$('route-presets').hidden=!!active;requestAnimationFrame(()=>{fit();refresh()})}
+  function open(){if(onOpen)onOpen();$('route-panel').hidden=false;$('route-start').hidden=!!active;$('route-free').hidden=!!active;$('route-new').hidden=!active;$('route-skip').hidden=!(active&&active.phase==='cruise');$('route-cancel').textContent=active?'Kembali ke kokpit':'Tutup';$('route-title').textContent=active?'Peta penerbangan':'Rencana penerbangan';$('route-fields').hidden=!!active;$('route-panel').classList.toggle('tracking',!!active);$('route-presets').hidden=!!active;requestAnimationFrame(()=>{fit();refresh()})}
   function close(){if($('route-panel').hidden)return;$('route-panel').hidden=true;if(onClose)onClose()}
   function refresh(){
     const r=active||selected();$('route-summary').textContent=r?(r.from[0]+' → '+r.to[0]+' • '+formatKm(r.km)+(active?' • '+Math.round(r.progress*100)+'% • sisa '+formatKm(r.km*(1-r.progress)):' • estimasi jelajah '+Math.round(r.km/850*60)+' menit')):'Pilih dua bandara berbeda.';
@@ -69,7 +69,7 @@
   function setFlight(r){active=r;refresh()}
   function setPair(a,b){active=null;$('origin-search').value='';$('dest-search').value='';populate($('origin'),'',a);populate($('destination'),'',b);change()}
   function init(options){
-    onStart=options.start;onOpen=options.open;onClose=options.close;$('route-new').addEventListener('click',()=>{options.newRoute();active=null;open()}); $('route-skip').addEventListener('click',()=>{if(active&&active.phase==='cruise'){close();options.approach()}});
+    onStart=options.start;onOpen=options.open;onClose=options.close;$('route-free').addEventListener('click',()=>{const ap=byCode.get($('origin').value);if(!ap)return;$('route-panel').hidden=true;active=null;options.free(ap)});$('route-new').addEventListener('click',()=>{options.newRoute();active=null;open()}); $('route-skip').addEventListener('click',()=>{if(active&&active.phase==='cruise'){close();options.approach()}});
     setPair('CGK','DPS');
     $('airport-count').textContent=rows.length.toLocaleString('id-ID')+' bandara • '+rows.filter(x=>x[3]==='ID').length+' Indonesia';
     $('origin-search').addEventListener('input',()=>{populate($('origin'),$('origin-search').value,$('origin').value);change()});

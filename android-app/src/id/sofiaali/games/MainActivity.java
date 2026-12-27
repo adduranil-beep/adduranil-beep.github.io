@@ -39,7 +39,7 @@ import java.util.Locale;
 import java.net.URL;
 import javax.net.ssl.HttpsURLConnection;
 
-/** Local game shell. Only fixed Skyways weather requests may use HTTPS; no bridge or device-data access. */
+/** Local game shell. Only fixed Skyways weather and satellite requests may use HTTPS; no bridge or device-data access. */
 public final class MainActivity extends Activity {
     static final String ORIGIN = "https://appassets.androidplatform.net";
     static final String HOST = "appassets.androidplatform.net";
@@ -146,7 +146,7 @@ public final class MainActivity extends Activity {
         add(content,card("🌟  Petualangan Super\n30 level • platformer",0xff265b8c,new View.OnClickListener(){public void onClick(View v){launch(ORIGIN+"/");}}),20);
         add(content,card("⚔  Legenda Kakak & Adik\n20 level • RPG",0xff7350a2,new View.OnClickListener(){public void onClick(View v){launch(ORIGIN+"/legenda/");}}),12);
         add(content,card("✈  Skyways — Simulator Penerbangan\nJet penumpang • kokpit 3D",0xff286989,new View.OnClickListener(){public void onClick(View v){launch(ORIGIN+"/flight/");}}),12);
-        add(content,label("Main sendiri tanpa internet. Cuaca aktual Skyways memerlukan internet; progres tetap lokal.",13,0xffd2e3ff,Typeface.NORMAL),14);
+        add(content,label("Main sendiri tanpa internet. Cuaca aktual/citra detail Skyways memerlukan internet; progres tetap lokal.",13,0xffd2e3ff,Typeface.NORMAL),14);
         add(content,card("🌐  Buka versi web online",0xff3a776d,new View.OnClickListener(){public void onClick(View v){openOnline();}}),12);
         add(content,label("Versi web membuka browser, bukan ruang permainan offline.",12,0xffd2e3ff,Typeface.NORMAL),6);
         setContentView(scroll);
@@ -164,7 +164,7 @@ public final class MainActivity extends Activity {
         String path = uri.getPath(); if(path==null || path.isEmpty() || path.equals("/")) return "web/index.html";
         if(path.equals("/legenda")||path.equals("/legenda/")) return "web/legenda/index.html";
         if(path.equals("/flight")||path.equals("/flight/")) return "web/flight/index.html";
-        if(path.equals("/flight/index.html")||path.equals("/flight/flight.js")||path.equals("/flight/weather.js")||path.equals("/flight/routes.js")||path.equals("/flight/airports.js")||path.equals("/flight/earth.webp")||path.equals("/flight/indonesia.webp")) return "web"+path;
+        if(path.equals("/flight/index.html")||path.equals("/flight/flight.js")||path.equals("/flight/weather.js")||path.equals("/flight/runways.js")||path.equals("/flight/navigation.js")||path.equals("/flight/routes.js")||path.equals("/flight/airports.js")||path.equals("/flight/earth.webp")||path.equals("/flight/indonesia.webp")) return "web"+path;
         if (path.equals("/index.html") || path.equals("/legenda/index.html") ||
             path.equals("/legenda/three.min.js") || path.equals("/tumbuhlah.mp3")) return "web"+path;
         if(path.matches("/alb/n(?:0[1-9]|1[0-7])\\.webp")) return "web"+path;
@@ -232,8 +232,38 @@ public final class MainActivity extends Activity {
         }catch(IOException|RuntimeException ex){return failure(503,"Service Unavailable");}
         finally{if(c!=null)c.disconnect();}
     }
+    /** Fixed, bounded EOX WMS only for the current Skyways game location. */
+    private static String satelliteUrl(Uri uri) {
+        if(!local(uri)||uri.getFragment()!=null||!"/flight/satellite-live".equals(uri.getPath()))return null;
+        try{
+            if(uri.getQueryParameterNames().size()!=3||uri.getQueryParameters("lat").size()!=1||uri.getQueryParameters("lon").size()!=1||uri.getQueryParameters("span").size()!=1)return null;
+            String a=uri.getQueryParameter("lat"),b=uri.getQueryParameter("lon"),sp=uri.getQueryParameter("span");
+            if(a==null||b==null||sp==null||!a.matches("-?[0-9]{1,3}\\.[0-9]{4}")||!b.matches("-?[0-9]{1,3}\\.[0-9]{4}")||!sp.matches("0\\.12|0\\.24|0\\.48|1\\.2|3|6"))return null;
+            double lat=Double.parseDouble(a),lon=Double.parseDouble(b),span=Double.parseDouble(sp);
+            if(lat < -84||lat > 84||lon < -180||lon > 180)return null;
+            double dx=span/2/Math.max(.12,Math.cos(Math.toRadians(lat))),dy=span/2;
+            double cx=Math.max(-180+dx,Math.min(180-dx,lon));
+            return String.format(Locale.US,"https://tiles.maps.eox.at/wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=s2cloudless-2024&STYLES=&SRS=EPSG:4326&BBOX=%.6f,%.6f,%.6f,%.6f&WIDTH=768&HEIGHT=768&FORMAT=image/jpeg",cx-dx,lat-dy,cx+dx,lat+dy);
+        }catch(RuntimeException ignored){return null;}
+    }
+    private WebResourceResponse satelliteRequest(WebResourceRequest req){
+        String active=current;if(active==null||!active.startsWith(ORIGIN+"/flight/")||req.isForMainFrame()||!"GET".equals(req.getMethod()))return failure(403,"Forbidden");
+        String target=satelliteUrl(req.getUrl());if(target==null)return failure(400,"Bad Request");
+        HttpsURLConnection c=null;
+        try{
+            c=(HttpsURLConnection)new URL(target).openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(9000);c.setReadTimeout(9000);c.setUseCaches(false);
+            c.setRequestMethod("GET");c.setRequestProperty("Accept","image/jpeg");c.setRequestProperty("User-Agent","SkywaysGame/2.5 (Civil flight game; non-commercial)");
+            if(c.getResponseCode()!=200||c.getContentType()==null||!c.getContentType().startsWith("image/jpeg")||c.getContentLength()>1600000)return failure(503,"Service Unavailable");
+            ByteArrayOutputStream out=new ByteArrayOutputStream();
+            try(InputStream in=c.getInputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>1600000)return failure(502,"Bad Gateway");out.write(buf,0,n);}}
+            byte[] bytes=out.toByteArray();if(bytes.length<4||(bytes[0]&255)!=255||(bytes[1]&255)!=216)return failure(502,"Bad Gateway");
+            Map<String,String> hdr=new HashMap<>();hdr.put("Cache-Control","no-store");hdr.put("X-Content-Type-Options","nosniff");
+            return new WebResourceResponse("image/jpeg",null,200,"OK",hdr,new ByteArrayInputStream(bytes));
+        }catch(IOException|RuntimeException e){return failure(503,"Service Unavailable");}finally{if(c!=null)c.disconnect();}
+    }
     private WebResourceResponse serve(WebResourceRequest request) {
         Uri uri=request.getUrl();
+        if(local(uri)&&"/flight/satellite-live".equals(uri.getPath()))return satelliteRequest(request);
         if(local(uri)&&("/flight/weather-live".equals(uri.getPath())||"/flight/metar-live".equals(uri.getPath())))return weatherRequest(request);
         String path=assetPath(uri);
         if(path==null)return failure(404,"Not Found");
