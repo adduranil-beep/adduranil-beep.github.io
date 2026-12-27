@@ -204,7 +204,7 @@ body.focus-ui #flightinfo{background:#0a1828a8;box-shadow:none}
 @media(orientation:portrait){
  :root{--edge:8px}
  #top{display:flex;flex-direction:column;align-items:stretch;gap:5px}
- #brand{align-self:stretch;min-width:0;min-height:36px;padding:5px 8px;gap:7px}#brand .brand-icon{width:24px;height:24px}#brand .brand-icon svg{width:18px;height:18px}#brand>div:last-child{display:flex;align-items:center;justify-content:space-between;flex:1}#brand small{margin:0;font-size:9px}
+ #brand{align-self:stretch;min-width:0;min-height:36px;padding:5px 8px;gap:7px}#brand .brand-icon{width:24px;height:24px}#brand .brand-icon svg{width:18px;height:18px}#brand>div.brand-text{display:flex;align-items:center;justify-content:space-between;flex:1}#brand small{margin:0;font-size:9px}
  #actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
  #actions button{min-height:30px;white-space:nowrap;padding:5px 4px;font-size:10px;overflow:hidden;text-overflow:ellipsis}
  #flightinfo{top:calc(var(--header-top) + 112px);left:var(--edge);right:var(--edge);width:auto;max-width:none;padding:5px}
@@ -293,11 +293,22 @@ body.focus-ui #flightinfo{background:#0a1828a8;box-shadow:none}
  #nav-panel:not(.expanded) .nav-head{padding:5px}#nav-panel:not(.expanded) #nav-minus,#nav-panel:not(.expanded) #nav-plus{display:none}
 }
 
+/* Compact audio and manual controls, including on narrow phones. */
+#audio-toggle{margin-left:auto;font-size:9px;letter-spacing:0;white-space:nowrap;padding:3px 6px;min-height:26px;background:#172d3c}
+#audio-toggle[aria-pressed=true]{color:var(--mint);border-color:#75d8b866}
+#ap-indicator{background:#253c48;border-radius:5px;border:1px solid #7fc2bd55;font-size:8px;line-height:1;padding:2px 5px;white-space:nowrap;min-height:18px;letter-spacing:0}
+#ap-indicator[aria-pressed=true]{color:#ffdfa8;background:#624a2b;border-color:#efc17c}
+.audio-settings{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:9px 0 4px;padding:6px 9px;border:1px solid var(--stroke);border-radius:9px;background:#142a3b}
+.audio-settings button{font-size:11px;padding:6px 10px;min-height:30px}
+.audio-settings label{display:flex;align-items:center;gap:7px;font-size:11px;flex:1;color:var(--muted)}
+#audio-volume{min-width:60px;width:clamp(85px,20vw,146px);max-width:100%;accent-color:var(--mint);touch-action:pan-x}
+@media(orientation:portrait){#brand>div.brand-text{min-width:0;gap:5px}#brand small{font-size:8px}#audio-toggle{min-height:25px;padding:3px 5px}}
+@media(max-height:440px) and (orientation:landscape){#brand{gap:4px}#audio-toggle{min-height:22px;padding:2px 4px;font-size:8px}.audio-settings{padding:3px 6px;margin:6px 0 3px}.audio-settings button{min-height:25px;font-size:10px;padding:3px 7px}}
 </style>
 </head>
 <body>
 <canvas id="scene" aria-label="Dunia penerbangan 3D"></canvas><canvas id="weatherfx" aria-hidden="true"></canvas><canvas id="cockpit" aria-label="Instrumen kokpit"></canvas>
-<div id="top"><div id="brand"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3L18.5 13L29 21L28 24L18 20L18 26L21.5 29L20 30L16 28L12 30L10.5 29L14 26L14 20L4 24L3 21L13.5 13Z" fill="currentColor"/><path d="M16 7V22" stroke="#17394a" stroke-linecap="round" stroke-width="1.3"/></svg></span><div><b>SKYWAYS</b><small>SOFIA &amp; ALI · <span id="aircraft-label">A320</span></small></div></div><div id="actions"><button id="route-btn">PETA / RUTE</button><button id="view">Kamera: Kokpit</button><button id="weather">Cuaca: memuat…</button><button id="pause">Jeda</button><button id="focus-toggle" aria-pressed="false" title="Sembunyikan peta dan rincian untuk fokus terbang">Fokus</button><button id="home">Menu</button></div></div>
+<div id="top"><div id="brand"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3L18.5 13L29 21L28 24L18 20L18 26L21.5 29L20 30L16 28L12 30L10.5 29L14 26L14 20L4 24L3 21L13.5 13Z" fill="currentColor"/><path d="M16 7V22" stroke="#17394a" stroke-linecap="round" stroke-width="1.3"/></svg></span><div class="brand-text"><b>SKYWAYS</b><small>SOFIA &amp; ALI · <span id="aircraft-label">A320</span></small></div><button id="audio-toggle" aria-pressed="true">Suara ON</button></div><div id="actions"><button id="route-btn">PETA / RUTE</button><button id="view">Kamera: Kokpit</button><button id="weather">Cuaca: memuat…</button><button id="pause">Jeda</button><button id="focus-toggle" aria-pressed="false" title="Sembunyikan peta dan rincian untuk fokus terbang">Fokus</button><button id="home">Menu</button></div></div>
 <div id="message" role="status">Pilih misi penerbangan.</div><div id="route-mission" hidden></div><div id="flightinfo" role="group" aria-label="Informasi penerbangan">
 <div class="flight-metrics"><div class="metric"><label>KECEPATAN</label><strong id="metric-speed">0</strong><small>KT</small></div><div class="metric"><label>ALTITUDE</label><strong id="metric-alt">0</strong><small>FT</small></div><div class="metric"><label>HEADING</label><strong id="metric-hdg">000°</strong><small>TRUE</small></div><div class="metric"><label>VERTIKAL</label><strong id="metric-vs">0</strong><small>FT/M</small></div></div>
 <div id="flight-status">DI DARAT</div><button id="info-toggle" aria-expanded="false" aria-controls="flight-detail">Detail</button><div id="flight-detail" hidden></div></div><div id="crosshair">+</div><div id="hudstrip"></div>
@@ -322,7 +333,7 @@ body.focus-ui #flightinfo{background:#0a1828a8;box-shadow:none}
   <div class="pedal-strip"><button id="rudderL" data-hold="yawL" aria-label="Pedal kemudi kiri">L</button><span>RUDDER</span><button id="rudderR" data-hold="yawR" aria-label="Pedal kemudi kanan">R</button></div>
  </div>
  <div id="center-buttons" class="systems-module">
-  <div class="module-title">FLIGHT CONTROLS <span id="ap-indicator">MANUAL</span></div>
+  <div class="module-title">FLIGHT CONTROLS <button id="ap-indicator" title="Ambil kendali manual dan lepaskan autopilot" aria-label="Ambil kendali manual" aria-pressed="false">MANUAL</button></div>
   <div class="lever-row">
    <button id="gear" class="lever-switch on" aria-label="Ubah posisi roda"><span>GEAR</span><i class="gear-wheel"></i><b id="gear-text">DOWN</b></button>
    <button id="flaps" class="lever-switch" aria-label="Ubah posisi flap"><span>FLAPS</span><i class="flap-lever"></i><b id="flaps-text">1</b></button>
@@ -346,7 +357,7 @@ body.focus-ui #flightinfo{background:#0a1828a8;box-shadow:none}
  <button id="ap-toggle">AP SIM • OFF</button><small id="ap-status">Penahan arah dan tinggi untuk permainan terbang bebas. Tidak digunakan untuk operasi pesawat nyata.</small>
 </section>
 <div id="overlay"><div class="panel"><div class="menu-header"><div><div class="kicker">SOFIA &amp; ALI • FLIGHT SIMULATOR</div><h1>Selamat datang, Kapten.</h1><p>Pilih pesawat komersial, jelajahi dunia, dan nikmati penerbangan dengan cuaca serta peta geografis.</p></div><div class="menu-emblem"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3L18.5 13L29 21L28 24L18 20L18 26L21.5 29L20 30L16 28L12 30L10.5 29L14 26L14 20L4 24L3 21L13.5 13Z" fill="currentColor"/><path d="M16 7V22" stroke="#17394a" stroke-linecap="round" stroke-width="1.3"/></svg></div></div><div class="menu-grid"><div><div class="section-caption">01 &nbsp; PERSIAPAN</div><div class="fleet-form"><label>PESAWAT KOMERSIAL<select id="fleet-select" aria-label="Pilihan pesawat komersial"><option value="A220">Airbus A220</option><option value="A320" selected>Airbus A320</option><option value="A321">Airbus A321</option><option value="B737-800">Boeing 737-800</option><option value="B737-MAX">Boeing 737 MAX</option><option value="A330">Airbus A330</option><option value="B787">Boeing 787</option><option value="A350">Airbus A350</option><option value="B777">Boeing 777</option><option value="B747">Boeing 747</option><option value="A380">Airbus A380</option></select></label><label>BANDARA LATIHAN / BEBAS<input id="practice-search" type="search" placeholder="Cari kota atau IATA"><select id="practice-airport" aria-label="Bandara latihan"></select></label></div><div id="fleet-info" class="note">Pilih tipe pesawat sebelum mulai.</div></div><div><div class="section-caption">02 &nbsp; PILIH PENERBANGAN</div>
-<button id="route-menu">Penerbangan antar kota <span class="route-menu-note">PETA SATELIT • DUNIA</span></button><div class="missions"><button data-mission="takeoff"><em>01</em><span><b>Lepas landas</b><small>Mulai di runway</small></span></button><button data-mission="landing"><em>02</em><span><b>Pendaratan</b><small>Pendekatan menuju runway</small></span></button><button data-mission="free"><em>03</em><span><b>Terbang bebas</b><small>Pemandangan dan navigasi geografis</small></span></button></div></div></div><button id="resume" hidden>Lanjutkan terbang</button><div class="menu-foot">HP: tombol arah, tarik THRUST, roda, flap &amp; rem. PC: panah, W/S daya, A/D kemudi, G roda, F flap, B rem, C kamera.<br>Simulator hiburan, bukan replika bersertifikasi atau instruksi terbang nyata.</div></div></div>
+<button id="route-menu">Penerbangan antar kota <span class="route-menu-note">PETA SATELIT • DUNIA</span></button><div class="missions"><button data-mission="takeoff"><em>01</em><span><b>Lepas landas</b><small>Mulai di runway</small></span></button><button data-mission="landing"><em>02</em><span><b>Pendaratan</b><small>Pendekatan menuju runway</small></span></button><button data-mission="free"><em>03</em><span><b>Terbang bebas</b><small>Pemandangan dan navigasi geografis</small></span></button></div></div></div><div class="audio-settings"><button id="audio-menu-toggle" aria-pressed="true">Suara ON</button><label for="audio-volume">Volume efek <input type="range" id="audio-volume" min="0" max="100" value="60" aria-label="Volume efek situasi"></label></div><button id="resume" hidden>Lanjutkan terbang</button><div class="menu-foot">HP: tombol arah, tarik THRUST, roda, flap &amp; rem. PC: panah, W/S daya, A/D kemudi, G roda, F flap, B rem, C kamera.<br>Simulator hiburan, bukan replika bersertifikasi atau instruksi terbang nyata.</div></div></div>
 <section id="weather-panel" hidden aria-label="Cuaca terkini">
   <div class="weather-card"><header><div><div class="weather-kicker">SKYWAYS • CUACA LOKASI</div><h2 id="weather-location">Cuaca bandara</h2></div><button id="weather-close">Tutup</button></header>
     <div id="weather-data">Menunggu cuaca terkini…</div><p id="weather-source">Mengambil data sumber cuaca.</p>
@@ -376,5 +387,6 @@ body.focus-ui #flightinfo{background:#0a1828a8;box-shadow:none}
 <script src="navigation.js"></script>
 <script src="elevation-offline.js"></script>
 <script src="elevation.js"></script>
+<script src="audio.js"></script>
 <script src="flight.js"></script>
 </body></html>
