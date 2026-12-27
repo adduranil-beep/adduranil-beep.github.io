@@ -49,7 +49,7 @@
    let buffer=voiceCache.get(path);
    if(!buffer){const res=await fetch(path,{cache:'force-cache'});if(!res.ok)throw Error('radio asset');const bytes=await res.arrayBuffer();if(bytes.byteLength>60000)throw Error('radio size');buffer=await ctx.decodeAudioData(bytes);if(voiceCache.size>=8)voiceCache.delete(voiceCache.keys().next().value);voiceCache.set(path,buffer)}
    if(token!==voiceEpoch||!active||!opts||document.hidden)return false;
-   return await new Promise(resolve=>{const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=buffer;gain.gain.value=.66;src.connect(gain).connect(master);voiceSource=src;voiceGain=gain;voiceResolve=resolve;
+   return await new Promise(resolve=>{const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=buffer;gain.gain.value=1.60;src.connect(gain).connect(master);voiceSource=src;voiceGain=gain;voiceResolve=resolve;
     src.onended=()=>{if(token!==voiceEpoch)return;src.disconnect();gain.disconnect();voiceSource=voiceGain=voiceResolve=null;resolve(true)};src.start()});
   }catch{return false}
  }
@@ -70,7 +70,7 @@
   if(!ctx||ctx.state!=='running')return;
   const now=ctx.currentTime;if(active&&now-lastUpdate<.08)return;lastUpdate=now;
   if(!active){active=true;prev=null;smooth(master.gain,volume*.58,.10)}
-  const m=mix(s),duck=voiceSource?.35:1;
+  const m=mix(s),duck=voiceSource?.22:1;
   for(const k of ['jet','wind','roll','gear','rain','storm','airport'])smooth(nodes[k].gain.gain,m[k]*duck);
   smooth(nodes.jet.filter.frequency,m.engineCut*(s.view===0?.56:1));smooth(nodes.fan.source.frequency,m.pitch);smooth(nodes.fan2.source.frequency,m.pitch*2.035);smooth(nodes.fan.gain.gain,m.fan*duck);smooth(nodes.fan2.gain.gain,m.fan*.28*duck);
   smooth(nodes.wind.filter.frequency,850+clamp(s.v/145)*1500);smooth(nodes.roll.filter.frequency,65+clamp(s.v/95)*145);
