@@ -523,6 +523,30 @@ body[data-camera="0"] #nav-panel:not(.expanded) #nav-canvas{height:var(--mini-ma
  body[data-camera="0"][data-hud-tight="true"] #flightinfo #info-toggle,body[data-camera="0"][data-hud-tight="true"] #flightinfo #radar-open{min-height:17px;padding:1px 3px;font-size:7px;line-height:12px}
  body[data-camera="0"][data-hud-tight="true"] #flight-status{overflow:hidden;text-overflow:ellipsis;font-size:7px}
 }
+
+ #nav-panel[hidden]{display:none!important}
+ /* NAV: independent touch zoom and expanded map (no change to flight controls). */
+ #nav-canvas{touch-action:none;cursor:zoom-in}
+ #nav-zoom-value{display:none;min-width:44px;text-align:center;font:600 11px system-ui;color:#b6f2db;white-space:nowrap}
+ #nav-reset{display:none}
+ #nav-panel:not(.expanded) .nav-head strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ #nav-panel:not(.expanded) .nav-head button{min-width:24px}
+ #nav-panel.expanded:not([hidden]){display:flex!important;position:absolute;inset:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));width:auto;height:auto;min-height:0;z-index:6;background:#0b1c2df5;overflow:hidden}
+ #nav-panel.expanded .nav-head{padding:6px 9px;flex:0 0 auto;flex-wrap:wrap;gap:6px}
+ #nav-panel.expanded .nav-head strong{font-size:12px;letter-spacing:.08em}
+ #nav-panel.expanded .nav-zoom{align-items:center;gap:5px;flex-wrap:nowrap;max-width:100%}
+ #nav-panel.expanded .nav-head button{min-height:38px;min-width:38px;font-size:15px;padding:5px 8px;touch-action:manipulation}
+ #nav-panel.expanded #nav-full{font-size:12px;min-width:52px}
+ #nav-panel.expanded #nav-reset,#nav-panel.expanded #nav-zoom-value{display:inline-flex;align-items:center;justify-content:center}
+ #nav-panel.expanded #nav-canvas{flex:1 1 0;height:0;min-height:0;width:100%;display:block}
+ #nav-panel.expanded .nav-read,#nav-panel.expanded #nav-rwy,#nav-panel.expanded #nav-credit{flex:0 0 auto}
+ #nav-panel.expanded #nav-credit[hidden]{display:none}
+ #nav-panel.expanded #nav-credit{font-size:9px;line-height:1.2}
+ #nav-minus:disabled,#nav-plus:disabled{opacity:.45;cursor:default}
+ #camera-tools #nav-launch{font-size:10px;min-width:28px;padding:3px 5px}
+ body.focus-ui #nav-panel:not(.expanded){display:none!important}
+ @media(orientation:portrait) and (max-width:350px){#nav-panel.expanded .nav-head{padding:4px 6px}#nav-panel.expanded .nav-head button{min-width:34px;min-height:36px;padding:3px 6px}}
+
 </style>
 </head>
 <body>
@@ -538,7 +562,7 @@ body[data-camera="0"] #nav-panel:not(.expanded) #nav-canvas{height:var(--mini-ma
 <div class="flight-metrics"><div class="metric"><label>KECEPATAN</label><strong id="metric-speed">0</strong><small>KT</small></div><div class="metric"><label>ALTITUDE</label><strong id="metric-alt">0</strong><small>FT</small></div><div class="metric"><label>HEADING</label><strong id="metric-hdg">000°</strong><small>TRUE</small></div><div class="metric"><label>VERTIKAL</label><strong id="metric-vs">0</strong><small>FT/M</small></div></div>
 <div id="flight-status">DI DARAT</div><button id="info-toggle" aria-expanded="false" aria-controls="flight-detail">Detail</button><button id="radar-open" aria-expanded="false" aria-controls="radar-panel">◉ RADAR</button><div id="flight-detail" hidden></div></div><div id="crosshair">+</div><div id="hudstrip"></div>
 <aside id="nav-panel" hidden aria-label="Peta navigasi aktif">
-  <div class="nav-head"><strong>PETA NAV • <span id="nav-source">NASA</span></strong><div><button id="nav-minus" aria-label="Perkecil">−</button><button id="nav-plus" aria-label="Perbesar">+</button><button id="nav-full">Perbesar</button></div></div>
+  <div class="nav-head"><strong>NAV <span id="nav-source">NASA</span></strong><div class="nav-zoom"><button id="nav-minus" aria-label="Zoom out peta NAV">−</button><output id="nav-zoom-value" aria-live="polite">6.7 km</output><button id="nav-plus" aria-label="Zoom in peta NAV">+</button><button id="nav-reset" aria-label="Reset zoom peta NAV">◎</button><button id="nav-full" aria-expanded="false">Buka</button></div></div>
   <canvas id="nav-canvas" aria-label="Posisi pesawat, arah heading dan lintasan"></canvas>
   <div class="nav-read"><span id="nav-readout">000° T</span><span id="nav-scale">18 km</span></div><div id="nav-rwy" style="font:9px monospace;padding:0 4px 3px;color:#a4d7e6"></div>
   <a id="nav-credit" hidden href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless – s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)</a>
@@ -553,7 +577,7 @@ body[data-camera="0"] #nav-panel:not(.expanded) #nav-canvas{height:var(--mini-ma
 
 <div id="camera-hint">Geser untuk putar · cubit untuk zoom</div>
 <div id="camera-tools" aria-label="Atur pandangan kamera">
-<button id="camera-left" aria-label="Putar kamera ke kiri">↶</button><button id="camera-minus" aria-label="Perkecil kamera">−</button><span id="camera-zoom-value" aria-live="polite">1.0×</span><button id="camera-plus" aria-label="Perbesar kamera">+</button><button id="camera-right" aria-label="Putar kamera ke kanan">↷</button><button id="camera-reset" aria-label="Reset kamera">◎</button><button id="camera-photo" hidden aria-label="Ganti pandangan bawah citra atau tiga dimensi" aria-pressed="true">CITRA</button>
+<button id="camera-left" aria-label="Putar kamera ke kiri">↶</button><button id="camera-minus" aria-label="Perkecil kamera">−</button><span id="camera-zoom-value" aria-live="polite">1.0×</span><button id="camera-plus" aria-label="Perbesar kamera">+</button><button id="camera-right" aria-label="Putar kamera ke kanan">↷</button><button id="camera-reset" aria-label="Reset kamera">◎</button><button id="nav-launch" aria-label="Buka peta NAV" aria-expanded="false">NAV</button><button id="camera-photo" hidden aria-label="Ganti pandangan bawah citra atau tiga dimensi" aria-pressed="true">CITRA</button>
 </div><div id="controls" aria-label="Kendali jet">
  <div class="pilot-module">
   <div class="module-title"><span id="pilot-type">SIDE-STICK</span><button id="control-mode" aria-label="Ganti ke tombol arah">↔</button></div>
