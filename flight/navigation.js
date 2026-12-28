@@ -6,7 +6,15 @@
  const lonWrap=x=>((x+180)%360+360)%360-180, R=6371008.8, metres=R*Math.PI/180;
  const native=location.hostname==='appassets.androidplatform.net', spans=[.035,.06,.12,.24,.48,1.2,3,6];
  const imgCache=new Map(),pending=new Map(),failed=new Map(), localEarth=new Image(),indo=new Image();localEarth.src='earth.webp';indo.src='indonesia.webp';
- let opts=null,mapRange=.06,expanded=false,lastDraw=0,lastFetch=0,lastRequest=null,mapImage=null,seq=0;
+ const MIN_RANGE=.015,MAX_RANGE=6,DEFAULT_RANGE=.06;
+ let opts=null,mapRange=DEFAULT_RANGE,expanded=false,lastDraw=0,lastFetch=0,lastRequest=null,mapImage=null,seq=0,zoomAt=0,redrawPending=false;
+ function zoomRange(range,factor){return Number.isFinite(factor)&&factor>0?clamp(range/factor,MIN_RANGE,MAX_RANGE):range}
+ function scaleLabel(range){const km=range*111.195;return (km<10?km.toFixed(1):Math.round(km))+' km'}
+ function wantedSpan(range,w,h){const needed=range*Math.max(1,w/Math.max(1,h))*1.25;return spans.find(x=>x>=needed)||spans[spans.length-1]}
+ function requestDraw(){if(redrawPending)return;redrawPending=true;requestAnimationFrame(()=>{redrawPending=false;draw(opts?.state())})}
+ function updateZoom(){ $('nav-scale').textContent=scaleLabel(mapRange);$('nav-zoom-value').textContent=scaleLabel(mapRange);$('nav-minus').disabled=mapRange>=MAX_RANGE; $('nav-plus').disabled=mapRange<=MIN_RANGE; }
+ function zoomBy(factor){const next=zoomRange(mapRange,factor);if(next===mapRange)return;mapRange=next;zoomAt=Date.now();updateZoom();requestDraw()}
+ function resetZoom(){mapRange=DEFAULT_RANGE;zoomAt=Date.now();updateZoom();requestDraw()}
  const attribution='Sentinel-2 cloudless – https://s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)';
  function local(layout,lat,lon){
   const h=rad(layout.heading||0),east=lonWrap(lon-layout.centerLon)*metres*Math.cos(rad(layout.centerLat)),north=(lat-layout.centerLat)*metres;
@@ -48,7 +56,7 @@
   }catch(e){failed.set(key,Date.now());if(failed.size>30)failed.delete(failed.keys().next().value);return null}
   finally{clearTimeout(timer);if(objectUrl)URL.revokeObjectURL(objectUrl);pending.delete(key)}})();pending.set(key,p);return p;
  }
- function fitMapImage(s){if(!s)return;const span=mapRange>.4?.48:mapRange>.20?.24:.12;
+ function fitMapImage(s,w,h){if(!s||Date.now()-zoomAt<350)return;const span=wantedSpan(mapRange,w,h);
   // At most one new map per 35 s unless selected airport changes. Source is game position.
   const now=Date.now();if(covers(mapImage,s.lat,s.lon,.16)&&mapImage.bounds.span===span)return;if(now-lastFetch<35000&&lastRequest?.airport===s.airport?.[0])return;
   lastFetch=now;lastRequest={airport:s.airport?.[0],lat:s.lat,lon:s.lon};const g=++seq;
@@ -73,16 +81,30 @@
   if(s.trail?.length>1)line(s.trail,'#76ffc4',2.4);
   // aircraft icon north-up; heading needle / track match true geographic movement.
   g.save();g.translate(w/2,h/2);g.rotate(rad(s.heading));g.strokeStyle='#071725';g.lineWidth=2;g.fillStyle='#fff';g.beginPath();g.moveTo(0,-13);g.lineTo(3,-1);g.lineTo(12,5);g.lineTo(12,8);g.lineTo(3,4);g.lineTo(2,12);g.lineTo(-2,12);g.lineTo(-3,4);g.lineTo(-12,8);g.lineTo(-12,5);g.lineTo(-3,-1);g.closePath();g.stroke();g.fill();g.restore();
-  g.fillStyle='#101f31dc';g.fillRect(4,4,27,27);g.fillStyle='#e0fcff';g.font='bold 10px sans-serif';g.textAlign='center';g.fillText('N',17,15);g.beginPath();g.moveTo(17,18);g.lineTo(13,27);g.lineTo(21,27);g.closePath();g.fill();
-  g.textAlign='left';g.font='10px sans-serif';g.fillStyle='#102136d8';g.fillRect(4,h-20,Math.min(w-8,138),16);g.fillStyle='#cfefff';g.fillText(using?'EOX Sentinel-2 • 2024':'NASA Blue Marble • 2004',8,h-9);
+  if(h>=48){g.fillStyle='#101f31dc';g.fillRect(4,4,27,27);g.fillStyle='#e0fcff';g.font='bold 10px sans-serif';g.textAlign='center';g.fillText('N',17,15);g.beginPath();g.moveTo(17,18);g.lineTo(13,27);g.lineTo(21,27);g.closePath();g.fill();
+  g.textAlign='left';g.font='10px sans-serif';g.fillStyle='#102136d8';g.fillRect(4,h-20,Math.min(w-8,138),16);g.fillStyle='#cfefff';g.fillText(using?'EOX Sentinel-2 • 2024':'NASA Blue Marble • 2004',8,h-9);}
+  // The bar represents actual north/south span, not camera magnification.
+  if(h>=100&&w>=150){const km=mapRange*111.195,raw=km*w/h*.20,mag=Math.pow(10,Math.floor(Math.log10(raw))),nice=[1,2,5].map(n=>n*mag).filter(n=>n<=raw).pop()||mag/2;const px=nice/km*h;g.fillStyle='#102136e0';g.fillRect(w-px-16,h-28,px+12,24);g.strokeStyle='#e1f6ee';g.lineWidth=2;g.beginPath();g.moveTo(w-px-10,h-11);g.lineTo(w-px-10,h-7);g.lineTo(w-10,h-7);g.lineTo(w-10,h-11);g.stroke();g.fillStyle='#e1f6ee';g.textAlign='center';g.font='10px sans-serif';g.fillText(nice<1?Math.round(nice*1000)+' m':nice+' km',w-px/2-10,h-15);g.textAlign='left';}
+  else if(h>=18){g.fillStyle='#102136e0';g.fillRect(w-52,2,50,14);g.fillStyle='#e1f6ee';g.textAlign='right';g.font='bold 9px sans-serif';g.fillText(scaleLabel(mapRange),w-5,12);g.textAlign='left'}
   $('nav-readout').textContent=String(Math.round(s.heading)%360).padStart(3,'0')+'° T  |  '+s.lat.toFixed(3)+', '+s.lon.toFixed(3);
-  $('nav-scale').textContent=(mapRange*111.195).toFixed(1)+' km';$('nav-rwy').textContent=s.layout?(s.airport?.[0]+' • '+(s.layout.actual?(s.layout.other.length+1)+' runway data':'layout latihan')):'';$('nav-source').textContent=using?'EOX 2024':'NASA offline';
-  $('nav-credit').hidden=!using;fitMapImage(s);
+  updateZoom();$('nav-rwy').textContent=s.layout?(s.airport?.[0]+' • '+(s.layout.actual?(s.layout.other.length+1)+' runway data':'layout latihan')):'';$('nav-source').textContent=using?'EOX 2024':'NASA offline';
+  $('nav-credit').hidden=!using;fitMapImage(s,w,h);
  }
  function tick(t){if(!opts||t-lastDraw<300)return;lastDraw=t;draw(opts.state())}
- function init(o){opts=o;const panel=$('nav-panel');$('nav-plus').addEventListener('click',()=>{mapRange=clamp(mapRange*.65,.035,3.8);lastFetch=0;draw(opts.state())});$('nav-minus').addEventListener('click',()=>{mapRange=clamp(mapRange/ .65,.035,3.8);lastFetch=0;draw(opts.state())});
-  $('nav-full').addEventListener('click',()=>{expanded=!expanded;panel.classList.toggle('expanded',expanded);$('nav-full').textContent=expanded?'Tutup':'Perbesar';requestAnimationFrame(()=>draw(opts.state()))});
-  localEarth.onload=indo.onload=()=>draw(opts.state());window.addEventListener('resize',()=>draw(opts.state()));
+ function init(o){opts=o;const panel=$('nav-panel'),canvas=$('nav-canvas'),points=new Map();
+  const distance=()=>{const [a,b]=points.values();return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0};
+  $('nav-plus').addEventListener('click',()=>zoomBy(1.5));$('nav-minus').addEventListener('click',()=>zoomBy(1/1.5));
+  $('nav-reset').addEventListener('click',resetZoom);
+  function toggle(){if(!opts.state()?.started)return;expanded=!expanded;panel.classList.toggle('expanded',expanded);$('nav-full').textContent=expanded?'Tutup':'Buka';$('nav-full').setAttribute('aria-expanded',String(expanded));$('nav-launch').setAttribute('aria-expanded',String(expanded));points.clear();requestDraw()}
+  $('nav-full').addEventListener('click',toggle);$('nav-launch').addEventListener('click',toggle);
+  canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||points.size>=2||!opts.state()?.started)return;e.preventDefault();points.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId)});
+  canvas.addEventListener('pointermove',e=>{if(!points.has(e.pointerId))return;e.preventDefault();const a=distance();points.set(e.pointerId,{x:e.clientX,y:e.clientY});const b=distance();if(a>8&&b>8)zoomBy(b/a)});
+  for(const event of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(event,e=>points.delete(e.pointerId));
+  canvas.addEventListener('wheel',e=>{e.preventDefault();zoomBy(Math.exp(-clamp(e.deltaY,-300,300)*.002))},{passive:false});
+  canvas.addEventListener('dblclick',e=>{e.preventDefault();zoomBy(1.5)});
+  window.addEventListener('blur',()=>points.clear());
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&expanded&&!panel.hidden){e.preventDefault();e.stopImmediatePropagation();toggle()}},true);
+  localEarth.onload=indo.onload=()=>requestDraw();window.addEventListener('resize',requestDraw);updateZoom();
  }
- window.SkyNav={init,tick,draw,local,geo,step,bounds,imageAt,setImage,covers,url,attribution};
+ window.SkyNav={init,tick,draw,local,geo,step,bounds,imageAt,setImage,covers,url,attribution,zoomRange,scaleLabel,wantedSpan};
 })();

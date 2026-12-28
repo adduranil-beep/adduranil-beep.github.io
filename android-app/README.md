@@ -72,3 +72,5 @@ Versi 3.5 (versionCode 28): antarmuka Skyways lebih rapi dengan kartu instrumen,
 - v4.2: Skyways flight deck 11 pesawat, profil panel dan instrumen, sidestick/yoke, FCU/MCP yang dapat ditekan, throttle terhubung 2/4 grip, lampu overhead, serta tata letak HP disesuaikan. Coalworks v4.1 tetap disertakan; tidak menambah izin.
 - v4.3: Skyways panel sentuh OVERHEAD/PEDESTAL/FCU–MCP/INSTRUMEN/RADIO, tiap mesin/toggle, status simulasi, tampilan instrumen dan navigasi, dan lampu/wiper. Semua kontrol lokal, bukan sistem pesawat nyata; tanpa izin baru. Coalworks v4.1 tetap tersedia.
 - v4.4: Skyways memisahkan atribusi peta, caption radio, status dan indikator alarm dari instrumen serta kontrol. Layout kokpit mengikuti tinggi aktual layar. Alarm dan klik konfirmasi orisinal, pengaturan Alarm ON/OFF terpisah dari volume efek; tidak menambah izin.
+
+- v4.5: zoom peta NAV melalui tombol, cubit dua jari, roda mouse, serta layar besar dari tombol NAV. Skala dan pusat posisi simulasi tetap jelas.
