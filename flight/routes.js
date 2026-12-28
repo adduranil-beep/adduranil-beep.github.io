@@ -19,6 +19,26 @@
   function bearing(a,b){const l1=rad(a.lat),l2=rad(b.lat),dl=rad(normalLon(b.lon-a.lon));return (Math.atan2(Math.sin(dl)*Math.cos(l2),Math.cos(l1)*Math.sin(l2)-Math.sin(l1)*Math.cos(l2)*Math.cos(dl))+Math.PI*2)%(Math.PI*2)}
   function route(a,b){if(!a||!b||a===b||a[0]===b[0])return null;const km=distance(a,b);if(!Number.isFinite(km)||km<1)return null;return {from:a,to:b,km,progress:0,phase:'departure',lat:a[4],lon:a[5],speedup:Math.max(25,Math.round(km/14)),score:null}}
   function advance(r,speedMps,dt){const d=Math.max(0,speedMps)*Math.max(0,dt)*r.speedup/1000;r.progress=clamp(r.progress+d/r.km,0,1);const p=point(r.from,r.to,r.progress);r.lat=p.lat;r.lon=p.lon;return r.progress}
+  // Nearest point on the finite illustrative game route, not a certified airway.
+  function guide(r,p){
+    if(!r?.from||!r?.to||!p||!Number.isFinite(p.lat)||!Number.isFinite(p.lon)||Math.abs(p.lat)>90)return null;
+    const A=vector(r.from),B=vector(r.to),P=vector([0,0,0,0,p.lat,p.lon]),dot=(a,b)=>a.reduce((sum,v,i)=>sum+v*b[i],0),omega=arc(r.from,r.to);
+    if(omega<1e-8)return null;
+    const fromKm=Math.acos(clamp(dot(P,A),-1,1))*6371.0088,toKm=Math.acos(clamp(dot(P,B),-1,1))*6371.0088;
+    let t=fromKm<=toKm?0:1;
+    const tangent=B.map((v,i)=>v-dot(A,B)*A[i]),len=Math.hypot(...tangent);
+    if(len>1e-7){
+      const angle=Math.atan2(dot(P,tangent.map(v=>v/len)),dot(P,A));
+      if(angle>=0&&angle<=omega)t=angle/omega;
+    }else{
+      // Degenerate antipodal routes use the same sampled game path as the map.
+      let best=Math.min(fromKm,toKm);
+      for(let i=1;i<180;i++){const q=point(r.from,r.to,i/180),d=distance([0,0,0,0,p.lat,p.lon],[0,0,0,0,q.lat,q.lon]);if(d<best){best=d;t=i/180}}
+    }
+    const nearest=point(r.from,r.to,t),km=distance([0,0,0,0,p.lat,p.lon],[0,0,0,0,nearest.lat,nearest.lon]);
+    const nearAirport=Math.min(fromKm,toKm)<=Math.min(15,Math.max(2,r.km/5));
+    return {nearest,progress:t,km,nearAirport,offRoute:!nearAirport&&km>=5,label:nearAirport?'AREA BANDARA':km>=5?'KELUAR JALUR':'DALAM JALUR'};
+  }
   const selected=()=>route(byCode.get($('origin').value),byCode.get($('destination').value));
   let active=null,onStart=null,onOpen=null,onClose=null,zoom=1,center={lat:0,lon:0},fitScale=1,drag=null;
   let earth=new Image(),indo=new Image();earth.src='earth.webp';indo.src='indonesia.webp';earth.onload=indo.onload=()=>draw();earth.onerror=indo.onerror=()=>draw();
@@ -51,8 +71,8 @@
     // Light density markers; endpoints and route always prominent.
     g.fillStyle='#b3eeef99';for(const a of rows){if(scale<2&&a[3]!=='ID'&&a[0]!== 'LHR'&&a[0]!=='JFK')continue;let x=X(a[5]),y=Y(a[4]);if(x<0||x>w||y<0||y>h)continue;g.beginPath();g.arc(x,y,scale>6?2:1.2,0,Math.PI*2);g.fill()}
     const r=active||selected();
-    function line(points,style,width){g.beginPath();let prev=null;for(const p of points){let x=X(p.lon),y=Y(p.lat);if(prev===null||Math.abs(x-prev)>180*scale)g.moveTo(x,y);else g.lineTo(x,y);prev=x}g.strokeStyle=style;g.lineWidth=width;g.lineCap='round';g.stroke()}
-    if(r){const points=Array.from({length:121},(_,i)=>point(r.from,r.to,i/120));line(points,'#03101da0',5);line(points,'#50d9f4',2.6);if(active&&r.progress>0){const n=Math.max(2,Math.ceil(120*r.progress)+1);line(Array.from({length:n},(_,i)=>point(r.from,r.to,r.progress*i/(n-1))),'#77f9b5',3.8)}
+    function line(points,style,width,dash=[]){g.save();g.setLineDash(dash);g.beginPath();let prev=null;for(const p of points){let x=X(p.lon),y=Y(p.lat);if(prev===null||Math.abs(x-prev)>180*scale)g.moveTo(x,y);else g.lineTo(x,y);prev=x}g.strokeStyle=style;g.lineWidth=width;g.lineCap='round';g.stroke();g.restore()}
+    if(r){const points=Array.from({length:121},(_,i)=>point(r.from,r.to,i/120));line(points,'#03101da0',5,[9,6]);line(points,'#50d9f4',2.6,[9,6]);if(active&&r.progress>0){const n=Math.max(2,Math.ceil(120*r.progress)+1);line(Array.from({length:n},(_,i)=>point(r.from,r.to,r.progress*i/(n-1))),'#77f9b5',3.8)}
       function pin(a,fill){let x=X(a[5]),y=Y(a[4]);g.fillStyle='#041322';g.beginPath();g.arc(x,y,7,0,Math.PI*2);g.fill();g.fillStyle=fill;g.beginPath();g.arc(x,y,4.3,0,Math.PI*2);g.fill();g.font='bold 12px system-ui';g.textAlign='center';g.strokeStyle='#071726';g.lineWidth=4;g.strokeText(a[0],x,y-11);g.fillStyle='#fff';g.fillText(a[0],x,y-11)}
       pin(r.from,'#79f2ab');pin(r.to,'#ffca76');
       if(active){const p=point(r.from,r.to,r.progress),b=point(r.from,r.to,Math.min(1,r.progress+.001)),x=X(p.lon),y=Y(p.lat);g.save();g.translate(x,y);g.rotate(bearing(p,b));g.fillStyle='#ffffff';g.strokeStyle='#173447';g.lineWidth=1.5;g.beginPath();g.moveTo(0,-13);g.lineTo(3,-2);g.lineTo(12,4);g.lineTo(12,7);g.lineTo(3,4);g.lineTo(2,10);g.lineTo(-2,10);g.lineTo(-3,4);g.lineTo(-12,7);g.lineTo(-12,4);g.lineTo(-3,-2);g.closePath();g.fill();g.stroke();g.restore()}
@@ -90,5 +110,5 @@
     window.addEventListener('resize',()=>{if(!$('route-panel').hidden)fit()});
     document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('route-panel').hidden){e.stopImmediatePropagation();close()}},true);
   }
-  window.SkyRoutes={init,open,close,setFlight,refresh,point,bearing,route,distance,advance,byCode,normalLon,formatKm};
+  window.SkyRoutes={init,open,close,setFlight,refresh,point,bearing,route,distance,advance,guide,byCode,normalLon,formatKm};
 })();

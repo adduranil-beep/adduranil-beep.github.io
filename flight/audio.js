@@ -67,7 +67,7 @@
  }
  function cabinChime(){if(!ctx||!opts||volume===0||!active||ctx.state!=='running')return;const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=620;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.11,t+.025);g.gain.exponentialRampToValueAtTime(.0001,t+.46);o.connect(g).connect(master);o.start(t);o.stop(t+.48);o.onended=()=>{o.disconnect();g.disconnect()}}
  // Original short alert tones, not recordings or a reproduction of real aircraft alarms.
- const signatures={landing:[510,310,510],ground:[410,610,410],gear:[710,710],speed:[910,770],descent:[570,570,460],runway:[480],config:[670],system:[560,560],disconnect:[830,420]};
+ const signatures={landing:[510,310,510],ground:[410,610,410],gear:[710,710],speed:[910,770],descent:[570,570,460],runway:[480],config:[670],system:[560,560],offRoute:[460,680,460],disconnect:[830,420]};
  function alertTone(kind){if(!ctx||!active||!opts||!alarms||volume===0||ctx.state!=='running'||document.hidden)return;const pattern=signatures[kind];if(!pattern)return;const t=ctx.currentTime;
   pattern.forEach((freq,i)=>{const start=t+i*.17,osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=kind==='ground'||kind==='landing'?'triangle':'sine';osc.frequency.value=freq;gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(.09,start+.012);gain.gain.setValueAtTime(.09,start+.095);gain.gain.linearRampToValueAtTime(0,start+.13);osc.connect(gain).connect(master);osc.start(start);osc.stop(start+.145);osc.onended=()=>{osc.disconnect();gain.disconnect()}})
  }

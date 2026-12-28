@@ -74,3 +74,7 @@ Versi 3.5 (versionCode 28): antarmuka Skyways lebih rapi dengan kartu instrumen,
 - v4.4: Skyways memisahkan atribusi peta, caption radio, status dan indikator alarm dari instrumen serta kontrol. Layout kokpit mengikuti tinggi aktual layar. Alarm dan klik konfirmasi orisinal, pengaturan Alarm ON/OFF terpisah dari volume efek; tidak menambah izin.
 
 - v4.5: zoom peta NAV melalui tombol, cubit dua jari, roda mouse, serta layar besar dari tombol NAV. Skala dan pusat posisi simulasi tetap jelas.
+
+- v4.6: garis putus-putus rencana rute NAV/ND, indikator dan bunyi peringatan penyimpangan simulasi, tetap terlihat saat manual.
+
+- v4.7: cuaca aktual mengikuti koordinat pesawat simulasi, bukan GPS; detail memisahkan posisi dan sampel, dan transisi visual bertahap.
