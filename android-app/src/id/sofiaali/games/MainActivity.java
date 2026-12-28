@@ -142,10 +142,11 @@ public final class MainActivity extends Activity {
         scroll.addView(content,new ScrollView.LayoutParams(-1,-2));
         add(content,label("✦  PETUALANGAN KELUARGA  ✦",12,0xffffd98e,Typeface.BOLD),0);
         add(content,label("Sofia & Ali",36,0xfffff3d1,Typeface.BOLD),8);
-        add(content,label("Tiga dunia, satu petualangan!",17,0xffe0eafa,Typeface.NORMAL),4);
+        add(content,label("Empat dunia, satu petualangan!",17,0xffe0eafa,Typeface.NORMAL),4);
         add(content,card("🌟  Petualangan Super\n30 level • platformer",0xff265b8c,new View.OnClickListener(){public void onClick(View v){launch(ORIGIN+"/");}}),20);
         add(content,card("⚔  Legenda Kakak & Adik\n20 level • RPG",0xff7350a2,new View.OnClickListener(){public void onClick(View v){launch(ORIGIN+"/legenda/");}}),12);
         add(content,card("✈  Skyways — Simulator Penerbangan\nJet penumpang • kokpit 3D",0xff286989,new View.OnClickListener(){public void onClick(View v){launch(ORIGIN+"/flight/");}}),12);
+        add(content,card("⛏  Coalworks — Simulator Tambang\n7 alat berat • tambang batubara 3D",0xff85602d,new View.OnClickListener(){public void onClick(View v){launch(ORIGIN+"/mine/");}}),12);
         add(content,label("Main sendiri tanpa internet. Cuaca aktual, citra dan elevasi detail Skyways memerlukan internet; progres tetap lokal.",13,0xffd2e3ff,Typeface.NORMAL),14);
         add(content,card("🌐  Buka versi web online",0xff3a776d,new View.OnClickListener(){public void onClick(View v){openOnline();}}),12);
         add(content,label("Versi web membuka browser, bukan ruang permainan offline.",12,0xffd2e3ff,Typeface.NORMAL),6);
@@ -164,6 +165,8 @@ public final class MainActivity extends Activity {
         String path = uri.getPath(); if(path==null || path.isEmpty() || path.equals("/")) return "web/index.html";
         if(path.equals("/legenda")||path.equals("/legenda/")) return "web/legenda/index.html";
         if(path.equals("/flight")||path.equals("/flight/")) return "web/flight/index.html";
+        if(path.equals("/mine")||path.equals("/mine/")) return "web/mine/index.html";
+        if(path.equals("/mine/index.html")||path.equals("/mine/world.js")||path.equals("/mine/mine.js"))return "web"+path;
         if(path.equals("/flight/index.html")||path.equals("/flight/flight.js")||path.equals("/flight/audio.js")||path.equals("/flight/systems.js")||path.equals("/flight/radar.js")||path.equals("/flight/weather.js")||path.equals("/flight/runways.js")||path.equals("/flight/navigation.js")||path.equals("/flight/elevation.js")||path.equals("/flight/elevation-offline.js")||path.equals("/flight/routes.js")||path.equals("/flight/airports.js")||path.equals("/flight/earth.webp")||path.equals("/flight/indonesia.webp")) return "web"+path;
         if (path.equals("/index.html") || path.equals("/legenda/index.html") ||
             path.equals("/legenda/three.min.js") || path.equals("/tumbuhlah.mp3")) return "web"+path;
