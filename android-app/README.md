@@ -78,3 +78,6 @@ Versi 3.5 (versionCode 28): antarmuka Skyways lebih rapi dengan kartu instrumen,
 - v4.6: garis putus-putus rencana rute NAV/ND, indikator dan bunyi peringatan penyimpangan simulasi, tetap terlihat saat manual.
 
 - v4.7: cuaca aktual mengikuti koordinat pesawat simulasi, bukan GPS; detail memisahkan posisi dan sampel, dan transisi visual bertahap.
+
+- v4.8: 24 maskapai penumpang Indonesia/internasional dengan pilihan 11 keluarga jet yang cocok, cat permainan orisinal, dan pilihan semua tipe Skyways.
+  APK tetap di bawah batas unduhan 5 MiB: audio sumber milik pengguna tetap lengkap, dikodekan 48 kbps pada APK saja (file MP3 web asli tidak berubah).

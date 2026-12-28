@@ -7,7 +7,7 @@ const mix=(a,b,t)=>a+(b-a)*t, wrap=n=>(n+Math.PI*2)%(Math.PI*2);
 // Not a real aircraft's certified operating altitude.
 const SIM_CEILING=14000, AP_CEILING=SIM_CEILING-100, LOCAL_EXIT=11500, LOCAL_RETURN=8500;
 let scene,camera,renderer,jet,sun,sky,water,clouds=[],vehicles=[],airportLife=null,quality=1,view=0,weather=0,paused=true,started=false,last=0,acc=0;
-const R=window.SkyRoutes,WX=window.SkyWeather,N=window.SkyNav,AF=window.SkyAirfields,E=window.SkyElevation;let terrainField=null,airportDatum=0,flatDecor=null,geoRelief=null,reliefAt=0,reliefKey=null,reliefReq=0,reliefAsked=0;let airportRoot=null,airport=null,layout=null,airportEpoch=0,groundSatellite=null,freeGeo=null,freeSector=false,trail=[],lastTrailAt=0,variant="A320",freeImage=null,freeImageAt=0;let hemi,jetShadow,wxData=null,wxLoc=null,wxStatus="offline",weatherPaused=true,weatherWet=0,weatherSun=1;let routeSession=null,routePlan=null,cruisePlane=null,cruiseTex=null,indoTex=null,airportObjects=[],mapPaused=true,routeHudAt=0;
+const R=window.SkyRoutes,WX=window.SkyWeather,N=window.SkyNav,AF=window.SkyAirfields,E=window.SkyElevation;let terrainField=null,airportDatum=0,flatDecor=null,geoRelief=null,reliefAt=0,reliefKey=null,reliefReq=0,reliefAsked=0;let airportRoot=null,airport=null,layout=null,airportEpoch=0,groundSatellite=null,freeGeo=null,freeSector=false,trail=[],lastTrailAt=0,variant="A320",operator="sky",freeImage=null,freeImageAt=0;let hemi,jetShadow,wxData=null,wxLoc=null,wxStatus="offline",weatherPaused=true,weatherWet=0,weatherSun=1;let routeSession=null,routePlan=null,cruisePlane=null,cruiseTex=null,indoTex=null,airportObjects=[],mapPaused=true,routeHudAt=0;
 let mission='takeoff', held=new Set(), keys=new Set(), msg='Pilih misi penerbangan.', showMsg=0, state, lastFrame=0;
 let panelState=SkyPanels.create(SkyDeck.get(variant),0);
 let alertMemory=SkyAlerts.create(),lastAlert=null;
@@ -51,7 +51,7 @@ function terrainWith(x,z,field,datum,lo=layout){
 }
 function terrainY(x,z){if(freeSector)return 0;return terrainWith(x,z,terrainField,airportDatum)}
 function instanced(parent,geo,mat,items){if(!items.length)return;let m=new T.InstancedMesh(geo,mat,items.length), o=new T.Object3D();items.forEach((p,i)=>{o.position.set(p[0],p[1],p[2]);o.scale.set(p[3]||1,p[4]||1,p[5]||1);o.rotation.set(0,p[6]||0,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.instanceMatrix.needsUpdate=true;parent.add(m);return m}
-function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320'){
+function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null){
  // Visual profiles inspired by civil types, not exact engineering replicas; all share
  // the game flight model and runway datum. The gear is independent of the body loft.
  const fleet={
@@ -74,9 +74,10 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320'){
  // nose remains -Z, gear datum remains y=-3.30 and the group remains independently poseable.
  const g=new T.Group();g.scale.setScalar(scale);parent.add(g);
  const airframe=new T.Group();airframe.position.y=rise;airframe.scale.set(F.w,F.h,F.l);g.add(airframe);
- const key=String(paint)+':'+variant;
+ const key=String(paint)+':'+variant+(carrier&&carrier.id!=='sky'?':'+carrier.id:'');
+ const trimColor=carrier?.trim||F.trim,accent=carrier?.accent||'#5aaec0',carrierName=carrier&&carrier.id!=='sky'?SkyAirlines.nameFor(carrier.id,variant).toUpperCase():'SKYWAYS';
  if(!aircraftMaterials.has(key)){
-  const shell=material(paint,.34,.12),trim=material(F.trim,.39,.14),dark=material(0x17232c,.54,.18),rubber=material(0x222427,.94,.03),metal=material(0x89959d,.31,.65),wingPaint=material(0xbdcad2,.46,.25),panel=material(0x81949f,.47,.26);
+  const shell=material(paint,.34,.12),trim=material(trimColor,.39,.14),dark=material(0x17232c,.54,.18),rubber=material(0x222427,.94,.03),metal=material(0x89959d,.31,.65),wingPaint=material(0xbdcad2,.46,.25),panel=material(0x81949f,.47,.26);
   // Draw decals directly onto the curved barrel UVs (one texture instead of dozens of window meshes).
   const bw=1024,bh=paint===0xe8ecee?2048:1024;
   const livery=tex(bw,bh,(c,w,h)=>{c.scale(w/1024,h/2048);w=1024;h=2048;
@@ -94,8 +95,8 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320'){
    for(const u of [.265,.735]){c.strokeStyle='#a1b7c5';c.lineWidth=2;c.beginPath();c.moveTo(w*u,zY(-15));c.lineTo(w*u,zY(14));c.stroke()}
 
    for(const u of [.28,.72]){
-    c.fillStyle='#'+new T.Color(F.trim).getHexString();c.fillRect(w*u-4,zY(15.3),8,zY(-16.6)-zY(15.3));
-    c.fillStyle='#5aaec0';c.fillRect(w*u+(u<.5?5:-7),zY(14.5),2,zY(-16)-zY(14.5));
+    c.fillStyle='#'+new T.Color(trimColor).getHexString();c.fillRect(w*u-4,zY(15.3),8,zY(-16.6)-zY(15.3));
+    c.fillStyle=accent;c.fillRect(w*u+(u<.5?5:-7),zY(14.5),2,zY(-16)-zY(14.5));
    }
    const rounded=(x,y,ww,hh,r)=>{
     c.beginPath();c.moveTo(x+r,y);c.arcTo(x+ww,y,x+ww,y+hh,r);c.arcTo(x+ww,y+hh,x,y+hh,r);c.arcTo(x,y+hh,x,y,r);c.arcTo(x,y,x+ww,y,r);c.closePath();
@@ -131,8 +132,8 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320'){
     poly([[.035,-16.55],[.104,-16.05],[.14,-14.85],[.063,-15.0]],cockpit);
     poly([[.112,-16.02],[.183,-15.24],[.19,-13.9],[.147,-14.81]],cockpit);
     poly([[.19,-15.18],[.223,-14.59],[.22,-13.68],[.199,-13.88]],cockpit);
-    c.save();c.translate(w*(side>0?(F.deck?.065:.116):(F.deck?.935:.884)),zY(-8.6));c.rotate(side>0?Math.PI/2:-Math.PI/2);c.scale(1,-1);c.textAlign='center';c.textBaseline='middle';c.fillStyle='#174e81';c.font='bold 43px Arial';c.fillText('SKYWAYS',0,0);c.fillStyle='#4c849b';c.font='18px Arial';c.fillText(F.label+' · INDONESIA',0,43*side);c.restore();
-    c.save();c.translate(w*(side>0?.34:.66),zY(12));c.rotate(side>0?Math.PI/2:-Math.PI/2);c.scale(1,-1);c.font='bold 25px Arial';c.fillStyle='#2e4f63';c.textAlign='center';c.fillText('PK-SKY',0,0);c.restore();
+    c.save();c.translate(w*(side>0?(F.deck?.065:.116):(F.deck?.935:.884)),zY(-8.6));c.rotate(side>0?Math.PI/2:-Math.PI/2);c.scale(1,-1);c.textAlign='center';c.textBaseline='middle';c.fillStyle='#'+color(trimColor).getHexString();c.font='bold '+(carrierName.length>16?34:43)+'px Arial';c.fillText(carrierName,0,0,520);c.fillStyle='#4c849b';c.font='18px Arial';c.fillText(F.label+' · SIM',0,43*side);c.restore();
+    c.save();c.translate(w*(side>0?.34:.66),zY(12));c.rotate(side>0?Math.PI/2:-Math.PI/2);c.scale(1,-1);c.font='bold 25px Arial';c.fillStyle='#2e4f63';c.textAlign='center';c.fillText('SIM-'+(carrier?.code||'SKY'),0,0);c.restore();
    }
    // Subtle radome seam, tailcone seam, cargo panels; no invented external image.
    c.strokeStyle='rgba(89,111,125,.26)';c.lineWidth=2;for(const z of [-16.8,16.4]){c.beginPath();c.moveTo(0,zY(z));c.lineTo(w,zY(z));c.stroke()}
@@ -147,7 +148,7 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320'){
    c.fillStyle='#9eaeb8';for(let i=0;i<25;i++){c.fillRect(w*.2,h*i/25,1.6,1.6);c.fillRect(w*.77,h*i/25,1.6,1.6)}
   });
   wingPaint.map=wingMap;wingPaint.color.setHex(0xffffff);wingPaint.roughness=.43;wingPaint.metalness=.13;
-  const finMap=tex(512,512,(c,w,h)=>{c.fillStyle='#'+color(F.trim).getHexString();c.fillRect(0,0,w,h);for(const [a,b,col] of [[.12,.49,'#2b8fa9'],[.26,.55,'#e6f1ed']]){c.fillStyle=col;c.beginPath();c.moveTo(0,h*a);c.bezierCurveTo(w*.26,h*(a+.06),w*.59,h*(b+.13),w,h*(b+.15));c.lineTo(w,h*(b+.06));c.bezierCurveTo(w*.55,h*(b+.02),w*.21,h*(a-.08),0,h*(a-.06));c.fill()}
+  const finMap=tex(512,512,(c,w,h)=>{c.fillStyle='#'+color(trimColor).getHexString();c.fillRect(0,0,w,h);for(const [a,b,col] of [[.12,.49,accent],[.26,.55,'#e6f1ed']]){c.fillStyle=col;c.beginPath();c.moveTo(0,h*a);c.bezierCurveTo(w*.26,h*(a+.06),w*.59,h*(b+.13),w,h*(b+.15));c.lineTo(w,h*(b+.06));c.bezierCurveTo(w*.55,h*(b+.02),w*.21,h*(a-.08),0,h*(a-.06));c.fill()}
    c.strokeStyle='#b8d4d76b';c.lineWidth=1;c.beginPath();c.moveTo(w*.78,0);c.lineTo(w*.78,h);c.stroke()
   });
   const finPaint=new T.MeshStandardMaterial({map:finMap,roughness:.39,metalness:.12});const bladeMat=metal.clone();bladeMat.side=T.DoubleSide;
@@ -295,7 +296,7 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320'){
   for(const side of [-1,1]){const door=box(wheels,x+side*.36,top-.13,z,.13,.44,.95,body);door.rotation.z=side*.40}
  }
  if(isPlayer){const taxiLamp=mesh(wheels,new T.SphereGeometry(.24,12,8),whiteLight,0,-2.05,-13*F.l-.32);taxiLamp.scale.z=.60;lightNodes.taxi.push(taxiLamp)}
- g.userData.lightNodes=lightNodes;g.userData.wheels=wheels;g.userData.fans=fans;g.userData.flaps=movableFlaps;g.userData.ailerons=movableAilerons;g.userData.beaconTop=beaconTop;g.userData.beaconBottom=beaconBottom;g.userData.variant=variant;g.userData.engineCount=F.four?4:2;
+ g.userData.lightNodes=lightNodes;g.userData.wheels=wheels;g.userData.fans=fans;g.userData.flaps=movableFlaps;g.userData.ailerons=movableAilerons;g.userData.beaconTop=beaconTop;g.userData.beaconBottom=beaconBottom;g.userData.variant=variant;g.userData.operator=carrier?.id||'sky';g.userData.materialKey=key;g.userData.engineCount=F.four?4:2;
  // Camera position is relative to the aircraft origin, consistent with the existing view system.
  g.userData.cockpit={forward:14.4*F.l*scale,up:(rise+1.38*F.h+hump*.84)*scale};
  g.userData.cameraDistance=Math.max(F.l,F.w)*scale;
@@ -1238,16 +1239,24 @@ function rebuildAirport(ap,refresh=false){
   if(safe)rebuildAirport(ap,true);
  });
 }
-function selectAircraft(v){
- if(!v)v='A320';if(jet&&variant===v)return;
- if(jet){jet.parent?.remove(jet);const geo=new Set();jet.traverse(o=>{if(o.geometry)geo.add(o.geometry)});for(const g of geo)g.dispose();const key=String(0xe8ecee)+':'+variant,old=aircraftMaterials.get(key);if(old){for(const m of old){m.map?.dispose();m.dispose()}aircraftMaterials.delete(key)}}
- variant=v;jet=buildAircraft(scene,1,0xe8ecee,v);$('aircraft-label').textContent=v;pilotType();
+function selectAircraft(v,id=$('airline-select')?.value||'sky'){
+ const carrier=SkyAirlines.get(id);v=SkyAirlines.choose(carrier.id,v||'A320');if(jet&&variant===v&&operator===carrier.id)return;
+ if(jet){jet.parent?.remove(jet);const geo=new Set();jet.traverse(o=>{if(o.geometry)geo.add(o.geometry)});for(const g of geo)g.dispose();const key=jet.userData.materialKey,old=aircraftMaterials.get(key);if(old){for(const m of old){m.map?.dispose();m.dispose()}aircraftMaterials.delete(key)}}
+ operator=carrier.id;variant=v;jet=buildAircraft(scene,1,0xe8ecee,v,carrier);$('airline-code').textContent=operator==='sky'?'SOFIA & ALI':carrier.code;$('aircraft-label').textContent=v;$('brand').title=SkyAirlines.nameFor(carrier.id,v)+' • '+SkyAirlines.names[v]+' (SIM)';pilotType();
 }
 function initSelectors(){
- const sel=$('practice-airport'),search=$('practice-search');
+ const sel=$('practice-airport'),search=$('practice-search'),carrier=$('airline-select'),fleet=$('fleet-select');
+ // Existing all-aircraft default remains accessible. Airline options constrain available families only.
+ for(const group of ['Simulasi','Indonesia','Internasional']){
+  const opt=document.createElement('optgroup');opt.label=group;
+  for(const r of SkyAirlines.rows.filter(x=>group==='Internasional'?!['Simulasi','Indonesia'].includes(x.country):x.country===group)){const o=document.createElement('option');o.value=r.id;o.textContent=r.name+(group==='Internasional'?' • '+r.country:'');opt.append(o)}
+  carrier.append(opt);
+ }
+ carrier.value='sky';
+ function filter(){const r=SkyAirlines.get(carrier.value),keep=SkyAirlines.choose(r.id,fleet.value);fleet.replaceChildren();for(const type of r.types){const o=document.createElement('option');o.value=type;o.textContent=SkyAirlines.names[type];fleet.append(o)}fleet.value=keep;note()}
  function fill(){const keep=sel.value||'CGK',q=search.value.toLowerCase().trim(),rows=window.SKY_AIRPORTS.filter(a=>!q||a.slice(0,4).join(' ').toLowerCase().includes(q)||a[6].toLowerCase().includes(q));sel.replaceChildren();if(!rows.some(a=>a[0]===keep))rows.unshift(R.byCode.get(keep));for(const a of rows){if(!a)continue;const o=document.createElement('option');o.value=a[0];o.textContent=a[0]+' · '+a[1]+' ('+a[3]+')';sel.append(o)}sel.value=keep;note()}
- function note(){const a=R.byCode.get(sel.value)||R.byCode.get('CGK'),lo=AF.get(a),v=$('fleet-select').value;const dp=SkyDeck.get(v),engines=dp.engines;$('fleet-info').textContent=dp.description+' • '+engines+' mesin • '+a[0]+' RWY '+lo.le+'/'+lo.he+' '+Math.round(lo.length).toLocaleString('id-ID')+' m × '+Math.round(lo.width)+' m • '+(lo.actual?(lo.other.length+1)+' runway terdata':'runway latihan (data tidak lengkap)')}
- search.addEventListener('input',fill);sel.addEventListener('change',note);$('fleet-select').addEventListener('change',note);fill();
+ function note(){const a=R.byCode.get(sel.value)||R.byCode.get('CGK'),lo=AF.get(a),v=fleet.value,r=SkyAirlines.get(carrier.value),dp=SkyDeck.get(v);$('fleet-info').textContent=SkyAirlines.nameFor(r.id,v)+' • '+r.types.length+' tipe game • '+dp.engines+' mesin • '+dp.description+' • '+a[0]+' RWY '+lo.le+'/'+lo.he+' '+Math.round(lo.length).toLocaleString('id-ID')+' m × '+Math.round(lo.width)+' m';$('airline-palette').style.setProperty('--fleet-trim',r.trim||'#174e81');$('airline-palette').style.setProperty('--fleet-accent',r.accent||'#5aaec0');$('airline-palette').textContent=SkyAirlines.nameFor(r.id,v)+' · '+(SkyAirlines.names[v]||'');}
+ carrier.addEventListener('change',filter);search.addEventListener('input',fill);sel.addEventListener('change',note);fleet.addEventListener('change',note);fill();filter();
 }
 // Recenter the scene when leaving local scenery; keep real geographic position,
 // attitude, speed, altitude, pilot settings and elapsed flight time intact.
@@ -1870,7 +1879,7 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU();syncThrust();SkyPanelUI.u
  $('reset').textContent=s.done&&s.stage===2?'LANJUT BEBAS':'ULANG';
  $('message').textContent=paused&&started?'Penerbangan dijeda.':showMsg>0?msg:(routeSession?(routeSession.phase==='cruise'?'Jelajah satelit • NASA Blue Marble':((routeSession.phase==='departure'?routeSession.from:routeSession.to)[0]+' • '+(routeSession.phase==='departure'?routeSession.from:routeSession.to)[1])):(s.ground?('RWY '+W.le+'/'+W.he+' • '+airport[0]+(W.actual?'':' (latihan)')):('Terbang bebas • '+airport[0])));$('power').textContent=Math.round(s.thr*100)+'%';$('throttle').value=Math.round(s.thr*100);syncThrust();
  const reliefSource=(freeSector||routeSession?.phase==='cruise')?(geoRelief?.source||'DEM offline kasar'):(terrainField?.source||'DEM tidak ada');
- const data=[];if(airportLife&&!freeSector&&(!routeSession||routeSession.phase!=='cruise'))data.push('TRAFIK SIM');
+ const data=[SkyAirlines.nameFor(operator,variant)+' • '+SkyAirlines.names[variant]+' (SIM)'];if(airportLife&&!freeSector&&(!routeSession||routeSession.phase!=='cruise'))data.push('TRAFIK SIM');
  if(wxData)data.push((WX.mode==='live'?(WX.status==='offline'?'SIMULASI':WX.status==='loading'||WX.status==='cached'?'TERAKHIR':wxData.source==='METAR'?'METAR':'MODEL'):'MANUAL')+' · '+Math.round(wxData.wind)+' kt · VIS '+(wxData.vis/1000).toFixed(1)+' km');
  if(inCloud)data.push('VIS SIM '+(1.35/mix(skyArt.baseFog,Math.max(skyArt.baseFog,.0024),skyArt.airInside)/1000).toFixed(1)+' km');data.push(reliefSource);
  const art=airportRoot?.userData.natural;if(!freeSector&&routeSession?.phase!=='cruise'&&art)data.push(art.detail||art.near||art.wide?'CITRA EOX 2024':'CITRA NASA / SIM');else if(photoMode()){const p=navPosition();data.push(p&&(N.covers(cruiseAerial?.near,p.lat,p.lon,0)||N.covers(cruiseAerial?.wide,p.lat,p.lon,0))?'CITRA EOX 2024':'CITRA NASA / SIM')}

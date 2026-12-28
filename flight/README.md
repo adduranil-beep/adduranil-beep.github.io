@@ -88,3 +88,33 @@ Peta NAV/ND dan perencana menampilkan garis putus-putus biru untuk rencana perja
 
 ### v4.7 — cuaca mengikuti area pesawat
 Mode cuaca aktual mengambil model Open-Meteo berdasarkan koordinat posisi game saat berangkat, jelajah, terbang bebas/manual dan tiba. Posisi diperiksa tiap 4 detik; permintaan baru saat berpindah sekitar 15 km, perubahan area bandara atau tiap 5 menit, minimum 12 detik antarpanggilan. METAR hanya digunakan dekat bandara dan di fase lokal rendah, cache per stasiun 5 menit, maksimum satu permintaan per menit. Data terdahulu ditandai dan asal sampel serta posisi terlihat; kegagalan tidak mengaku cuaca aktual. Warna langit, tutupan awan, jumlah presipitasi, jarak pandang dan angin game bertransisi bertahap sekitar 3 detik; arah matahari mengikuti lokasi game. Sumber [Open-Meteo](https://open-meteo.com/en/docs) memakai model kondisi terkini 15 menit, bukan pengamatan cuaca per detik atau cuaca pada ketinggian pesawat; keadaan awan/efek 3D merupakan simulasi. Mode manual tetap tersedia dan tidak memakai GPS HP.
+
+### v4.8 — pilihan maskapai penumpang
+Pilih maskapai sebelum tipe pesawat. Tipe yang muncul merupakan **keluarga jet yang tersedia dalam game dan didukung referensi armada berikut** (bukan daftar penuh, penempatan pesawat, jadwal aktual, ataupun jaminan tipe tertentu pada rute nyata). Referensi diperiksa 28 Desember 2026; armada dapat berubah. Model game menyederhanakan subvarian seperti neo/ceo, 737 MAX 8/9, A330-200/-300/neo, dan berbagai widebody. ATR, Embraer, dan tipe lain tanpa model game tidak dipalsukan sebagai jet lain. Skyways masih menyediakan semua 11 tipe. Nama operator, warna cat/garis dekoratif orisinal dan kode SIM muncul pada pesawat pemain. Tidak menyalin logo, grafis khusus, registrasi atau livery resmi maskapai; tidak ada afiliasi/endorsement. QantasLink ditampilkan untuk A220 dalam pilihan Qantas/QantasLink.
+
+| Maskapai | Rujukan armada publik (keluarga penumpang) |
+|---|---|
+| Garuda Indonesia | [Fleet revitalization](https://www.garuda-indonesia.com/static/en/garuda-indonesia-experience/fleets/fleet-revitalization.html?lang=en&loc=en) dan [laporan 2025](https://www.garuda-indonesia.com/static/content/dam/garuda/hubungan-investor/AR-GARUDA-2025_Final.pdf) |
+| Citilink | [Garuda Group 2025](https://www.garuda-indonesia.com/static/content/dam/garuda/hubungan-investor/AR-GARUDA-2025_Final.pdf#page=89) |
+| Lion Air | [Our Fleet](https://www.lionair.co.id/en/about-us/our-fleet) |
+| Batik Air Indonesia | [DGCA Civil Aircraft Register 2026](https://imsis-djpu.kemenhub.go.id/PortalDKPPU/CAR2026Digital.pdf#page=156), [register 2025](https://imsis-djpu.kemenhub.go.id/PortalDKPPU/CAR2025D.pdf#page=118) |
+| Indonesia AirAsia | [AirAsia Newsroom](https://newsroom.airasia.com/news/2023/1/16/airasia-indonesia-sambut-pesawat-pk-azq) |
+| Super Air Jet | [DGCA Register 2026](https://imsis-djpu.kemenhub.go.id/PortalDKPPU/CAR2026Digital.pdf#page=157) |
+| Pelita Air | [Armada](https://corporate.pelita-air.com/fleet?lang=id) |
+| Singapore Airlines | [Fleet](https://www.singaporeair.com/in_ID/id/flying-withus/our-story/our-fleet/) dan [1H FY26/27](https://www.singaporeair.com/en_UK/us/about-us/information-for-investors/financial-results-and-briefings/News-Release-for-1H-FY2627/) |
+| Malaysia Airlines | [Fleet](https://www.malaysiaairlines.com/my/en/experience/our-fleet.html), [737-8](https://www.malaysiaairlines.com/my/en/experience/our-fleet-new/b737-8.html) |
+| Thai Airways | [Fleet](https://www.thaiairways.com/en-id/content/our-fleet/) |
+| Cathay Pacific | [Aircraft and fleet](https://www.cathaypacific.com/cx/en_US/flying-with-us/aircraft-and-fleet.html) |
+| ANA | [Fleet statistics](https://cad.www.ana.co.jp/group/en/company/ana/scale/) dan [domestic seat maps](https://cad.www.ana.co.jp/en/jp/guide/prepare/seatmap/domestic/) |
+| Japan Airlines | [Seat configuration](https://www.jal.co.jp/id-id/jal-experience/seat-map.html) |
+| Korean Air | [Fleet](https://www.koreanair.com/contents/plan-your-travel/in-flight-experience/fleet?hl=en) dan [facts](https://www.koreanair.com/contents/footer/about-us/who-we-are/overview/introduce-corporation?hl=en) |
+| Qantas / QantasLink | [737](https://www.qantas.com/en-id/onboard/fleet/737), [A220](https://www.qantas.com/en-id/onboard/fleet/a220), [A321](https://www.qantas.com/en-id/onboard/fleet/a321), [A330](https://www.qantas.com/en-id/onboard/fleet/a330), [787](https://www.qantas.com/en-id/onboard/fleet/787), [A380](https://www.qantas.com/en-id/onboard/fleet/a380) |
+| Emirates | [Fleet](https://www.emirates.com/us/english/experience/our-fleet/) |
+| Etihad | [Fleet](https://www.etihad.com/id-id/plan/fly-with-etihad/our-fleet) |
+| Qatar Airways | [Fleet](https://www.qatarairways.com/id-id/fleet.html) |
+| Turkish Airlines | [Investor fleet](https://investor.turkishairlines.com/en/financial-and-operational/fleet) |
+| Lufthansa | [Fleet](https://www.lufthansa.com/us/en/seat-maps) |
+| Air France | [Fleet](https://armenia.airfrance.com/information/prepare/nos-avions) |
+| British Airways | [Fleet facts](https://www.britishairways.com/content/information/about-ba/fleet-facts) |
+| KLM | [Aircraft types](https://saudi.klm.com/information/travel-class-extra-options/aircraft-types), [KLM XR](https://xr.klm.com/klm/) |
+| Delta Air Lines | [Aircraft](https://www.delta.com/intl/en/aircraft/overview), [fleet statistics](https://www.delta.com/us/en/about-delta/corporate-information) |
