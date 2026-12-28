@@ -118,3 +118,6 @@ Pilih maskapai sebelum tipe pesawat. Tipe yang muncul merupakan **keluarga jet y
 | British Airways | [Fleet facts](https://www.britishairways.com/content/information/about-ba/fleet-facts) |
 | KLM | [Aircraft types](https://saudi.klm.com/information/travel-class-extra-options/aircraft-types), [KLM XR](https://xr.klm.com/klm/) |
 | Delta Air Lines | [Aircraft](https://www.delta.com/intl/en/aircraft/overview), [fleet statistics](https://www.delta.com/us/en/about-delta/corporate-information) |
+
+### v4.9 — pandangan kokpit lebih luas
+Kokpit terbuka secara default dengan mode **LUAS**: kamera vertikal 72° (HP mendatar) atau 82° (tegak), dibanding 62°/74° pada mode lengkap, dengan bingkai dan glareshield lebih ramping. Tiga layar utama PFD, ND, dan ECAM/EICAS tetap aktif. Di layar mendatar yang cukup lebar, panel autopilot berada di sebelah instrumen, bukan di atasnya. Peta mini yang menduplikasi ND disembunyikan, tetapi tombol NAV, RADAR, Detail, dan panel kokpit lengkap tetap bisa dibuka. Ketuk LUAS/STD untuk kembali ke kokpit lengkap tanpa mengubah posisi/kendali/autopilot pesawat; geser, cubit, zoom dan reset tetap bekerja. Tidak ada perubahan fisika, izin atau data navigasi. Ini visual permainan fiktif, bukan replika bersertifikasi.
