@@ -91,7 +91,7 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
  const airframe=new T.Group();airframe.position.y=rise;airframe.scale.set(F.w,F.h,F.l);g.add(airframe);
  const key=String(paint)+':'+variant+(carrier&&carrier.id!=='sky'?':'+carrier.id:'');
  const trimColor=carrier?.trim||F.trim,accent=carrier?.accent||'#5aaec0',carrierName=carrier&&carrier.id!=='sky'?SkyAirlines.nameFor(carrier.id,variant).toUpperCase():'SKYWAYS';
- const brand=carrier?brandImages.get(SkyAirlines.brandKey(carrier.id,variant)):null,indo=SkyIndoLivery.get(carrier?.id);
+ const brand=carrier?brandImages.get(SkyAirlines.brandKey(carrier.id,variant)):null,indo=window.SkyIndoLivery?.get(carrier?.id)||null;
  if(!aircraftMaterials.has(key)){
   const shell=material(indo?.shell||paint,.34,.12),trim=material(indo?.tip||trimColor,.39,.14),dark=material(0x17232c,.54,.18),rubber=material(0x222427,.94,.03),metal=material(0x89959d,.31,.65),wingPaint=material(0xbdcad2,.46,.25),panel=material(0x81949f,.47,.26);
   // Draw decals directly onto the curved barrel UVs (one texture instead of dozens of window meshes).
@@ -1938,5 +1938,8 @@ const km={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',a:'y
 window.addEventListener('keydown',e=>{if(SkyPanelUI.isOpen())return;let k=e.key.length===1?e.key.toLowerCase():e.key;if(km[k]){e.preventDefault();keys.add(km[k])}else if(!e.repeat){const a={g:'gear',f:'flaps',b:'brake',c:'view'}[k];if(a)action(a);else if(k==='Escape'){if(cameraDrawerOpen)setCameraDrawer(false);else if(!$('weather-panel').hidden)$('weather-close').click();else togglePause()}}});
 window.addEventListener('keyup',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;keys.delete(km[k])});window.addEventListener('blur',()=>{releasePilot()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&started){paused=true;releasePilot();$('pause').textContent='Lanjut'}});
 window.addEventListener('resize',()=>{if(renderer)resize()});$('scene').addEventListener('webglcontextlost',e=>{e.preventDefault();paused=true;SkyAudio.silence();$('err').textContent='Grafis 3D dihentikan perangkat. Muat ulang simulator untuk melanjutkan.';$('err').hidden=false});
-loadBrandImages().then(()=>{SkyAudio.init();SkySystems.init();SkyRadar.init();cameraInput();pilotInput();init()}).catch(e=>{console.error(e);$('err').hidden=false});
+loadBrandImages().then(()=>{SkyAudio.init();SkySystems.init();SkyRadar.init();cameraInput();pilotInput();init()}).catch(e=>{
+ console.error(e);const err=$('err');err.hidden=false;
+ const detail=String(e?.message||e||'');err.textContent=/WebGL|context creation/i.test(detail)?'Grafis 3D gagal diinisialisasi. Tutup dan buka kembali Skyways.':'Skyways gagal memuat sistem permainan. Muat ulang atau gunakan pembaruan APK terbaru. ('+detail.slice(0,100)+')';
+});
 })();

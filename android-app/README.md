@@ -89,3 +89,5 @@ Versi 3.5 (versionCode 28): antarmuka Skyways lebih rapi dengan kartu instrumen,
 - v4.11 (versionCode 44): logo referensi 24 maskapai dan QantasLink, 8 desain ekor, seluruhnya aset lokal offline.
 
 - v4.12 (versionCode 45): tujuh livery Indonesia dengan logo, corak ekor, cat badan, dan warna mesin masing-masing; aset offline.
+
+- v4.13 (versionCode 46): perbaikan daftar rute WebView untuk dua skrip livery dan raster maskapai. Logo dalam APK dilayani dari file WebP lokal, bukan data URL; tidak ada izin atau akses jaringan baru.
