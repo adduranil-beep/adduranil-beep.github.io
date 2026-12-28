@@ -18,6 +18,21 @@ const color=c=>new T.Color(c);
 function material(c,roughness=.78,metalness=.02){return new T.MeshStandardMaterial({color:c,roughness,metalness})}
 const palette={grass:0x667f43,asphalt:0x353b3c,concrete:0x9b9d96,white:0xdce3e5,glass:0x355465,roof:0x657b89,metal:0x838f94,yellow:0xd9b54c};
 const aircraftMaterials=new Map();
+const brandImages=new Map();
+// Decode the small local reference marks before starting the simulator, so
+// a selected paint texture never depends on a remote fetch or late redraw.
+async function loadBrandImages(){
+ const entries=Object.entries(window.SkyBrandAssets||{});
+ await Promise.all(entries.map(async ([key,asset])=>{
+  const load=src=>new Promise(resolve=>{if(!src)return resolve(null);const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>resolve(null);i.src=src});
+  const [logo,tail]=await Promise.all([load(asset.logo),load(asset.tail)]);
+  brandImages.set(key,{logo,tail});
+ }));
+}
+function drawBrand(c,img,maxW,maxH){
+ const {w,h}=SkyAirlines.fitLogo(img.naturalWidth,img.naturalHeight,maxW,maxH);
+ c.drawImage(img,-w/2,-h/2,w,h);
+}
 const mats={}; Object.keys(palette).forEach(k=>mats[k]=material(palette[k]));
 function mesh(parent,g,m,x=0,y=0,z=0){let o=new T.Mesh(g,m);o.position.set(x,y,z);parent.add(o);return o}
 function box(parent,x,y,z,w,h,d,m){return mesh(parent,new T.BoxGeometry(w,h,d),m,x,y,z)}
@@ -76,6 +91,7 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
  const airframe=new T.Group();airframe.position.y=rise;airframe.scale.set(F.w,F.h,F.l);g.add(airframe);
  const key=String(paint)+':'+variant+(carrier&&carrier.id!=='sky'?':'+carrier.id:'');
  const trimColor=carrier?.trim||F.trim,accent=carrier?.accent||'#5aaec0',carrierName=carrier&&carrier.id!=='sky'?SkyAirlines.nameFor(carrier.id,variant).toUpperCase():'SKYWAYS';
+ const brand=carrier?brandImages.get(SkyAirlines.brandKey(carrier.id,variant)):null;
  if(!aircraftMaterials.has(key)){
   const shell=material(paint,.34,.12),trim=material(trimColor,.39,.14),dark=material(0x17232c,.54,.18),rubber=material(0x222427,.94,.03),metal=material(0x89959d,.31,.65),wingPaint=material(0xbdcad2,.46,.25),panel=material(0x81949f,.47,.26);
   // Draw decals directly onto the curved barrel UVs (one texture instead of dozens of window meshes).
@@ -132,7 +148,7 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
     poly([[.035,-16.55],[.104,-16.05],[.14,-14.85],[.063,-15.0]],cockpit);
     poly([[.112,-16.02],[.183,-15.24],[.19,-13.9],[.147,-14.81]],cockpit);
     poly([[.19,-15.18],[.223,-14.59],[.22,-13.68],[.199,-13.88]],cockpit);
-    c.save();c.translate(w*(side>0?(F.deck?.065:.116):(F.deck?.935:.884)),zY(-8.6));c.rotate(side>0?Math.PI/2:-Math.PI/2);c.scale(1,-1);c.textAlign='center';c.textBaseline='middle';c.fillStyle='#'+color(trimColor).getHexString();c.font='bold '+(carrierName.length>16?34:43)+'px Arial';c.fillText(carrierName,0,0,520);c.fillStyle='#4c849b';c.font='18px Arial';c.fillText(F.label+' · SIM',0,43*side);c.restore();
+    c.save();c.translate(w*(side>0?(F.deck?.065:.116):(F.deck?.935:.884)),zY(-8.6));c.rotate(side>0?Math.PI/2:-Math.PI/2);c.scale(1,-1);c.textAlign='center';c.textBaseline='middle';c.fillStyle='#'+color(trimColor).getHexString();c.font='bold '+(carrierName.length>16?34:43)+'px Arial';if(brand?.logo)drawBrand(c,brand.logo,600,F.deck?65:84);else c.fillText(carrierName,0,0,520);c.fillStyle='#4c849b';c.font='18px Arial';c.fillText(F.label+' · SIM',0,55*side);c.restore();
     c.save();c.translate(w*(side>0?.34:.66),zY(12));c.rotate(side>0?Math.PI/2:-Math.PI/2);c.scale(1,-1);c.font='bold 25px Arial';c.fillStyle='#2e4f63';c.textAlign='center';c.fillText('SIM-'+(carrier?.code||'SKY'),0,0);c.restore();
    }
    // Subtle radome seam, tailcone seam, cargo panels; no invented external image.
@@ -148,7 +164,7 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
    c.fillStyle='#9eaeb8';for(let i=0;i<25;i++){c.fillRect(w*.2,h*i/25,1.6,1.6);c.fillRect(w*.77,h*i/25,1.6,1.6)}
   });
   wingPaint.map=wingMap;wingPaint.color.setHex(0xffffff);wingPaint.roughness=.43;wingPaint.metalness=.13;
-  const finMap=tex(512,512,(c,w,h)=>{c.fillStyle='#'+color(trimColor).getHexString();c.fillRect(0,0,w,h);for(const [a,b,col] of [[.12,.49,accent],[.26,.55,'#e6f1ed']]){c.fillStyle=col;c.beginPath();c.moveTo(0,h*a);c.bezierCurveTo(w*.26,h*(a+.06),w*.59,h*(b+.13),w,h*(b+.15));c.lineTo(w,h*(b+.06));c.bezierCurveTo(w*.55,h*(b+.02),w*.21,h*(a-.08),0,h*(a-.06));c.fill()}
+  const finMap=tex(512,512,(c,w,h)=>{c.fillStyle='#'+color(trimColor).getHexString();c.fillRect(0,0,w,h);if(brand?.tail){c.drawImage(brand.tail,0,0,w,h);return}for(const [a,b,col] of [[.12,.49,accent],[.26,.55,'#e6f1ed']]){c.fillStyle=col;c.beginPath();c.moveTo(0,h*a);c.bezierCurveTo(w*.26,h*(a+.06),w*.59,h*(b+.13),w,h*(b+.15));c.lineTo(w,h*(b+.06));c.bezierCurveTo(w*.55,h*(b+.02),w*.21,h*(a-.08),0,h*(a-.06));c.fill()}
    c.strokeStyle='#b8d4d76b';c.lineWidth=1;c.beginPath();c.moveTo(w*.78,0);c.lineTo(w*.78,h);c.stroke()
   });
   const finPaint=new T.MeshStandardMaterial({map:finMap,roughness:.39,metalness:.12});const bladeMat=metal.clone();bladeMat.side=T.DoubleSide;
@@ -200,7 +216,7 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
    for(let j=0;j<=n;j++){
     const theta=j/n*Math.PI*2,q=(1-Math.cos(theta))/2,shape=Math.sin(theta)*(.62+.38*(1-q));
     const h=th*shape*.5,zz=lead+chord*q,xx=vertical?h:span*side,yy=vertical?span:y+h;
-    pts.push(xx,yy,zz);uv.push(q,i/(sections.length-1));
+    pts.push(xx,yy,zz);uv.push(q,vertical&&mat===finPaint&&brand?.tail?(span-sections[0][0])/(sections[sections.length-1][0]-sections[0][0]):i/(sections.length-1));
    }
    if(i)for(let j=0;j<n;j++){const a=(i-1)*(n+1)+j,b=i*(n+1)+j;const flip=!vertical&&side===1;if(flip)idx.push(a,a+1,b,a+1,b+1,b);else idx.push(a,b,a+1,a+1,b,b+1)}
   }
@@ -1255,7 +1271,7 @@ function initSelectors(){
  carrier.value='sky';
  function filter(){const r=SkyAirlines.get(carrier.value),keep=SkyAirlines.choose(r.id,fleet.value);fleet.replaceChildren();for(const type of r.types){const o=document.createElement('option');o.value=type;o.textContent=SkyAirlines.names[type];fleet.append(o)}fleet.value=keep;note()}
  function fill(){const keep=sel.value||'CGK',q=search.value.toLowerCase().trim(),rows=window.SKY_AIRPORTS.filter(a=>!q||a.slice(0,4).join(' ').toLowerCase().includes(q)||a[6].toLowerCase().includes(q));sel.replaceChildren();if(!rows.some(a=>a[0]===keep))rows.unshift(R.byCode.get(keep));for(const a of rows){if(!a)continue;const o=document.createElement('option');o.value=a[0];o.textContent=a[0]+' · '+a[1]+' ('+a[3]+')';sel.append(o)}sel.value=keep;note()}
- function note(){const a=R.byCode.get(sel.value)||R.byCode.get('CGK'),lo=AF.get(a),v=fleet.value,r=SkyAirlines.get(carrier.value),dp=SkyDeck.get(v);$('fleet-info').textContent=SkyAirlines.nameFor(r.id,v)+' • '+r.types.length+' tipe game • '+dp.engines+' mesin • '+dp.description+' • '+a[0]+' RWY '+lo.le+'/'+lo.he+' '+Math.round(lo.length).toLocaleString('id-ID')+' m × '+Math.round(lo.width)+' m';$('airline-palette').style.setProperty('--fleet-trim',r.trim||'#174e81');$('airline-palette').style.setProperty('--fleet-accent',r.accent||'#5aaec0');$('airline-palette').textContent=SkyAirlines.nameFor(r.id,v)+' · '+(SkyAirlines.names[v]||'');}
+ function note(){const a=R.byCode.get(sel.value)||R.byCode.get('CGK'),lo=AF.get(a),v=fleet.value,r=SkyAirlines.get(carrier.value),dp=SkyDeck.get(v);$('fleet-info').textContent=SkyAirlines.nameFor(r.id,v)+' • '+r.types.length+' tipe game • '+dp.engines+' mesin • '+dp.description+' • '+a[0]+' RWY '+lo.le+'/'+lo.he+' '+Math.round(lo.length).toLocaleString('id-ID')+' m × '+Math.round(lo.width)+' m';$('airline-palette').style.setProperty('--fleet-trim',r.trim||'#174e81');$('airline-palette').style.setProperty('--fleet-accent',r.accent||'#5aaec0');const img=$('airline-logo'),key=SkyAirlines.brandKey(r.id,v),mark=brandImages.get(key)?.logo;img.hidden=!mark;if(mark){img.src=mark.src;img.alt='Logo '+SkyAirlines.nameFor(r.id,v)}else{img.removeAttribute('src');img.alt=''}$('airline-palette').textContent=SkyAirlines.nameFor(r.id,v)+' · '+(SkyAirlines.names[v]||'');}
  carrier.addEventListener('change',filter);search.addEventListener('input',fill);sel.addEventListener('change',note);fleet.addEventListener('change',note);fill();filter();
 }
 // Recenter the scene when leaving local scenery; keep real geographic position,
@@ -1912,5 +1928,5 @@ const km={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',a:'y
 window.addEventListener('keydown',e=>{if(SkyPanelUI.isOpen())return;let k=e.key.length===1?e.key.toLowerCase():e.key;if(km[k]){e.preventDefault();keys.add(km[k])}else if(!e.repeat){const a={g:'gear',f:'flaps',b:'brake',c:'view'}[k];if(a)action(a);else if(k==='Escape'){if(cameraDrawerOpen)setCameraDrawer(false);else if(!$('weather-panel').hidden)$('weather-close').click();else togglePause()}}});
 window.addEventListener('keyup',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;keys.delete(km[k])});window.addEventListener('blur',()=>{releasePilot()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&started){paused=true;releasePilot();$('pause').textContent='Lanjut'}});
 window.addEventListener('resize',()=>{if(renderer)resize()});$('scene').addEventListener('webglcontextlost',e=>{e.preventDefault();paused=true;SkyAudio.silence();$('err').textContent='Grafis 3D dihentikan perangkat. Muat ulang simulator untuk melanjutkan.';$('err').hidden=false});
-try{SkyAudio.init();SkySystems.init();SkyRadar.init();cameraInput();pilotInput();init()}catch(e){console.error(e);$('err').hidden=false}
+loadBrandImages().then(()=>{SkyAudio.init();SkySystems.init();SkyRadar.init();cameraInput();pilotInput();init()}).catch(e=>{console.error(e);$('err').hidden=false});
 })();
