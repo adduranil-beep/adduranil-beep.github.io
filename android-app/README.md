@@ -83,3 +83,5 @@ Versi 3.5 (versionCode 28): antarmuka Skyways lebih rapi dengan kartu instrumen,
   APK tetap di bawah batas unduhan 5 MiB: audio sumber milik pengguna tetap lengkap, dikodekan 48 kbps pada APK saja (file MP3 web asli tidak berubah).
 
 - v4.9 (versionCode 42): Skyways mode kokpit LUAS/STD, bidang pandang kamera dan kaca depan lebih lapang, tiga instrumen utama dan panel lengkap tetap tersedia. Coalworks dan game keluarga tetap disertakan. Tidak ada izin baru.
+
+- v4.10 (versionCode 43): Skyways kaca depan lebih luas, FOV LUAS 78°/88°, drawer Kamera tertutup saat terbang. Kontrol terbang, peta, kamera dan mode STD tetap tersedia.

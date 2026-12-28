@@ -1360,6 +1360,7 @@ function resetRoute(){
  routeSession=null;routePlan=null;freeGeo=null;freeSector=false;trail=[];cruiseScenery(false);if(R)R.setFlight(null);$('route-mission').hidden=true;
 }
 function beginRoute(r){
+ setCameraDrawer(false);
  resetCamera();routeSession=r;routePlan={from:r.from,to:r.to,km:r.km};freeGeo=null;freeSector=false;trail=[];selectAircraft($('fleet-select').value);rebuildAirport(r.from);cruiseScenery(false);reset('takeoff');paused=false;started=true;$('overlay').hidden=true;$('pause').textContent='Jeda';
  routeSession.phase='departure';if(WX)WX.locationChanged();$('route-mission').hidden=false;R.setFlight(r);routeHud(0,true);
  say('Berangkat '+r.from[0]+' • '+r.from[1]+'. Naikkan daya dan lepas landas.',14);
@@ -1417,11 +1418,12 @@ function updateCruiseMap(){
 }
 function init(){renderer=new T.WebGLRenderer({canvas:$('scene'),antialias:true,alpha:false,powerPreference:'high-performance'});renderer.outputEncoding=T.sRGBEncoding;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.45));scene=new T.Scene();scene.fog=new T.FogExp2(0xc4dce8,.000057);camera=new T.PerspectiveCamera(66,1,.5,65000);hemi=new T.HemisphereLight(0xe2f4ff,0x69754f,1.05);scene.add(hemi);sun=new T.DirectionalLight(0xffedcb,1.32);sun.position.set(-6000,7000,-8000);scene.add(sun);buildSky();rebuildAirport(R.byCode.get('CGK'));jet=buildAircraft(scene,1,0xe8ecee,'A320');const shTex=tex(256,256,(c,w,h)=>{c.translate(w/2,h/2);c.fillStyle='rgba(0,0,0,.53)';c.shadowColor='rgba(0,0,0,.7)';c.shadowBlur=7;c.beginPath();c.ellipse(0,0,12,101,0,0,Math.PI*2);c.fill();c.beginPath();c.moveTo(0,-21);c.lineTo(111,18);c.lineTo(111,34);c.lineTo(0,18);c.lineTo(-111,34);c.lineTo(-111,18);c.closePath();c.fill();c.beginPath();c.moveTo(0,62);c.lineTo(48,82);c.lineTo(48,91);c.lineTo(0,82);c.lineTo(-48,91);c.lineTo(-48,82);c.closePath();c.fill()});jetShadow=plane(scene,0,.23,0,43,44,new T.MeshBasicMaterial({map:shTex,transparent:true,depthWrite:false,opacity:.65}));initGeo();resize();reset('takeoff');initSelectors();N.init({state:navState});if(R)R.init({start:beginRoute,free:ap=>start('free',ap),open:()=>{mapPaused=paused;paused=true;SkyAudio.silence();releasePilot()},close:()=>{paused=mapPaused},approach:beginApproach,newRoute:()=>{resetRoute();started=false;paused=true;$('overlay').hidden=false;$('resume').hidden=true}});if(WX){WX.init({location:weatherLocation,apply:queueWeather,started:()=>started,open:()=>{weatherPaused=paused;paused=true;SkyAudio.silence();releasePilot()},close:()=>{paused=weatherPaused}});WX.locationChanged()}requestAnimationFrame(loop)}
 // Camera-only controls: never mutate aircraft position, attitude or throttle.
-let cockpitWide=true; // Display preference only; flight state is untouched.
+let cockpitWide=true,cameraDrawerOpen=false; // Display preferences only; flight state is untouched.
 const cameraViews=Array.from({length:4},()=>({yaw:0,pitch:0,zoom:1}));
 const cameraPointers=new Map();
 let cameraGesture=null;
 function cameraBaseFov(){return innerWidth<innerHeight?74:62}
+function setCameraDrawer(open){cameraDrawerOpen=!!open;const panel=$('camera-tools'),button=$('camera-toggle');panel.hidden=!cameraDrawerOpen;button.setAttribute('aria-expanded',String(cameraDrawerOpen));button.textContent=cameraDrawerOpen?'Kamera ▴':'Kamera ▾';}
 function updateCameraUI(){
  const q=cameraViews[view]; document.body.dataset.camera=String(view);document.body.dataset.cockpit=cockpitWide?'wide':'full';const wideButton=$('camera-wide');wideButton.hidden=view!==0;wideButton.setAttribute('aria-pressed',String(cockpitWide));wideButton.textContent=cockpitWide?'LUAS':'STD';wideButton.title=cockpitWide?'Kembali ke kokpit lengkap':'Aktifkan pandangan kokpit luas';$('camera-photo').hidden=view!==3;$('camera-photo').textContent=downPhoto?'CITRA':'3D';$('camera-photo').setAttribute('aria-pressed',String(downPhoto));$('camera-hint').textContent=photoMode()?'Pandangan peta · cubit untuk zoom':'Geser untuk putar · cubit untuk zoom'; $('camera-zoom-value').textContent=q.zoom.toFixed(1)+'×';
  $('camera-reset').setAttribute('aria-label','Kembalikan sudut kamera dan zoom');
@@ -1445,7 +1447,7 @@ function cameraInput(){
  const refresh=()=>{cameraGesture=cameraMeasure()};
  el.addEventListener('pointerdown',e=>{
   if(!started||!$('overlay').hidden||!$('route-panel').hidden||!$('weather-panel').hidden||(e.pointerType==='mouse'&&e.button!==0)||cameraPointers.size>=2)return;
-  e.preventDefault();cameraPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});el.setPointerCapture(e.pointerId);refresh();
+  e.preventDefault();if(cameraDrawerOpen)setCameraDrawer(false);cameraPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});el.setPointerCapture(e.pointerId);refresh();
  });
  el.addEventListener('pointermove',e=>{
   if(!cameraPointers.has(e.pointerId))return;e.preventDefault();cameraPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});
@@ -1457,6 +1459,7 @@ function cameraInput(){
  el.addEventListener('wheel',e=>{if(!started||!$('overlay').hidden||!$('route-panel').hidden||!$('weather-panel').hidden)return;e.preventDefault();cameraZoom(Math.exp(-clamp(e.deltaY,-300,300)*.002))},{passive:false});
  el.addEventListener('dblclick',()=>{if(started)resetCamera()});
  for(const [id,fn] of [['camera-minus',()=>cameraZoom(1/1.22)],['camera-plus',()=>cameraZoom(1.22)],['camera-left',()=>cameraRotate(-rad(20),0)],['camera-right',()=>cameraRotate(rad(20),0)],['camera-reset',resetCamera]])$(id).addEventListener('click',fn);
+ $('camera-toggle').addEventListener('click',()=>setCameraDrawer(!cameraDrawerOpen));$('camera-close').addEventListener('click',()=>setCameraDrawer(false));setCameraDrawer(false);
  $('camera-wide').addEventListener('click',()=>{if(view!==0)return;cockpitWide=!cockpitWide;cameraPointers.clear();cameraGesture=null;updateCameraUI()});
  $('camera-photo').addEventListener('click',()=>{downPhoto=!downPhoto;resetDownScene();reliefKey=null;updateCameraUI()});
  window.addEventListener('blur',()=>{cameraPointers.clear();refresh()});updateCameraUI();
@@ -1562,7 +1565,7 @@ function sync(){
  $('brake').classList.toggle('on',s.brake);$('brake').textContent=s.brake?'REM ON':'REM';
  $('power').textContent=Math.round(s.thr*100)+'%';$('throttle').value=Math.round(s.thr*100);syncThrust();updateFCU();
 }
-function start(m,ap){resetCamera();resetRoute();selectAircraft($('fleet-select').value);rebuildAirport(ap||R.byCode.get($('practice-airport').value));reset(m);if(m==='free')freeGeo=N.geo(layout,state.x,state.z);paused=false;started=true;if(WX)WX.locationChanged();$('overlay').hidden=true;$('pause').textContent='Jeda'}
+function start(m,ap){setCameraDrawer(false);resetCamera();resetRoute();selectAircraft($('fleet-select').value);rebuildAirport(ap||R.byCode.get($('practice-airport').value));reset(m);if(m==='free')freeGeo=N.geo(layout,state.x,state.z);paused=false;started=true;if(WX)WX.locationChanged();$('overlay').hidden=true;$('pause').textContent='Jeda'}
 function togglePause(){if(!started)return;paused=!paused;if(paused)SkyAudio.silence();releasePilot();$('pause').textContent=paused?'Lanjut':'Jeda';say(paused?'Penerbangan dijeda.':'Lanjut terbang.',2)}
 function action(k){if(k==='gear')state.gear=!state.gear;else if(k==='flaps')state.flaps=(state.flaps+1)%3;else if(k==='assist')state.assist=!state.assist;else if(k==='brake')state.brake=!state.brake;else if(k==='spoiler')state.spoiler=(state.spoiler+1)%3;else if(k==='view'){view=(view+1)%4;cameraPointers.clear();cameraGesture=null;updateCameraUI();$('view').textContent='Kamera: '+['Kokpit','Belakang','Sayap','Bawah'][view];$('cockpit').style.display=view===0?'block':'none';$('crosshair').style.display=view===0?'block':'none'}sync()}
 // Analogue game controller and an optional simplified heading/altitude hold.
@@ -1726,7 +1729,7 @@ function cockpitLayout(w,h){
  reserveNoticeRail();const rects=['.pilot-module','.engine','#center-buttons'].map(q=>document.querySelector(q).getBoundingClientRect());
  const top=Math.min(...rects.map(r=>r.top)),L=SkyDeck.layout(variant,w,h,{controlsTop:top,wide:cockpitWide});
  document.body.dataset.cockpitInline=String(L.inline);document.body.style.setProperty('--windshield-center',Math.round(L.panelY*.58)+'px');
- const tools=$('camera-tools'),toolH=tools.getBoundingClientRect().height||34,topCard=$('flightinfo').getBoundingClientRect().top,msgEnd=$('message').getBoundingClientRect().bottom;
+ const tools=$('camera-tools'),toolH=tools.hidden?0:(tools.getBoundingClientRect().height||60),topCard=$('flightinfo').getBoundingClientRect().top,msgEnd=$('message').getBoundingClientRect().bottom;
  const wanted=cockpitWide?(L.portrait?Math.max(150,h*.20):62):(L.portrait?Math.max(240,h*.30):86),max=L.panelY-toolH-10;
  const cameraTop=Math.max(4,Math.min(max,Math.max(wanted,msgEnd+3)));
  document.body.style.setProperty('--camera-deck-top',Math.round(cameraTop)+'px');
@@ -1786,7 +1789,7 @@ function engineDisplay(x,y,w,h,s,label='ENG / SYS'){
  const yy=y+h*.73;line(x+5,yy-6,x+w-5,yy-6,'#416269',.7);txt('GEAR '+(s.gear?'DOWN':'UP'),x+5,yy,fs*.76,'#8dffc1','left',true);txt('V/S '+Math.round(s.vs*197),x+w-5,yy,fs*.75,'#e2f5df','right');txt('FLAP '+s.flaps,x+5,y+h*.87,fs*.76,'#8dffc1','left',true);txt('FUEL '+Math.round(panelState.fuel)+'%',x+w-5,y+h*.87,fs*.74,'#d9f1e3','right');glass(x,y,w,h)
 }
 function cockpitShell(L,brightness){
- const {w,h,panelY:Y,portrait,py,p,wide}=L,roof=wide?.62:1,outer=wide?.66:1,hood=wide?.48:1,topH=h*(p.engines===4?.112:.09)*roof,frame=brightness>.5?p.frame:p.color[1],edge=p.color[3];
+ const {w,h,panelY:Y,portrait,py,p,wide}=L,roof=wide?.47:1,outer=wide?.46:1,hood=wide?.30:1,topH=h*(p.engines===4?.112:.09)*roof,frame=brightness>.5?p.frame:p.color[1],edge=p.color[3];
  // Angled canopy, padded roof liners and individually shaded mullions.
  const top=shade(0,0,0,topH,[[0,p.color[3]],[.48,p.roof],[.8,p.color[2]],[1,p.color[3]]]);
  path([[0,0],[w,0],[w,topH],[w*.91,h*.047*roof],[w*.68,h*.033*roof],[w*.50,h*.025*roof],[w*.32,h*.033*roof],[w*.09,h*.047*roof],[0,topH]],top,edge,1.5);
@@ -1795,7 +1798,7 @@ function cockpitShell(L,brightness){
  const right=shade(w*.84,0,w,0,[[0,'#202e37'],[.26,frame],[.60,'#526873'],[1,'#1b2933']]);
  path([[0,h*.05*roof],[w*.035*outer,h*.046*roof],[w*.166*outer,Y],[w*.09*outer,Y+17],[0,Y+h*.07]],left,edge,1.8);
  path([[w,h*.05*roof],[w*(1-.035*outer),h*.046*roof],[w*(1-.166*outer),Y],[w*(1-.09*outer),Y+17],[w,Y+h*.07]],right,edge,1.8);
- const A=w*p.pillars[0],B=A+w*(portrait?.045:.029)*(wide?.58:1);
+ const A=w*p.pillars[0],B=A+w*(portrait?.045:.029)*(wide?.43:1);
  path([[A,h*.024*roof],[B,h*.031*roof],[B+w*.012,Y],[A-w*.008,Y]],shade(A,0,B+15,0,[[0,'#182b35'],[.24,'#697e89'],[.54,'#4b616e'],[1,'#1b2832']]),'#16252e',1.4);line(A+3,h*.035*roof,A-w*.004+3,Y-3,'#9db0b655',1.3);line(B-2,h*.042*roof,B+w*.009,Y-2,'#14232d',1.5);
  // Narrow rubber windscreen gaskets and subtlest angled reflection, keeping view clear.
  line(w*.036*outer,h*.056*roof,w*.165*outer,Y-2,'#101e25',wide?2:3);line(w*(1-.036*outer),h*.056*roof,w*(1-.165*outer),Y-2,'#101e25',wide?2:3);
@@ -1888,7 +1891,7 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU();syncThrust();SkyPanelUI.u
  $('metric-speed').textContent=speed;$('metric-alt').textContent=alt.toLocaleString('id-ID');$('metric-hdg').textContent=hdg+'°';$('metric-vs').textContent=Math.round(s.vs*197).toLocaleString('id-ID');
  const inCloud=skyArt.airInside>.18;const status=$('flight-status');status.textContent=inCloud?'DALAM AWAN · SIM':s.ground?'DI DARAT':s.y>SIM_CEILING-125?'JELAJAH TINGGI · SIM':'MENGUDARA';status.classList.toggle('cloud',inCloud);
  $('reset').textContent=s.done&&s.stage===2?'LANJUT BEBAS':'ULANG';
- $('message').textContent=paused&&started?'Penerbangan dijeda.':showMsg>0?msg:(routeSession?(routeSession.phase==='cruise'?'Jelajah satelit • NASA Blue Marble':((routeSession.phase==='departure'?routeSession.from:routeSession.to)[0]+' • '+(routeSession.phase==='departure'?routeSession.from:routeSession.to)[1])):(s.ground?('RWY '+W.le+'/'+W.he+' • '+airport[0]+(W.actual?'':' (latihan)')):('Terbang bebas • '+airport[0])));$('power').textContent=Math.round(s.thr*100)+'%';$('throttle').value=Math.round(s.thr*100);syncThrust();
+ $('message').dataset.passive=String(started&&!paused&&showMsg<=0);$('message').textContent=paused&&started?'Penerbangan dijeda.':showMsg>0?msg:(routeSession?(routeSession.phase==='cruise'?'Jelajah satelit • NASA Blue Marble':((routeSession.phase==='departure'?routeSession.from:routeSession.to)[0]+' • '+(routeSession.phase==='departure'?routeSession.from:routeSession.to)[1])):(s.ground?('RWY '+W.le+'/'+W.he+' • '+airport[0]+(W.actual?'':' (latihan)')):('Terbang bebas • '+airport[0])));$('power').textContent=Math.round(s.thr*100)+'%';$('throttle').value=Math.round(s.thr*100);syncThrust();
  const reliefSource=(freeSector||routeSession?.phase==='cruise')?(geoRelief?.source||'DEM offline kasar'):(terrainField?.source||'DEM tidak ada');
  const data=[SkyAirlines.nameFor(operator,variant)+' • '+SkyAirlines.names[variant]+' (SIM)'];if(airportLife&&!freeSector&&(!routeSession||routeSession.phase!=='cruise'))data.push('TRAFIK SIM');
  if(wxData)data.push((WX.mode==='live'?(WX.status==='offline'?'SIMULASI':WX.status==='loading'||WX.status==='cached'?'TERAKHIR':wxData.source==='METAR'?'METAR':'MODEL'):'MANUAL')+' · '+Math.round(wxData.wind)+' kt · VIS '+(wxData.vis/1000).toFixed(1)+' km');
@@ -1904,9 +1907,9 @@ document.querySelectorAll('[data-hold]').forEach(b=>{const k=b.dataset.hold;b.ad
 for(const id of ['gear','flaps','assist','brake','spoiler','view'])$(id).addEventListener('click',()=>action(id));
 $('throttle').addEventListener('input',e=>{state.apSpeedHold=false;state.thr=SkyPanels.setCommon(panelState,Number(e.target.value)/100);$('power').textContent=e.target.value+'%';syncThrust()});
 $('pause').addEventListener('click',togglePause);$('reset').addEventListener('click',()=>{if(continueSuccessfulLanding())return;if(routeSession){const r=R.route(routeSession.from,routeSession.to);beginRoute(r)}else start(mission,airport)});
-$('home').addEventListener('click',()=>{SkyPanelUI.close();SkyRadar.toggle(false);paused=true;SkyAudio.silence();releasePilot();$('overlay').hidden=false;$('flight-extra').hidden=true;$('flight-panel-toggle').setAttribute('aria-expanded','false');$('resume').hidden=!started});$('resume').addEventListener('click',()=>{$('overlay').hidden=true;paused=false;$('pause').textContent='Jeda'});
+$('home').addEventListener('click',()=>{setCameraDrawer(false);SkyPanelUI.close();SkyRadar.toggle(false);paused=true;SkyAudio.silence();releasePilot();$('overlay').hidden=false;$('flight-extra').hidden=true;$('flight-panel-toggle').setAttribute('aria-expanded','false');$('resume').hidden=!started});$('resume').addEventListener('click',()=>{$('overlay').hidden=true;paused=false;$('pause').textContent='Jeda'});
 const km={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',a:'yawL',d:'yawR',w:'more',s:'less'};
-window.addEventListener('keydown',e=>{if(SkyPanelUI.isOpen())return;let k=e.key.length===1?e.key.toLowerCase():e.key;if(km[k]){e.preventDefault();keys.add(km[k])}else if(!e.repeat){const a={g:'gear',f:'flaps',b:'brake',c:'view'}[k];if(a)action(a);else if(k==='Escape'){if(!$('weather-panel').hidden)$('weather-close').click();else togglePause()}}});
+window.addEventListener('keydown',e=>{if(SkyPanelUI.isOpen())return;let k=e.key.length===1?e.key.toLowerCase():e.key;if(km[k]){e.preventDefault();keys.add(km[k])}else if(!e.repeat){const a={g:'gear',f:'flaps',b:'brake',c:'view'}[k];if(a)action(a);else if(k==='Escape'){if(cameraDrawerOpen)setCameraDrawer(false);else if(!$('weather-panel').hidden)$('weather-close').click();else togglePause()}}});
 window.addEventListener('keyup',e=>{let k=e.key.length===1?e.key.toLowerCase():e.key;keys.delete(km[k])});window.addEventListener('blur',()=>{releasePilot()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&started){paused=true;releasePilot();$('pause').textContent='Lanjut'}});
 window.addEventListener('resize',()=>{if(renderer)resize()});$('scene').addEventListener('webglcontextlost',e=>{e.preventDefault();paused=true;SkyAudio.silence();$('err').textContent='Grafis 3D dihentikan perangkat. Muat ulang simulator untuk melanjutkan.';$('err').hidden=false});
 try{SkyAudio.init();SkySystems.init();SkyRadar.init();cameraInput();pilotInput();init()}catch(e){console.error(e);$('err').hidden=false}
