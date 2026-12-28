@@ -5,7 +5,18 @@
  const $=id=>document.getElementById(id), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const FIELDS='temperature_2m,is_day,weather_code,cloud_cover,precipitation,rain,showers,snowfall,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility';
  const NATIVE=location.hostname==='appassets.androidplatform.net';
- const CACHE=new Map();let callbacks=null,mode='live',current=null,requestId=0,controller=null,lastReq=0,lastLoc=null,pending=false,refreshTimer=0;
+ const CACHE=new Map(),METARS=new Map();
+ const MOVE_KM=15,MIN_MS=12000,REFRESH_MS=300000;let callbacks=null,mode='live',current=null,sampleLoc=null,status='offline',requestId=0,controller=null,lastReq=-Infinity,lastLoc=null,pending=false,refreshTimer=0,backoffUntil=0,metarNext=0;
+ const lonDelta=(a,b)=>((a-b+180)%360+360)%360-180;
+ function distance(a,b){if(!a||!b)return Infinity;const x=rad(b.lat-a.lat),y=rad(lonDelta(b.lon,a.lon));const q=Math.sin(x/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(y/2)**2;return 12742*Math.asin(Math.sqrt(clamp(q,0,1)))}
+ function locationFor(p,ap,local,label){
+  const pos=p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)?p:ap?{lat:ap[4],lon:ap[5]}:{lat:-6.13,lon:106.66};
+  const near=local&&ap&&distance(pos,{lat:ap[4],lon:ap[5]})<=10,icao=near&&/^[A-Z]{4}$/.test(ap[6])?ap[6]:'';
+  return {...pos,icao,station:icao?{lat:ap[4],lon:ap[5]}:null,key:icao?'airport:'+icao:'area',label:near?ap[0]+' • '+ap[1]:label||'Area penerbangan'};
+ }
+ function shouldRequest(loc,previous,elapsed,force=false){return !previous||elapsed>=MIN_MS&&(force||loc.key!==previous.key||distance(loc,previous)>=MOVE_KM||elapsed>=REFRESH_MS)}
+ function blend(a,b,t){if(!a||t>=1)return b;const q=clamp(t,0,1),r={...b,kind:q<.5?a.kind:b.kind,code:q<.5?a.code:b.code};for(const k of ['cloud','vis','wind','gust','precip','snow'])r[k]=num(a[k])+(num(b[k])-num(a[k]))*q;r.windDir=(num(a.windDir)+lonDelta(num(b.windDir),num(a.windDir))*q+360)%360;return r}
+
  const num=(x,d=0)=>typeof x==='number'&&Number.isFinite(x)?x:d;
  const rad=x=>x*Math.PI/180,deg=x=>x*180/Math.PI;
  const sunPos=(lat,lon,ms=Date.now())=>{
@@ -23,7 +34,7 @@
   if(code===0)return 'Cerah';if(code===1)return 'Cerah berawan';if(code===2)return 'Berawan sebagian';if(code===3)return 'Mendung';if(code===45||code===48)return 'Berkabut';if(code>=51&&code<=57)return 'Gerimis';if(code>=61&&code<=67)return 'Hujan';if(code>=71&&code<=77)return 'Salju';if(code>=80&&code<=82)return 'Hujan lokal';if(code===85||code===86)return 'Hujan salju';if(code>=95)return 'Badai petir';return 'Cuaca berubah';
  }
  function precipitationKind(code){return code>=95?'storm':(code>=71&&code<=77||code===85||code===86)?'snow':(code>=51&&code<=67||code>=80&&code<=82)?'rain':'none'}
- function normalized(loc){if(!loc||!Number.isFinite(loc.lat)||!Number.isFinite(loc.lon)||Math.abs(loc.lat)>90||Math.abs(loc.lon)>180)return null;return {lat:Math.round(loc.lat*100)/100,lon:Math.round(loc.lon*100)/100,label:String(loc.label||'Lokasi rute').slice(0,80),icao:/^[A-Z]{4}$/.test(loc.icao||'')?loc.icao:'',key:loc.key||loc.label||'cruise'}}
+ function normalized(loc){if(!loc||!Number.isFinite(loc.lat)||!Number.isFinite(loc.lon)||Math.abs(loc.lat)>90||Math.abs(loc.lon)>180)return null;return {lat:Math.round(loc.lat*100)/100,lon:Math.round(loc.lon*100)/100,label:String(loc.label||'Lokasi rute').slice(0,80),icao:/^[A-Z]{4}$/.test(loc.icao||'')?loc.icao:'',key:loc.key||loc.label||'area',station:loc.station||null}}
  function modelData(payload,now=Date.now()){
   const d=payload&&payload.current;if(!d||!Number.isFinite(d.time)||!Number.isFinite(d.weather_code))throw Error('Data cuaca tidak lengkap');
   const age=now-d.time*1000;if(age< -15*60000||age>45*60000)throw Error('Data model kedaluwarsa');
@@ -46,38 +57,55 @@
   return {source:'METAR',icao:loc.icao,time:m.obsTime*1000,modelTime:base?base.modelTime:null,timezone:base?base.timezone:'UTC',offset:base?base.offset:0,code,kind,cloud,vis:clamp(vis,80,80000),temp:Number.isFinite(m.temp)?m.temp:base?base.temp:null,wind,windDir:typeof m.wdir==='number'?((m.wdir%360)+360)%360:base?base.windDir:0,gust:clamp(num(m.wgst,wind),0,200),precip:kind==='rain'||kind==='storm'?Math.max(.05,base?base.precip:0):0,snow:kind==='snow'?Math.max(.1,base?base.snow:0):0,day:base?base.day:sunPos(loc.lat,loc.lon,now).elevation>0};
  }
  function makeUrl(loc){const lat=loc.lat.toFixed(2),lon=loc.lon.toFixed(2);if(NATIVE)return '/flight/weather-live?lat='+lat+'&lon='+lon;const u=new URL('https://api.open-meteo.com/v1/forecast');for(const [k,v] of Object.entries({latitude:lat,longitude:lon,current:FIELDS,wind_speed_unit:'kn',timezone:'auto',timeformat:'unixtime',forecast_days:'1'}))u.searchParams.set(k,v);return u.href}
- const cacheKey=l=>l.key==='cruise'?('cruise:'+l.lat+','+l.lon):l.key;
- function info(d,loc,status){
+ const cacheKey=l=>l.key+':'+l.lat.toFixed(1)+','+l.lon.toFixed(1);
+ const fresh=(d,now=Date.now())=>!!d&&now-d.time<(d.source==='METAR'?90:45)*60000&&now>=d.time-15*60000;
+ const coord=l=>l.lat.toFixed(2)+'°, '+l.lon.toFixed(2)+'°';
+ function info(d,loc,st){
    const L=$('weather-location'),S=$('weather-data'),P=$('weather-source');if(!L||!S||!P)return;
-   L.textContent=loc?loc.label:'Lokasi latihan';
+   const actual=normalized(callbacks?.location())||loc;L.textContent=actual?actual.label:'Lokasi latihan';
+   $('weather-position').textContent=actual?'Posisi pesawat SIM: '+coord(actual):'';
    document.querySelectorAll('[data-weather]').forEach(b=>{const sel=b.dataset.weather===mode;b.classList.toggle('on',sel);b.setAttribute('aria-pressed',String(sel))});$('weather-live').setAttribute('aria-pressed',String(mode==='live'));
-   if(!d){$('weather').textContent='Cuaca: '+(status==='loading'?'memuat…':'offline');S.textContent=status==='loading'?'Mengambil kondisi terbaru…':'Data aktual tidak tersedia. Pilih kondisi simulasi manual atau coba lagi.';P.textContent='Sumber tidak tersambung; pemandangan fallback bukan cuaca aktual.';return}
-   const title=mode==='live'?description(d.code):({clear:'Cerah',scattered:'Awan sebagian',cloud:'Berawan',rain:'Hujan',fog:'Kabut',evening:'Senja',night:'Malam'}[mode]||description(d.code));$('weather').textContent='Cuaca: '+(mode==='live'?title:('Manual '+title));
+   if(!d){$('weather').textContent='Cuaca: '+(st==='loading'?'memuat…':'offline');S.textContent=st==='loading'?'Mengambil kondisi area pesawat…':'Cuaca area ini tidak tersedia. Tampilan memakai simulasi offline.';P.textContent='Bukan data aktual. Coba Perbarui atau pilih kondisi manual.';return}
+   const title=mode==='live'?description(d.code):({clear:'Cerah',scattered:'Awan sebagian',cloud:'Berawan',rain:'Hujan',fog:'Kabut',evening:'Senja',night:'Malam'}[mode]||description(d.code));
+   const gap=distance(actual,loc),old=mode==='live'&&(st==='cached'||st==='loading'||gap>=MOVE_KM||!fresh(d));
+   $('weather').textContent='Cuaca: '+(mode==='live'?(old?'Terakhir • ':'')+title:'Manual '+title);
    S.textContent=title+' • '+(d.temp==null?'—':Math.round(d.temp)+'°C')+' • Awan '+Math.round(d.cloud)+'% • Angin '+Math.round(d.wind)+' kt '+Math.round(d.windDir)+'° • Jarak pandang '+(d.vis/1000).toFixed(1)+' km';
    if(mode!=='live'){P.textContent='Cuaca simulasi manual. Bukan kondisi aktual.';return}
    let timestamp='';try{timestamp=new Intl.DateTimeFormat('id-ID',{timeZone:d.timezone,hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short',timeZoneName:'short'}).format(new Date(d.time))}catch(e){timestamp=new Date(d.time).toISOString().slice(0,16)+' UTC'}
-   P.textContent=(status==='cached'?'Data terakhir • ':status==='stale'?'Data usang • ':'')+(d.source==='METAR'?'METAR '+d.icao+' (observasi bandara)':'Open-Meteo (model cuaca terkini)')+' • '+timestamp+(d.source==='METAR'&&d.modelTime?' • model '+new Date(d.modelTime).toISOString().slice(11,16)+' UTC':'')+' • diperbarui sesuai sumber, bukan per detik';
+   P.textContent=(st==='loading'?'Memuat area baru • ':old?'Data terakhir • ':'')+(d.source==='METAR'?'METAR '+d.icao+' (bandara)':'Open-Meteo (model permukaan)')+' • '+timestamp+' • Sampel '+coord(loc)+(gap>=2?' ('+Math.round(gap)+' km dari posisi SIM)':'')+' • bukan per detik';
  }
  function fallback(loc){return {source:'manual',time:Date.now(),timezone:'UTC',code:0,kind:'none',cloud:15,vis:20000,temp:null,wind:0,windDir:0,gust:0,precip:0,snow:0,day:sunPos(loc.lat,loc.lon).elevation>0}}
- function apply(d,loc,status){current=d;callbacks.apply(d,loc,status);info(d,loc,status)}
- async function getJson(url,signal){const res=await fetch(url,{method:'GET',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal});if(!res.ok||res.status===204)throw Error('Cuaca tidak tersedia '+res.status);return res.json()}
+ function apply(d,loc,st){current=d;sampleLoc=loc;status=st;callbacks.apply(d,loc,st);info(d,loc,st)}
+ function display(){info(current,sampleLoc,status)}
+ async function getJson(url,signal){const res=await fetch(url,{method:'GET',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal});if(!res.ok||res.status===204){const e=Error('Cuaca tidak tersedia '+res.status);if(res.status===429){const v=res.headers?.get('Retry-After'),ms=Number(v)*1000||Date.parse(v)-Date.now();e.retry=Math.max(60000,Math.min(900000,Number.isFinite(ms)?ms:60000))}throw e}return res.json()}
+ async function getMetar(loc,signal,now){
+   if(!NATIVE||!loc.icao)return null;const entry=METARS.get(loc.icao);
+   if(entry&&now-entry.checked<REFRESH_MS)return entry.data;
+   if(now<metarNext)return entry?.data||null;metarNext=now+60000;
+   try{const data=await getJson('/flight/metar-live?icao='+encodeURIComponent(loc.icao),signal);if(METARS.size>=24)METARS.delete(METARS.keys().next().value);METARS.set(loc.icao,{checked:now,data});return data}catch(e){if(e.retry)metarNext=Math.max(metarNext,Date.now()+e.retry);return entry?.data||null}
+ }
  async function request(raw,force=false){
   if(mode!=='live'||!callbacks)return;const loc=normalized(raw);if(!loc)return;
-  const now=Date.now(),changed=!lastLoc||lastLoc.key!==loc.key;
-  const moved=lastLoc?Math.hypot(loc.lat-lastLoc.lat,(((loc.lon-lastLoc.lon+180)%360+360)%360)-180)*111:Infinity;
-  if(!force&&!changed&&((pending)||(now-lastReq<300000&&(loc.key!=='cruise'||now-lastReq<60000||moved<100))))return;
-  if(force&&pending&&!changed)return;lastReq=now;lastLoc=loc;
-  if(controller)controller.abort();controller=new AbortController();const ctrl=controller,id=++requestId;pending=true;
-  const previous=CACHE.get(cacheKey(loc));if(previous&&now-previous.time<(previous.source==='METAR'?90:45)*60000){apply(previous,loc,'cached')}else{callbacks.apply(fallback(loc),loc,'offline');info(null,loc,'loading')}
+  const now=Date.now(),changed=lastLoc&&lastLoc.key!==loc.key;
+  // Abort an old area's pending response when changing airport/area; throttle the next request.
+  if(changed&&pending){requestId++;controller?.abort();controller=null;pending=false}
+  if(pending||now<backoffUntil||now-lastReq<MIN_MS||!shouldRequest(loc,lastLoc,now-lastReq,force)){display();return}
+  lastReq=now;lastLoc=loc;controller=new AbortController();const ctrl=controller,id=++requestId;pending=true;
+  const previous=CACHE.get(cacheKey(loc));
+  if(previous&&fresh(previous.data,now)&&distance(previous.loc,loc)<MOVE_KM){apply(previous.data,previous.loc,'cached')}
+  else if(!current||!fresh(current,now)){current=null;sampleLoc=null;callbacks.apply(fallback(loc),loc,'offline')}
+  status='loading';display();
   const timeout=setTimeout(()=>ctrl.abort(),10000);
   const model=getJson(makeUrl(loc),ctrl.signal).then(x=>modelData(x));
-  const metar=NATIVE&&loc.icao?getJson('/flight/metar-live?icao='+encodeURIComponent(loc.icao),ctrl.signal):Promise.reject(Error('Tidak ada jalur METAR'));
   try{
-   const [a,b]=await Promise.allSettled([model,metar]);if(id!==requestId||mode!=='live')return;
+   const [a,b]=await Promise.allSettled([model,getMetar(loc,ctrl.signal,now)]);if(id!==requestId||mode!=='live')return;
+   if(a.status==='rejected'&&a.reason?.retry)backoffUntil=Date.now()+a.reason.retry;
+   const actual=normalized(callbacks.location());if(!actual||actual.key!==loc.key){status=current?'cached':'offline';display();return}
    const base=a.status==='fulfilled'?a.value:null,obs=b.status==='fulfilled'?metarData(b.value,loc,base):null,d=obs||base;
-   if(d){if(CACHE.size>48)CACHE.delete(CACHE.keys().next().value);CACHE.set(cacheKey(loc),d);apply(d,loc,'live')}
-   else if(previous&&Date.now()-previous.time<(previous.source==='METAR'?90:45)*60000)apply(previous,loc,'cached')
-   else{current=null;callbacks.apply(fallback(loc),loc,'offline');info(null,loc,'offline')}
+   if(d){const sample=obs&&loc.station?{...loc,lat:loc.station.lat,lon:loc.station.lon}:loc;if(CACHE.size>=48)CACHE.delete(CACHE.keys().next().value);CACHE.set(cacheKey(loc),{data:d,loc:sample});apply(d,sample,distance(actual,sample)>=MOVE_KM?'cached':'live')}
+   else if(previous&&fresh(previous.data)&&distance(previous.loc,actual)<MOVE_KM)apply(previous.data,previous.loc,'cached')
+   else if(current&&fresh(current)&&sampleLoc&&distance(sampleLoc,actual)<30){status='cached';callbacks.apply(current,sampleLoc,status);display()}
+   else{current=null;sampleLoc=null;status='offline';callbacks.apply(fallback(actual),actual,'offline');display()}
   }finally{clearTimeout(timeout);if(id===requestId){pending=false;controller=null}}
  }
  function manual(which){
@@ -86,14 +114,14 @@
   const d=fallback(loc),m={clear:[0,8,25000,0,1],scattered:[2,45,22000,0,1],cloud:[3,92,14000,0,1],rain:[63,100,3500,.9,1],fog:[45,100,700,0,1],evening:[1,35,20000,0,1],night:[0,20,18000,0,0]}[which]||[0,10,20000,0,1];
   Object.assign(d,{code:m[0],cloud:m[1],vis:m[2],precip:m[3],day:!!m[4],kind:precipitationKind(m[0]),manual:which,wind:which==='rain'?14:which==='cloud'?10:which==='scattered'?8:which==='fog'?3:0,gust:which==='rain'?25:which==='cloud'?13:which==='scattered'?11:0,windDir:which==='rain'?260:230});apply(d,loc,'manual');
  }
- function live(){mode='live';lastReq=0;request(callbacks.location(),true)}
+ function live(){if(mode!=='live'){mode='live';current=null;sampleLoc=null;status='offline';lastLoc=null}request(callbacks.location(),true)}
  function init(opts){
-  callbacks=opts;$('weather').addEventListener('click',()=>{$('weather-panel').hidden=!$('weather-panel').hidden;if(!$('weather-panel').hidden)callbacks.open() ;else callbacks.close()});
+  callbacks=opts;$('weather').addEventListener('click',()=>{$('weather-panel').hidden=!$('weather-panel').hidden;if(!$('weather-panel').hidden){callbacks.open();if(mode==='live')request(callbacks.location())}else callbacks.close()});
   $('weather-close').addEventListener('click',()=>{$('weather-panel').hidden=true;callbacks.close()});$('weather-live').addEventListener('click',live);$('weather-refresh').addEventListener('click',()=>{if(mode==='live')request(callbacks.location(),true);else live()});
   document.querySelectorAll('[data-weather]').forEach(b=>b.addEventListener('click',()=>manual(b.dataset.weather)));
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='live'&&callbacks.started())request(callbacks.location())});
-  refreshTimer=setInterval(()=>{if(mode==='live'&&!document.hidden&&callbacks.started())request(callbacks.location())},15000);
+  refreshTimer=setInterval(()=>{if(mode==='live'&&!document.hidden&&callbacks.started())request(callbacks.location())},4000);
  }
  function locationChanged(){if(mode==='live')request(callbacks.location())}
- window.SkyWeather={init,request,locationChanged,modelData,metarData,sunPos,description,makeUrl,get mode(){return mode},get current(){return current},manual,live};
+ window.SkyWeather={init,request,locationChanged,modelData,metarData,sunPos,description,makeUrl,locationFor,distance,shouldRequest,blend,get status(){return status},get sample(){return sampleLoc},get mode(){return mode},get current(){return current},manual,live};
 })();
