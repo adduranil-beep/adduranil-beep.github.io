@@ -14,9 +14,9 @@
    storm:storm?.045:0,airport:s.ground&&s.v<32?.045*(1-clamp(s.v/40)):0,
    warning:!s.ground&&s.v<52-(s.flaps||0)*3&&!s.done};
  }
- let ctx=null, master, limiter, noise, voiceSource=null, voiceGain=null, voiceResolve=null, voiceEpoch=0, voiceCache=new Map(), nodes={}, prev=null, opts=true, volume=.60,lastUpdate=0, nextWarn=0,nextThunder=0, active=false;
- try{opts=localStorage.getItem('skyways-sfx')!=='off';const v=localStorage.getItem('skyways-sfx-volume');if(v!==null)volume=clamp(Number(v))}catch{}
- function remember(){try{localStorage.setItem('skyways-sfx',opts?'on':'off');localStorage.setItem('skyways-sfx-volume',String(volume))}catch{}}
+ let ctx=null, master, limiter, noise, voiceSource=null, voiceGain=null, voiceResolve=null, voiceEpoch=0, voiceCache=new Map(), nodes={}, prev=null, opts=true, volume=.60,lastUpdate=0, nextWarn=0,nextThunder=0, active=false,alarms=true,lastClick=-Infinity;
+ try{alarms=localStorage.getItem('skyways-alarms')!=='off';opts=localStorage.getItem('skyways-sfx')!=='off';const v=localStorage.getItem('skyways-sfx-volume');if(v!==null)volume=clamp(Number(v))}catch{}
+ function remember(){try{localStorage.setItem('skyways-sfx',opts?'on':'off');localStorage.setItem('skyways-sfx-volume',String(volume));localStorage.setItem('skyways-alarms',alarms?'on':'off')}catch{}}
  function smooth(param,v,seconds=.13){if(!ctx||!param)return;param.setTargetAtTime(v,ctx.currentTime,seconds)}
  function noiseSource(type,hz,q=.55){
   const source=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),gain=ctx.createGain();
@@ -66,28 +66,36 @@
   const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=830;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.07,t+.018);g.gain.setValueAtTime(.07,t+.105);g.gain.linearRampToValueAtTime(0,t+.14);o.connect(g).connect(master);o.start(t);o.stop(t+.15);o.onended=()=>{o.disconnect();g.disconnect()};
  }
  function cabinChime(){if(!ctx||!opts||volume===0||!active||ctx.state!=='running')return;const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=620;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.11,t+.025);g.gain.exponentialRampToValueAtTime(.0001,t+.46);o.connect(g).connect(master);o.start(t);o.stop(t+.48);o.onended=()=>{o.disconnect();g.disconnect()}}
+ // Original short alert tones, not recordings or a reproduction of real aircraft alarms.
+ const signatures={landing:[510,310,510],ground:[410,610,410],gear:[710,710],speed:[910,770],descent:[570,570,460],runway:[480],config:[670],system:[560,560],disconnect:[830,420]};
+ function alertTone(kind){if(!ctx||!active||!opts||!alarms||volume===0||ctx.state!=='running'||document.hidden)return;const pattern=signatures[kind];if(!pattern)return;const t=ctx.currentTime;
+  pattern.forEach((freq,i)=>{const start=t+i*.17,osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=kind==='ground'||kind==='landing'?'triangle':'sine';osc.frequency.value=freq;gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(.09,start+.012);gain.gain.setValueAtTime(.09,start+.095);gain.gain.linearRampToValueAtTime(0,start+.13);osc.connect(gain).connect(master);osc.start(start);osc.stop(start+.145);osc.onended=()=>{osc.disconnect();gain.disconnect()}})
+ }
+ function feedback(){if(!ctx||!active||!opts||volume===0||document.hidden)return;const now=ctx.currentTime;if(now-lastClick<.09)return;lastClick=now;pulse('click',.65)}
  function update(s){
   if(!s.active||!opts||volume===0||document.hidden){if(active)silence();return}
   if(!ctx||ctx.state!=='running')return;
-  const now=ctx.currentTime;if(active&&now-lastUpdate<.08)return;lastUpdate=now;
-  if(!active){active=true;prev=null;smooth(master.gain,volume*.58,.10)}
+  const now=ctx.currentTime;if(!active){active=true;prev=null;smooth(master.gain,volume*.58,.10)}
+  if(s.alertPlay)alertTone(s.alertPlay);if(prev&&now-lastUpdate<.08)return;lastUpdate=now;
   const m=mix(s),duck=voiceSource?.22:1;
   for(const k of ['jet','wind','roll','gear','rain','storm','airport'])smooth(nodes[k].gain.gain,m[k]*duck);
   smooth(nodes.jet.filter.frequency,m.engineCut*(s.view===0?.56:1));smooth(nodes.fan.source.frequency,m.pitch);smooth(nodes.fan2.source.frequency,m.pitch*2.035);smooth(nodes.fan.gain.gain,m.fan*duck);smooth(nodes.fan2.gain.gain,m.fan*.28*duck);
   smooth(nodes.wind.filter.frequency,850+clamp(s.v/145)*1500);smooth(nodes.roll.filter.frequency,65+clamp(s.v/95)*145);
-  if(prev){if(!prev.ground&&s.ground)pulse('touch',.45+Math.min(.55,Math.abs(s.landing||0)/9));if(prev.gear!==s.gear)pulse('gear');if(prev.flaps!==s.flaps)pulse('flap');if(!prev.brake&&s.brake)pulse('brake');if(prev.automatic&&!s.automatic)beep()}
+  if(prev){if(!prev.ground&&s.ground)pulse('touch',.45+Math.min(.55,Math.abs(s.landing||0)/9));if(prev.gear!==s.gear)pulse('gear');if(prev.flaps!==s.flaps)pulse('flap');if(!prev.brake&&s.brake)pulse('brake');if(s.alertPlay===undefined&&prev.automatic&&!s.automatic)beep()}
   prev={ground:s.ground,gear:s.gear,flaps:s.flaps,brake:s.brake,automatic:s.automatic};
-  if(m.warning&&now>=nextWarn){beep();nextWarn=now+1.45}
+  if(s.alertPlay===undefined&&alarms&&m.warning&&now>=nextWarn){beep();nextWarn=now+1.45}
   if(s.storm&&now>=nextThunder){pulse('thunder');nextThunder=now+6+Math.random()*10}
  }
- function paint(){for(const id of ['audio-toggle','audio-menu-toggle']){const b=document.getElementById(id);if(b){b.textContent=opts?'Suara ON':'Suara OFF';b.setAttribute('aria-pressed',String(opts));b.setAttribute('aria-label',opts?'Matikan efek suara':'Aktifkan efek suara')}}const slider=document.getElementById('audio-volume');if(slider)slider.value=Math.round(volume*100)}
+ function paint(){for(const id of ['audio-toggle','audio-menu-toggle']){const b=document.getElementById(id);if(b){b.textContent=opts?'Suara ON':'Suara OFF';b.setAttribute('aria-pressed',String(opts));b.setAttribute('aria-label',opts?'Matikan efek suara':'Aktifkan efek suara')}}const slider=document.getElementById('audio-volume');if(slider)slider.value=Math.round(volume*100);const alarm=document.getElementById('alarm-toggle');if(alarm){alarm.textContent=alarms?'Alarm ON':'Alarm OFF';alarm.setAttribute('aria-pressed',String(alarms))}}
  function init(){
   for(const id of ['audio-toggle','audio-menu-toggle'])document.getElementById(id)?.addEventListener('click',()=>{opts=!opts;remember();paint();if(opts)gesture();else silence()});
+  document.getElementById('alarm-toggle')?.addEventListener('click',()=>{alarms=!alarms;remember();paint()});
   document.getElementById('audio-volume')?.addEventListener('input',e=>{volume=clamp(Number(e.target.value)/100);remember();if(volume===0)silence();else{gesture();if(active)smooth(master.gain,volume*.58)}});
   // Audio is unlocked only by the player's own click, never before consent/gesture.
-  document.addEventListener('click',e=>{if(e.target.closest('button')&&!e.target.closest('#audio-toggle,#audio-menu-toggle'))gesture()},true);
+  document.addEventListener('click',e=>{if(e.target.closest('button:not([disabled])')&&!e.target.closest('#audio-toggle,#audio-menu-toggle,#alarm-toggle')){gesture();feedback()}},true);
+  document.addEventListener('pointerdown',e=>{if(e.target.closest('[data-hold],#pilot-stick,#throttle,.deck-slider input')){gesture();feedback()}},true);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)silence()});
   window.addEventListener('pagehide',silence);paint();
  }
- window.SkyAudio={init,gesture,cabinChime,update,silence,voice,stopVoice,reset:()=>{stopVoice();prev=null},mix,status:()=>({enabled:opts,volume,active,voice:!!voiceSource,context:ctx?.state||'none',gains:ctx?Object.fromEntries(Object.entries(nodes).map(([k,n])=>[k,n.gain.gain.value])):{},master:master?.gain.value||0})};
+ window.SkyAudio={init,gesture,cabinChime,update,silence,voice,stopVoice,reset:()=>{stopVoice();prev=null},mix,status:()=>({enabled:opts,alarms,volume,active,voice:!!voiceSource,context:ctx?.state||'none',gains:ctx?Object.fromEntries(Object.entries(nodes).map(([k,n])=>[k,n.gain.gain.value])):{},master:master?.gain.value||0})};
 })();

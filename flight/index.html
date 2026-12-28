@@ -446,6 +446,83 @@ body[data-deck-brand="boeing"] .deck-bank{background:linear-gradient(155deg,#655
 @media(orientation:portrait){#deck-mcp .deck-mode{grid-template-rows:14px 21px}#deck-mcp #deck-open{height:14px;min-height:14px;line-height:12px}#advanced-deck{inset:6px;padding:7px;gap:6px}#deck-content{grid-template-columns:1fr}#deck-tabs{gap:3px}#deck-tabs button{font-size:9px;min-height:40px}#deck-title{font-size:14px}.switch{min-height:62px}.switch .switch-label{font-size:10px}.bank-title strong{font-size:11px}.bank-title small{font-size:9px}.choice{min-height:42px}.deck-slider input{height:33px}#deck-footnote{font-size:9px}}
 @media(max-height:440px) and (orientation:landscape){#advanced-deck{inset:4px;padding:6px;gap:4px}#advanced-deck .deck-header{padding:5px 8px}#deck-title{font-size:12px}#deck-status{font-size:9px;margin-top:1px}#deck-close{min-height:31px;padding:5px 10px}#deck-tabs button{min-height:31px;padding:4px 2px}#deck-search{padding:5px}#deck-content{gap:6px}.switch{min-height:48px;grid-template-rows:auto 12px 12px}.switch .lamp{height:11px}#deck-footnote{font-size:8px}}
 
+
+/* Separate notices and required map attribution from instruments and touch controls.
+   Measured rail height reserves the corresponding bottom region in every camera. */
+#notice-rail{position:absolute;left:7px;right:7px;bottom:max(2px,env(safe-area-inset-bottom));z-index:3;display:flex;align-items:center;justify-content:center;gap:3px;flex-wrap:wrap;pointer-events:none}
+#notice-rail>div{position:static!important;inset:auto!important;transform:none!important;max-width:100%!important;width:auto;min-width:0;margin:0!important;padding:2px 6px;font:8px/1.22 system-ui,sans-serif;border:1px solid #73909b66;border-radius:4px;background:#112735e8;color:#d9ebef;white-space:normal;text-align:center;overflow-wrap:anywhere}
+#notice-rail>div[hidden]{display:none!important}
+#notice-rail #geo-credit{flex:0 1 auto;pointer-events:auto;color:#c9d9df;font-size:8px}
+#notice-rail #radio-caption{flex:0 1 auto;font-size:8px;color:#bcefe3}
+#notice-rail #route-mission{font:700 8px/1.22 monospace;color:#a6e9d4}
+#notice-rail #flight-alert{font:800 9px/1.22 monospace;background:#4a3520;color:#ffd18a;border-color:#d19c58}
+#notice-rail #flight-alert[data-level="warning"]{background:#652a29;color:#ffe1b5;border-color:#e77860}
+#controls,body[data-camera="0"] #controls{bottom:calc(max(6px,env(safe-area-inset-bottom)) + var(--rail-reserve,0px))}
+body[data-camera="0"] #deck-mcp{z-index:4}
+body[data-camera="0"] #camera-tools{top:var(--camera-deck-top,86px);bottom:auto}
+body[data-camera="0"] #nav-panel:not(.expanded){max-height:var(--nav-deck-height,125px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y}body[data-camera="0"] #flightinfo{max-height:var(--hud-max-height,125px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y}
+body[data-camera="0"] #flight-detail{max-height:40px;overflow:auto}
+body[data-camera="0"] #flightinfo #radar-open,body[data-camera="0"] #flightinfo #info-toggle{margin:1px 0}
+@media(orientation:landscape){
+ body[data-camera="0"]:not(.focus-ui) #flightinfo{width:min(28vw,228px);max-width:28%;display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:3px}
+ body[data-camera="0"] #flightinfo .flight-metrics{grid-column:1/-1;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px}
+ body[data-camera="0"] #flightinfo .metric{padding:2px 3px}
+ body[data-camera="0"] #flightinfo .metric small{font-size:6px}body[data-camera="0"] #flightinfo .metric label{font-size:6px;letter-spacing:0}
+ body[data-camera="0"] #flight-status{grid-column:1/-1;margin:0;font-size:8px}
+ body[data-camera="0"] #flightinfo #flight-detail{grid-column:1/-1}
+ body[data-camera="0"] #nav-panel:not(.expanded) #nav-canvas{height:34px}
+ body[data-camera="0"] #nav-panel:not(.expanded) .nav-read{padding:2px;font-size:8px;line-height:10px}
+ body[data-camera="0"] #nav-panel:not(.expanded) #nav-credit{font-size:7px;padding:1px 3px}
+ body[data-camera="0"] #camera-tools{max-width:48%}
+}
+@media(max-height:440px) and (orientation:landscape){
+ body[data-camera="0"] #controls .pilot-module,body[data-camera="0"] #controls .engine,body[data-camera="0"] #controls #center-buttons{padding:3px;gap:2px}
+ body[data-camera="0"] #controls .pilot-stick{height:52px;width:52px}
+ body[data-camera="0"] #controls .thrust-quadrant{height:59px}
+ body[data-camera="0"] #controls #center-buttons .lever-switch{height:46px}
+ body[data-camera="0"] #controls #center-buttons .system-row button{min-height:23px}
+ body[data-camera="0"] #controls .module-title{height:13px}
+ #notice-rail>div{font-size:7.5px;padding:2px 4px}
+ #notice-rail #geo-credit,#notice-rail #radio-caption{font-size:7.5px}
+}
+@media(orientation:portrait){
+ #notice-rail{gap:2px}
+ #notice-rail>div{font-size:8px;padding:2px 4px}
+ #notice-rail #geo-credit{flex-basis:100%;font-size:8px}
+ body[data-camera="0"] #camera-tools{top:var(--camera-deck-top,245px);bottom:auto}
+ body[data-camera="0"] #nav-panel:not(.expanded){max-height:var(--nav-deck-height,116px);overflow:auto}
+ body[data-camera="0"] #nav-panel:not(.expanded) #nav-canvas{height:45px}
+ body[data-camera="0"] #nav-panel:not(.expanded){top:var(--nav-deck-top,298px)}
+}
+
+
+/* Keep the default HUD fully readable rather than clipping its bottom buttons. */
+@media(orientation:landscape){
+ body[data-camera="0"]:not(.focus-ui) #flightinfo{width:min(31vw,252px);max-width:31%;grid-template-columns:minmax(0,1fr) auto auto;gap:2px;padding:4px}
+ body[data-camera="0"]:not(.focus-ui) #flight-status{grid-column:1;font-size:7px;line-height:10px;margin:0;white-space:nowrap}
+ body[data-camera="0"]:not(.focus-ui) #info-toggle,body[data-camera="0"]:not(.focus-ui) #radar-open{width:auto;min-width:0;margin:0;min-height:21px;padding:2px 4px;font-size:8px;white-space:nowrap}
+ body[data-camera="0"] #flightinfo .metric{padding:1px 2px}body[data-camera="0"] #flightinfo .metric label{line-height:9px}body[data-camera="0"] #flightinfo .metric small{line-height:8px}
+ body[data-camera="0"] #nav-panel:not(.expanded){width:min(25vw,205px)}
+ body[data-camera="0"] #nav-panel:not(.expanded) .nav-head{flex-wrap:nowrap;gap:2px;padding:2px 3px}
+ body[data-camera="0"] #nav-panel:not(.expanded) .nav-head strong{font-size:7px;white-space:nowrap;letter-spacing:0}
+ body[data-camera="0"] #nav-panel:not(.expanded) .nav-head>div{gap:2px}
+ body[data-camera="0"] #nav-panel:not(.expanded) .nav-head button{font-size:8px;min-height:21px;padding:2px 4px}
+}
+body[data-camera="0"] #nav-panel:not(.expanded)[data-tight="true"] .nav-read,body[data-camera="0"] #nav-panel:not(.expanded)[data-tight="true"] #nav-rwy{display:none}
+body[data-camera="0"] #nav-panel:not(.expanded) #nav-canvas{height:var(--mini-map-height,34px)}
+#notice-rail #nav-credit{position:static;display:block;flex:0 1 auto;max-width:100%;padding:2px 5px;border:1px solid #73909b66;border-radius:4px;background:#112735e8;color:#c9d9df;font:8px/1.22 system-ui,sans-serif;pointer-events:auto;text-decoration:none;white-space:normal;text-align:center}
+#notice-rail #nav-credit[hidden],#notice-rail #nav-credit[data-duplicate="true"],body.focus-ui #notice-rail #nav-credit{display:none!important}
+@media(orientation:portrait){#notice-rail #nav-credit{flex-basis:100%}}
+
+@media(orientation:landscape){
+ body[data-camera="0"][data-hud-tight="true"]:not(.focus-ui) #flightinfo{padding:3px;gap:1px}
+ body[data-camera="0"][data-hud-tight="true"] #flightinfo .metric{padding:1px 2px}
+ body[data-camera="0"][data-hud-tight="true"] #flightinfo .metric label{font-size:6px;line-height:8px}
+ body[data-camera="0"][data-hud-tight="true"] #flightinfo .metric strong{font-size:11px;line-height:12px}
+ body[data-camera="0"][data-hud-tight="true"] #flightinfo .metric small{display:none}
+ body[data-camera="0"][data-hud-tight="true"] #flightinfo #info-toggle,body[data-camera="0"][data-hud-tight="true"] #flightinfo #radar-open{min-height:17px;padding:1px 3px;font-size:7px;line-height:12px}
+ body[data-camera="0"][data-hud-tight="true"] #flight-status{overflow:hidden;text-overflow:ellipsis;font-size:7px}
+}
 </style>
 </head>
 <body>
@@ -457,7 +534,7 @@ body[data-deck-brand="boeing"] .deck-bank{background:linear-gradient(155deg,#655
 <div class="deck-mode"><button id="deck-open" aria-label="Buka seluruh panel kokpit"><span id="deck-fc-name">FCU</span> · PANEL</button><button id="deck-ap" data-deck-act="ap-toggle" aria-pressed="false">AP</button><button id="deck-overhead" aria-label="Buka panel overhead kokpit">OVHD</button></div>
 </section>
 <div id="top"><div id="brand"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3L18.5 13L29 21L28 24L18 20L18 26L21.5 29L20 30L16 28L12 30L10.5 29L14 26L14 20L4 24L3 21L13.5 13Z" fill="currentColor"/><path d="M16 7V22" stroke="#17394a" stroke-linecap="round" stroke-width="1.3"/></svg></span><div class="brand-text"><b>SKYWAYS</b><small>SOFIA &amp; ALI · <span id="aircraft-label">A320</span></small></div><button id="audio-toggle" aria-pressed="true">Suara ON</button></div><div id="actions"><button id="route-btn">PETA / RUTE</button><button id="view">Kamera: Kokpit</button><button id="weather">Cuaca: memuat…</button><button id="pause">Jeda</button><button id="focus-toggle" aria-pressed="false" title="Sembunyikan peta dan rincian untuk fokus terbang">Fokus</button><button id="home">Menu</button></div></div>
-<div id="message" role="status">Pilih misi penerbangan.</div><div id="route-mission" hidden></div><div id="flightinfo" role="group" aria-label="Informasi penerbangan">
+<div id="message" role="status">Pilih misi penerbangan.</div><div id="flightinfo" role="group" aria-label="Informasi penerbangan">
 <div class="flight-metrics"><div class="metric"><label>KECEPATAN</label><strong id="metric-speed">0</strong><small>KT</small></div><div class="metric"><label>ALTITUDE</label><strong id="metric-alt">0</strong><small>FT</small></div><div class="metric"><label>HEADING</label><strong id="metric-hdg">000°</strong><small>TRUE</small></div><div class="metric"><label>VERTIKAL</label><strong id="metric-vs">0</strong><small>FT/M</small></div></div>
 <div id="flight-status">DI DARAT</div><button id="info-toggle" aria-expanded="false" aria-controls="flight-detail">Detail</button><button id="radar-open" aria-expanded="false" aria-controls="radar-panel">◉ RADAR</button><div id="flight-detail" hidden></div></div><div id="crosshair">+</div><div id="hudstrip"></div>
 <aside id="nav-panel" hidden aria-label="Peta navigasi aktif">
@@ -473,7 +550,7 @@ body[data-deck-brand="boeing"] .deck-bank{background:linear-gradient(155deg,#655
 <div class="radar-grid"><canvas id="radar-canvas" aria-label="Radar arah utara, pesawat sendiri di tengah"></canvas><div id="radar-list" aria-label="Daftar pesawat komersial"></div></div>
 <div class="radar-foot"><span id="radar-age"></span><br>Data publik adsb.lol · ODbL 1.0 · pembaruan sekitar 3 menit. Lokasi game saja, tanpa GPS HP. Cakupan terbatas; bukan radar ATC atau navigasi nyata.</div>
 </section>
-<div id="geo-credit" hidden><a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless – s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)</a></div>
+
 <div id="camera-hint">Geser untuk putar · cubit untuk zoom</div>
 <div id="camera-tools" aria-label="Atur pandangan kamera">
 <button id="camera-left" aria-label="Putar kamera ke kiri">↶</button><button id="camera-minus" aria-label="Perkecil kamera">−</button><span id="camera-zoom-value" aria-live="polite">1.0×</span><button id="camera-plus" aria-label="Perbesar kamera">+</button><button id="camera-right" aria-label="Putar kamera ke kanan">↷</button><button id="camera-reset" aria-label="Reset kamera">◎</button><button id="camera-photo" hidden aria-label="Ganti pandangan bawah citra atau tiga dimensi" aria-pressed="true">CITRA</button>
@@ -532,7 +609,7 @@ body[data-deck-brand="boeing"] .deck-bank{background:linear-gradient(155deg,#655
 <div id="deck-content" aria-live="off"></div><p id="deck-footnote">SIM: kontrol terbang dan lampu memengaruhi game; ELEC/FUEL/HYD/AIR dan saklar lain menampilkan indikasi lokal, bukan prosedur pesawat nyata. Panel berbeda menurut keluarga dan jumlah mesin.</p>
 </section>
 <div id="overlay"><div class="panel"><div class="menu-header"><div><div class="kicker">SOFIA &amp; ALI • FLIGHT SIMULATOR</div><h1>Selamat datang, Kapten.</h1><p>Pilih pesawat komersial, jelajahi dunia, dan nikmati penerbangan dengan cuaca serta peta geografis.</p></div><div class="menu-emblem"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3L18.5 13L29 21L28 24L18 20L18 26L21.5 29L20 30L16 28L12 30L10.5 29L14 26L14 20L4 24L3 21L13.5 13Z" fill="currentColor"/><path d="M16 7V22" stroke="#17394a" stroke-linecap="round" stroke-width="1.3"/></svg></div></div><div class="menu-grid"><div><div class="section-caption">01 &nbsp; PERSIAPAN</div><div class="fleet-form"><label>PESAWAT KOMERSIAL<select id="fleet-select" aria-label="Pilihan pesawat komersial"><option value="A220">Airbus A220</option><option value="A320" selected>Airbus A320</option><option value="A321">Airbus A321</option><option value="B737-800">Boeing 737-800</option><option value="B737-MAX">Boeing 737 MAX</option><option value="A330">Airbus A330</option><option value="B787">Boeing 787</option><option value="A350">Airbus A350</option><option value="B777">Boeing 777</option><option value="B747">Boeing 747</option><option value="A380">Airbus A380</option></select></label><label>BANDARA LATIHAN / BEBAS<input id="practice-search" type="search" placeholder="Cari kota atau IATA"><select id="practice-airport" aria-label="Bandara latihan"></select></label></div><div id="fleet-info" class="note">Pilih tipe pesawat sebelum mulai.</div></div><div><div class="section-caption">02 &nbsp; PILIH PENERBANGAN</div>
-<button id="route-menu">Penerbangan antar kota <span class="route-menu-note">PETA SATELIT • DUNIA</span></button><div class="missions"><button data-mission="takeoff"><em>01</em><span><b>Lepas landas</b><small>Mulai di runway</small></span></button><button data-mission="landing"><em>02</em><span><b>Pendaratan</b><small>Pendekatan menuju runway</small></span></button><button data-mission="free"><em>03</em><span><b>Terbang bebas</b><small>Pemandangan dan navigasi geografis</small></span></button></div></div></div><div class="audio-settings"><button id="audio-menu-toggle" aria-pressed="true">Suara ON</button><label for="audio-volume">Volume efek <input type="range" id="audio-volume" min="0" max="100" value="60" aria-label="Volume efek situasi"></label></div><button id="resume" hidden>Lanjutkan terbang</button><div class="menu-foot">HP: tombol arah, tarik THRUST, roda, flap &amp; rem. PC: panah, W/S daya, A/D kemudi, G roda, F flap, B rem, C kamera.<br>Simulator hiburan, bukan replika bersertifikasi atau instruksi terbang nyata.</div></div></div>
+<button id="route-menu">Penerbangan antar kota <span class="route-menu-note">PETA SATELIT • DUNIA</span></button><div class="missions"><button data-mission="takeoff"><em>01</em><span><b>Lepas landas</b><small>Mulai di runway</small></span></button><button data-mission="landing"><em>02</em><span><b>Pendaratan</b><small>Pendekatan menuju runway</small></span></button><button data-mission="free"><em>03</em><span><b>Terbang bebas</b><small>Pemandangan dan navigasi geografis</small></span></button></div></div></div><div class="audio-settings"><button id="audio-menu-toggle" aria-pressed="true">Suara ON</button><button id="alarm-toggle" aria-pressed="true">Alarm ON</button><label for="audio-volume">Volume efek <input type="range" id="audio-volume" min="0" max="100" value="60" aria-label="Volume efek situasi"></label></div><button id="resume" hidden>Lanjutkan terbang</button><div class="menu-foot">HP: tombol arah, tarik THRUST, roda, flap &amp; rem. PC: panah, W/S daya, A/D kemudi, G roda, F flap, B rem, C kamera.<br>Simulator hiburan, bukan replika bersertifikasi atau instruksi terbang nyata.</div></div></div>
 <section id="weather-panel" hidden aria-label="Cuaca terkini">
   <div class="weather-card"><header><div><div class="weather-kicker">SKYWAYS • CUACA LOKASI</div><h2 id="weather-location">Cuaca bandara</h2></div><button id="weather-close">Tutup</button></header>
     <div id="weather-data">Menunggu cuaca terkini…</div><p id="weather-source">Mengambil data sumber cuaca.</p>
@@ -553,7 +630,7 @@ body[data-deck-brand="boeing"] .deck-bank{background:linear-gradient(155deg,#655
   </div><div class="route-map-wrap"><div class="route-map-tools"><button id="map-world">Dunia</button><button id="map-id">Indonesia</button><button id="map-fit">Rute</button><button id="map-plus" aria-label="Perbesar">+</button><button id="map-minus" aria-label="Perkecil">−</button></div><canvas id="route-map" aria-label="Peta satelit NASA dengan rute terpilih"></canvas></div></div>
   <div class="route-foot"><span id="route-summary"></span><button id="route-free" title="Mulai terbang bebas dari bandara asal">Bebas dari asal</button><button id="route-start">Mulai penerbangan</button><button id="route-skip" hidden>Langsung dekati tujuan</button></div>
 </section>
-<div id="radio-caption" hidden role="status" aria-live="off"></div><div id="err" hidden>Grafis 3D tidak tersedia di perangkat ini. Coba browser yang mendukung WebGL.</div>
+<aside id="notice-rail" aria-label="Informasi penerbangan tambahan"><div id="flight-alert" hidden role="status"></div><div id="route-mission" hidden></div><div id="radio-caption" hidden role="status" aria-live="off"></div><div id="geo-credit" hidden><a href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless – s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)</a></div></aside><div id="err" hidden>Grafis 3D tidak tersedia di perangkat ini. Coba browser yang mendukung WebGL.</div>
 <script src="../legenda/three.min.js"></script>
 <script src="airports.js"></script>
 <script src="routes.js"></script>
@@ -562,6 +639,7 @@ body[data-deck-brand="boeing"] .deck-bank{background:linear-gradient(155deg,#655
 <script src="navigation.js"></script>
 <script src="elevation-offline.js"></script>
 <script src="elevation.js"></script>
+<script src="alerts.js"></script>
 <script src="audio.js"></script>
 <script src="systems.js"></script>
 <script src="radar.js"></script>
