@@ -1,5 +1,5 @@
 /* Selected civil passenger fleet families, based on public fleet pages/registries.
-   Original game paint palettes, no official logos, affiliation or live aircraft assignments. */
+   Original game paint palettes and separate reference marks; no affiliation or live assignments. */
 'use strict';
 const SkyAirlines=(()=>{
  const names=Object.freeze({A220:'Airbus A220',A320:'Airbus A320',A321:'Airbus A321','B737-800':'Boeing 737-800','B737-MAX':'Boeing 737 MAX',A330:'Airbus A330',B787:'Boeing 787',A350:'Airbus A350',B777:'Boeing 777',B747:'Boeing 747',A380:'Airbus A380'});
@@ -35,6 +35,8 @@ const SkyAirlines=(()=>{
  const get=id=>Object.prototype.hasOwnProperty.call(byId,id)?byId[id]:rows[0];
  function choose(id,type){const r=get(id);return r.types.includes(type)?type:r.types[0]}
  function nameFor(id,type){const r=get(id);return r.id==='qf'?(type==='A220'?'QantasLink':'Qantas'):r.name}
- return Object.freeze({rows,names,get,choose,nameFor});
+ function brandKey(id,type){const r=get(id);return r.id==='qf'&&type==='A220'?'ql':r.id}
+ function fitLogo(w,h,maxW,maxH){const scale=Math.min(maxW/w,maxH/h);return {w:w*scale,h:h*scale}}
+ return Object.freeze({rows,names,get,choose,nameFor,brandKey,fitLogo});
 })();
 if(typeof module!=='undefined')module.exports=SkyAirlines;else window.SkyAirlines=SkyAirlines;

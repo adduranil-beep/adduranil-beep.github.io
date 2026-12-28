@@ -85,3 +85,7 @@ Versi 3.5 (versionCode 28): antarmuka Skyways lebih rapi dengan kartu instrumen,
 - v4.9 (versionCode 42): Skyways mode kokpit LUAS/STD, bidang pandang kamera dan kaca depan lebih lapang, tiga instrumen utama dan panel lengkap tetap tersedia. Coalworks dan game keluarga tetap disertakan. Tidak ada izin baru.
 
 - v4.10 (versionCode 43): Skyways kaca depan lebih luas, FOV LUAS 78°/88°, drawer Kamera tertutup saat terbang. Kontrol terbang, peta, kamera dan mode STD tetap tersedia.
+
+- v4.11 (versionCode 44): logo referensi 24 maskapai dan QantasLink, 8 desain ekor, seluruhnya aset lokal offline.
+
+- v4.12 (versionCode 45): tujuh livery Indonesia dengan logo, corak ekor, cat badan, dan warna mesin masing-masing; aset offline.
