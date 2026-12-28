@@ -148,7 +148,7 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
     poly([[.035,-16.55],[.104,-16.05],[.14,-14.85],[.063,-15.0]],cockpit);
     poly([[.112,-16.02],[.183,-15.24],[.19,-13.9],[.147,-14.81]],cockpit);
     poly([[.19,-15.18],[.223,-14.59],[.22,-13.68],[.199,-13.88]],cockpit);
-    c.save();c.translate(w*(side>0?(F.deck?.065:.116):(F.deck?.935:.884)),zY(-8.6));c.rotate(side>0?Math.PI/2:-Math.PI/2);c.scale(1,-1);c.textAlign='center';c.textBaseline='middle';c.fillStyle='#'+color(trimColor).getHexString();c.font='bold '+(carrierName.length>16?34:43)+'px Arial';if(brand?.logo)drawBrand(c,brand.logo,600,F.deck?65:84);else c.fillText(carrierName,0,0,520);c.fillStyle='#4c849b';c.font='18px Arial';c.fillText(F.label+' · SIM',0,55*side);c.restore();
+    c.save();c.translate(w*(side>0?(F.deck?.065:.116):(F.deck?.935:.884)),zY(-8.6));c.rotate(side>0?Math.PI/2:-Math.PI/2);c.scale(1,-1);c.textAlign='center';c.textBaseline='middle';c.fillStyle='#'+color(trimColor).getHexString();c.font='bold '+(carrierName.length>16?34:43)+'px Arial';if(brand?.logo){drawBrand(c,brand.logo,620,F.deck?73:142)}else{c.fillText(carrierName,0,0,520);c.fillStyle='#4c849b';c.font='18px Arial';c.fillText(F.label+' · SIM',0,43*side)}c.restore();
     c.save();c.translate(w*(side>0?.34:.66),zY(12));c.rotate(side>0?Math.PI/2:-Math.PI/2);c.scale(1,-1);c.font='bold 25px Arial';c.fillStyle='#2e4f63';c.textAlign='center';c.fillText('SIM-'+(carrier?.code||'SKY'),0,0);c.restore();
    }
    // Subtle radome seam, tailcone seam, cargo panels; no invented external image.
