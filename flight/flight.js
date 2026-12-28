@@ -1243,7 +1243,7 @@ function selectAircraft(v){
 function initSelectors(){
  const sel=$('practice-airport'),search=$('practice-search');
  function fill(){const keep=sel.value||'CGK',q=search.value.toLowerCase().trim(),rows=window.SKY_AIRPORTS.filter(a=>!q||a.slice(0,4).join(' ').toLowerCase().includes(q)||a[6].toLowerCase().includes(q));sel.replaceChildren();if(!rows.some(a=>a[0]===keep))rows.unshift(R.byCode.get(keep));for(const a of rows){if(!a)continue;const o=document.createElement('option');o.value=a[0];o.textContent=a[0]+' · '+a[1]+' ('+a[3]+')';sel.append(o)}sel.value=keep;note()}
- function note(){const a=R.byCode.get(sel.value)||R.byCode.get('CGK'),lo=AF.get(a),v=$('fleet-select').value;const engines=v==='B747'||v==='A380'?4:2;$('fleet-info').textContent=v+' • '+engines+' mesin • '+a[0]+' RWY '+lo.le+'/'+lo.he+' '+Math.round(lo.length).toLocaleString('id-ID')+' m × '+Math.round(lo.width)+' m • '+(lo.actual?(lo.other.length+1)+' runway terdata':'runway latihan (data tidak lengkap)')}
+ function note(){const a=R.byCode.get(sel.value)||R.byCode.get('CGK'),lo=AF.get(a),v=$('fleet-select').value;const dp=SkyDeck.get(v),engines=dp.engines;$('fleet-info').textContent=dp.description+' • '+engines+' mesin • '+a[0]+' RWY '+lo.le+'/'+lo.he+' '+Math.round(lo.length).toLocaleString('id-ID')+' m × '+Math.round(lo.width)+' m • '+(lo.actual?(lo.other.length+1)+' runway terdata':'runway latihan (data tidak lengkap)')}
  search.addEventListener('input',fill);sel.addEventListener('change',note);$('fleet-select').addEventListener('change',note);fill();
 }
 // Recenter the scene when leaving local scenery; keep real geographic position,
@@ -1451,7 +1451,7 @@ function positionCamera(s,front,right){
  if(view===0){
   camera.position.set(s.x,s.y+(jet.userData.cockpit?.up||1.38),s.z);
   camera.position.addScaledVector(front,jet.userData.cockpit?.forward||14.4);
-  const yaw=s.h+q.yaw,pitch=clamp(s.p-rad(10)+q.pitch,-rad(75),rad(70));
+  const yaw=s.h+q.yaw,pitch=clamp(s.p-rad(view===0?17:10)+q.pitch,-rad(75),rad(70));
   const dir=new T.Vector3(Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
   camera.up.set(Math.sin(s.r)*Math.cos(s.h),Math.cos(s.r),Math.sin(s.r)*Math.sin(s.h));
   camera.lookAt(camera.position.clone().add(dir));return;
@@ -1532,7 +1532,7 @@ function sync(){
  $('spoiler').classList.toggle('on',s.spoiler>0);$('spoiler').style.setProperty('--spoiler',s.spoiler);$('spoiler-text').textContent=['RET','HALF','FULL'][s.spoiler]||'RET';
  $('assist').classList.toggle('on',s.assist);$('assist').textContent='BANTU '+(s.assist?'ON':'OFF');
  $('brake').classList.toggle('on',s.brake);$('brake').textContent=s.brake?'REM ON':'REM';
- $('power').textContent=Math.round(s.thr*100)+'%';$('throttle').value=Math.round(s.thr*100);updateFCU();
+ $('power').textContent=Math.round(s.thr*100)+'%';$('throttle').value=Math.round(s.thr*100);$('thrust-levers').style.setProperty('--thrust',s.thr);updateFCU();
 }
 function start(m,ap){resetCamera();resetRoute();selectAircraft($('fleet-select').value);rebuildAirport(ap||R.byCode.get($('practice-airport').value));reset(m);if(m==='free')freeGeo=N.geo(layout,state.x,state.z);paused=false;started=true;if(WX)WX.locationChanged();$('overlay').hidden=true;$('pause').textContent='Jeda'}
 function togglePause(){if(!started)return;paused=!paused;if(paused)SkyAudio.silence();releasePilot();$('pause').textContent=paused?'Lanjut':'Jeda';say(paused?'Penerbangan dijeda.':'Lanjut terbang.',2)}
@@ -1547,7 +1547,7 @@ function drawStick(){
  handle.style.setProperty('--jroll',(pilot.x*22).toFixed(1)+'deg');
 }
 function releasePilot(){held.clear();keys.clear();pilot.x=pilot.y=0;pilot.id=null;drawStick();document.querySelectorAll('[data-hold]').forEach(b=>b.classList.remove('on'))}
-function pilotType(){const yoke=variant.startsWith('B');document.querySelector('.pilot-module').dataset.yoke=yoke?'1':'0';$('pilot-type').textContent=pilot.arrows?'TOMBOL':yoke?'YOKE':'SIDE-STICK'}
+function pilotType(){const p=SkyDeck.get(variant),yoke=p.control==='yoke';document.querySelector('.pilot-module').dataset.yoke=yoke?'1':'0';$('pilot-type').textContent=pilot.arrows?'TOMBOL':yoke?'YOKE':'SIDE-STICK';document.body.dataset.deckBrand=yoke?'boeing':'airbus';document.body.dataset.deckModel=variant;document.body.style.setProperty('--deck-console',p.color[1]);document.body.style.setProperty('--deck-engines',p.engines);$('deck-fc-name').textContent=p.fc+' • '+p.name;document.querySelector('#center-buttons>.module-title').firstChild.textContent=p.fc+' / PEDESTAL ';const grip=$('thrust-levers');grip.replaceChildren();for(let i=0;i<p.engines;i++){const n=document.createElement('span');n.append(document.createElement('i'));grip.append(n)}const labels=p.detents?['TOGA','FLX','CLB','IDLE']:['MAX','70','40','IDLE'];[...$('deck-thrust-scale').children].forEach((el,i)=>el.textContent=labels[i]);$('flight-panel-toggle').textContent=p.fc+' / SYS';document.querySelector('[data-sys-tab="fcu"]').textContent=p.fc+' / TRIM';$('throttle').setAttribute('aria-label',p.engines+' tuas daya mesin terhubung (simulasi)');}
 function pilotAxes(){
  const pitch=clamp(pilot.y+(active('down')?1:0)-(active('up')?1:0),-1,1);
  const roll=clamp(pilot.x+(active('right')?1:0)-(active('left')?1:0),-1,1);
@@ -1564,6 +1564,7 @@ function updateFCU(){
  $('ap-alt').textContent=String(Math.max(0,Math.round((alt-3.31)*3.28))).padStart(5,'0');
  $('trim-value').textContent=(s.trim||0).toFixed(1);
  for(const id of ['hdg-minus','hdg-plus','alt-minus','alt-plus'])$(id).disabled=!s.ap;
+ $('deck-ap').disabled=$('ap-toggle').disabled;$('deck-ap').setAttribute('aria-pressed',String(!!s.ap||autoRoute));$('deck-ap').textContent=autoRoute?'LEPAS':s.ap?'AP ON':'AP';$('deck-hdg').textContent=$('ap-hdg').textContent;$('deck-alt').textContent=$('ap-alt').textContent;$('deck-spd').textContent=Math.round(s.v*1.94384);for(const b of document.querySelectorAll('[data-deck-act]:not(#deck-ap)'))b.disabled=$(b.dataset.deckAct).disabled;
  $('ap-status').textContent=autoRoute?'Lepas rute otomatis untuk terbang bebas secara manual dari posisi saat ini.':s.ap?'Menahan arah/tinggi simulasi. Gerakkan kemudi untuk kembali manual.':enabled?'Aktifkan penahan arah dan tinggi saat terbang bebas.':'Tersedia di udara pada misi bebas (bukan fase rute otomatis).';
 }
 function apOff(notice=false){if(state&&state.ap){state.ap=false;if(notice)say('AP simulasi nonaktif • kendali manual.',3);updateFCU()}}
@@ -1610,6 +1611,7 @@ function pilotInput(){
   if(k==='trim'){state.trim=clamp(Math.round((state.trim+delta)*10)/10,-1,1)}else if(state.ap){state[k]=k==='apHeading'?wrap(state[k]+delta):clamp(state[k]+delta,125,AP_CEILING)}
   updateFCU()
  });
+ for(const b of document.querySelectorAll('[data-deck-act]'))b.addEventListener('click',()=>{if(!started||paused||state.done)return;$(b.dataset.deckAct).click()});$('deck-overhead').addEventListener('click',()=>{if(!started)return;const panel=$('flight-extra');if(panel.hidden)$('flight-panel-toggle').click();SkySystems.open('lights')});
  pilotType();
 }
 function sim(dt){let s=state;if(!started||paused||s.done)return;
@@ -1652,8 +1654,8 @@ function disk(x,y,r,fill,stroke,w=1){g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fi
 function screw(x,y,r=2){disk(x+.5,y+.7,r+.4,'#101a21');disk(x,y,r,shade(x-r,y-r,x+r,y+r,[[0,'#b0b7b4'],[.49,'#6c777a'],[1,'#313d42']]),'#222b30',.6);line(x-r*.55,y-r*.38,x+r*.55,y+r*.38,'#20292d',.7)}
 function knob(x,y,r,rot=0,label=''){disk(x,y+1.5,r+1.2,'#111a21','#70838a',.7);disk(x,y,r,shade(x-r,y-r,x+r,y+r,[[0,'#bcc4c4'],[.23,'#87979e'],[.53,'#657078'],[1,'#33444c']]),'#202d35',.7);g.save();g.translate(x,y);g.rotate(rot);for(let i=0;i<10;i++){let a=i*Math.PI/5;line(Math.cos(a)*r*.78,Math.sin(a)*r*.78,Math.cos(a)*r,Math.sin(a)*r,'#293841',.65)}line(0,-r*.75,0,-r*.35,'#eff4ef',1.2);g.restore();if(label)txt(label,x,y+r+5,6,'#d5e1df','center')}
 function keycap(x,y,w,h,label,on=false){rect(x,y+1,w,h,'#0c1319','#293941',2);rect(x,y,w,h,on?shade(x,y,x,y+h,[[0,'#7fb29e'],[1,'#305a53']]):shade(x,y,x,y+h,[[0,'#566971'],[.35,'#33454d'],[1,'#1d2b32']]),on?'#9bc6b5':'#87949a',1.5);if(label)txt(label,x+w/2,y+h/2,Math.max(5,Math.min(7,h*.62)),on?'#edfff2':'#d9e2e2','center',true)}
-function cockpitLayout(w,h){const portrait=w<h,panelY=h*(portrait?.51:.445),iy=panelY+(portrait?42:29),count=portrait?3:5,gap=portrait?10:12,sw=Math.min((w-(count+1)*gap)/count,h*(portrait?.16:.205)*1.34),sh=Math.min(h*(portrait?.205:.185),sw*1.08),start=(w-(sw*count+(count-1)*gap))/2;return {w,h,portrait,panelY,iy,count,gap,sw,sh,start,py:iy+sh+12}}
-function bezel(x,y,w,h,label){const rim=4.5;rect(x-rim,y-rim,w+2*rim,h+2*rim,shade(x,y-5,x+w,y+h,[[0,'#748b99'],[.12,'#354955'],[.8,'#182d3a'],[1,'#536d7d']]),'#101b22',5);rect(x-2.2,y-2.2,w+4.4,h+4.4,'#10181d','#0a1115',3.5);rect(x,y,w,h,'#050e11','#53656d',2);txt(label,x+w/2,y-9,7.5,'#d9e1de','center',true);for(const dx of [x-2.3,x+w+2.3])for(const dy of [y-2.3,y+h+2.3])screw(dx,dy,1.15)}
+function cockpitLayout(w,h){return SkyDeck.layout(variant,w,h)}
+function bezel(x,y,w,h,label){const rim=3.7,p=SkyDeck.get(variant);rect(x-rim,y-rim,w+2*rim,h+2*rim,shade(x,y-5,x+w,y+h,[[0,p.color[0]],[.12,p.color[1]],[.8,p.color[3]],[1,p.color[2]]]),'#101b22',4);rect(x-2.2,y-2.2,w+4.4,h+4.4,'#10181d','#0a1115',3.5);rect(x,y,w,h,'#050e11','#53656d',2);txt(label,x+w/2,y-9,7.5,'#d9e1de','center',true);for(const dx of [x-2.3,x+w+2.3])for(const dy of [y-2.3,y+h+2.3])screw(dx,dy,1.15)}
 function glass(x,y,w,h){g.save();g.beginPath();g.rect(x+1,y+1,w-2,h-2);g.clip();const gl=shade(x,y,x+w,y+h,[[0,'rgba(154,212,218,.09)'],[.37,'rgba(154,212,218,.018)'],[.6,'rgba(0,0,0,0)'],[1,'rgba(45,100,105,.035)']]);g.fillStyle=gl;g.fillRect(x,y,w,h);g.restore()}
 function pfd(x,y,w,h,s){
  bezel(x,y,w,h,'PFD');const cy=y+h*.48,cx=x+w*.5,bar=Math.max(23,w*.22),foot=Math.max(12,h*.15),top=Math.max(10,h*.135),AH=h-top-foot,fs=Math.max(6,Math.min(10,w*.075));
@@ -1683,26 +1685,28 @@ function nd(x,y,w,h,s){
  const bearing=Math.atan2(-s.x,s.z)-s.h,dx=Math.sin(bearing)*R*.65,dy=-Math.cos(bearing)*R*.65;line(cx,cy,cx+dx,cy+dy,'#db7bee',1.4);rect(cx+dx-11,cy+dy-5,22,10,'#13402a','#87dcab',1);txt('RWY',cx+dx,cy+dy,fs*.78,'#b0ffd0','center',true);path([[cx,cy-12],[cx-4,cy-1],[cx-9,cy+3],[cx-2,cy+1],[cx,cy+6],[cx+2,cy+1],[cx+9,cy+3],[cx+4,cy-1]],'#eef4ee');line(cx,y+12,cx,y+19,'#ff9edf',1.3);
  txt('TRK '+String(Math.round(deg(trueH(s.h)))%360).padStart(3,'0'),cx,y+h-9,fs*.85,'#b0d5d6','center');g.restore();glass(x,y,w,h)
 }
-function engineDisplay(x,y,w,h,s){
- bezel(x,y,w,h,'ENG / SYS');const n=Math.round(25+s.thr*72),ec=jet?.userData.engineCount===4?4:2,fs=Math.max(6,Math.min(10,w*.074)),cols=ec===4?2:ec,rows=ec===4?2:1,gh=h*(ec===4?.56:.49),gy=y+Math.max(12,h*.15);
+function engineDisplay(x,y,w,h,s,label='ENG / SYS'){
+ if(h<38){bezel(x,y,w,h,label);const ec=SkyDeck.get(variant).engines,n=Math.round(25+s.thr*72),fs=Math.max(6,Math.min(10,h*.30));txt('N1',x+4,y+h*.25,fs,'#b1c9c5');for(let i=0;i<ec;i++)txt(n,x+w*(i+.5)/ec,y+h*.65,fs,'#92fcae','center',true);return}
+ bezel(x,y,w,h,label);const n=Math.round(25+s.thr*72),ec=jet?.userData.engineCount===4?4:2,fs=Math.max(6,Math.min(10,w*.074)),cols=ec===4?2:ec,rows=ec===4?2:1,gh=h*(ec===4?.56:.49),gy=y+Math.max(12,h*.15);
  txt('N1 %',x+w/2,y+7,fs*.86,'#a8c9cb','center');
  for(let i=0;i<ec;i++){const cc=i%cols,rr=Math.floor(i/cols),cx=x+w*(cc+.5)/cols,cy=gy+gh*(rr+.50)/rows,r=Math.min(w*.17,gh/rows*.32);g.strokeStyle='#607b73';g.lineWidth=1.1;g.beginPath();g.arc(cx,cy,r,Math.PI*.8,Math.PI*2.2);g.stroke();for(let j=0;j<=5;j++){let a=Math.PI*(.8+j*1.4/5);line(cx+Math.cos(a)*r*.78,cy+Math.sin(a)*r*.78,cx+Math.cos(a)*r,cy+Math.sin(a)*r,'#91a59a',.65)}g.strokeStyle='#80f2a4';g.lineWidth=2;g.beginPath();g.arc(cx,cy,r,Math.PI*.8,Math.PI*(.8+1.4*n/100));g.stroke();txt(n,cx,cy,fs*1.35,'#a1ffb6','center',true);txt('ENG '+(i+1),cx,cy+r+5,fs*.66,'#b5d0ce','center')}
- const yy=y+h*.73;line(x+5,yy-6,x+w-5,yy-6,'#416269',.7);txt('GEAR '+(s.gear?'DOWN':'UP'),x+5,yy,fs*.76,'#8dffc1','left',true);txt('V/S '+Math.round(s.vs*197),x+w-5,yy,fs*.75,'#e2f5df','right');txt('FLAP '+s.flaps,x+5,y+h*.87,fs*.76,'#8dffc1','left',true);txt('FUEL 76%',x+w-5,y+h*.87,fs*.74,'#d9f1e3','right');glass(x,y,w,h)
+ const yy=y+h*.73;line(x+5,yy-6,x+w-5,yy-6,'#416269',.7);txt('GEAR '+(s.gear?'DOWN':'UP'),x+5,yy,fs*.76,'#8dffc1','left',true);txt('V/S '+Math.round(s.vs*197),x+w-5,yy,fs*.75,'#e2f5df','right');txt('FLAP '+s.flaps,x+5,y+h*.87,fs*.76,'#8dffc1','left',true);txt('THR '+Math.round(s.thr*100)+'%',x+w-5,y+h*.87,fs*.74,'#d9f1e3','right');glass(x,y,w,h)
 }
 function cockpitShell(L,brightness){
- const {w,h,panelY:Y,portrait,py}=L,topH=h*.09,frame=brightness>.5?'#84949a':'#52636e',edge=brightness>.5?'#24343c':'#182932';
+ const {w,h,panelY:Y,portrait,py,p}=L,topH=h*(p.engines===4?.112:.09),frame=brightness>.5?p.frame:p.color[1],edge=p.color[3];
  // Angled canopy, padded roof liners and individually shaded mullions.
- const top=shade(0,0,0,topH,[[0,'#1c2931'],[.48,'#4e626d'],[.8,'#334751'],[1,'#14232c']]);
+ const top=shade(0,0,0,topH,[[0,p.color[3]],[.48,p.roof],[.8,p.color[2]],[1,p.color[3]]]);
  path([[0,0],[w,0],[w,topH],[w*.91,h*.047],[w*.68,h*.033],[w*.50,h*.025],[w*.32,h*.033],[w*.09,h*.047],[0,topH]],top,edge,1.5);
  path([[w*.07,0],[w*.32,0],[w*.29,h*.045],[w*.10,h*.065]],'#384b54','#1d2d34');path([[w*.68,0],[w*.93,0],[w*.90,h*.065],[w*.71,h*.045]],'#384b54','#1d2d34');
  const left=shade(0,0,w*.165,0,[[0,'#1d2c35'],[.29,'#52646e'],[.62,frame],[.86,'#3e515d'],[1,'#202d36']]);
  const right=shade(w*.84,0,w,0,[[0,'#202e37'],[.26,frame],[.60,'#526873'],[1,'#1b2933']]);
  path([[0,h*.05],[w*.035,h*.046],[w*.166,Y],[w*.09,Y+17],[0,Y+h*.07]],left,edge,1.8);
  path([[w,h*.05],[w*.965,h*.046],[w*.834,Y],[w*.91,Y+17],[w,Y+h*.07]],right,edge,1.8);
- const A=w*(portrait?.665:.655),B=w*(portrait?.704:.683);
+ const A=w*p.pillars[0],B=A+w*(portrait?.045:.029);
  path([[A,h*.024],[B,h*.031],[B+w*.012,Y],[A-w*.008,Y]],shade(A,0,B+15,0,[[0,'#182b35'],[.24,'#697e89'],[.54,'#4b616e'],[1,'#1b2832']]),'#16252e',1.4);line(A+3,h*.035,A-w*.004+3,Y-3,'#9db0b655',1.3);line(B-2,h*.042,B+w*.009,Y-2,'#14232d',1.5);
  // Narrow rubber windscreen gaskets and subtlest angled reflection, keeping view clear.
  line(w*.036,h*.056,w*.165,Y-2,'#101e25',3);line(w*.964,h*.056,w*.835,Y-2,'#101e25',3);
+ if(!portrait){for(const sd of [-1,1]){const xa=w*(sd<0?.025:.975),xb=w*(sd<0?.105:.895);line(xa,h*.066,xb,Y-4,p.color[3],sd<0?2.4:2.8)}}
  path([[w*.041,h*.061],[w*.053,h*.064],[w*.197,Y-7],[w*.169,Y-3]],'rgba(207,231,236,.055)');
  path([[w*.963,h*.061],[w*.949,h*.064],[w*.798,Y-7],[w*.831,Y-3]],'rgba(207,231,236,.05)');
  // Broad rounded anti-glare hood; multiple depth planes and highlight edging.
@@ -1710,7 +1714,7 @@ function cockpitShell(L,brightness){
  // Leather-like stipple follows the glareshield surface. Cached, no frame RNG or cost.
  g.save();g.beginPath();g.rect(0,Y-4,w,25);g.clip();for(let i=0;i<1100;i++){const x=((i*193.73)%w),y=Y-3+(i*11.347)%25;g.fillStyle=i%2?'#94aca616':'#09141a23';g.fillRect(x,y,1.2,.6)}g.restore();
  // Front panel casing and seams.
- rect(0,Y+29,w,h-Y-29,shade(0,Y+29,0,h,[[0,'#536e7b'],[.15,'#3b5666'],[.44,'#223a49'],[.75,'#293f4d'],[1,'#132531']]),'#0d2028',0);
+ rect(0,Y+29,w,h-Y-29,shade(0,Y+29,0,h,[[0,p.color[0]],[.13,p.color[1]],[.44,p.color[2]],[.75,p.color[1]],[1,p.color[3]]]),p.color[3],0);
  for(let i=0;i<3;i++){const x=w*(i+1)/4;line(x,Y+36,x,h,'#1c2d36',.9);line(x+1,Y+36,x+1,h,'#71838b3f',.8)}
  line(0,Y+30,w,Y+30,'#91a4ad80',1.7);line(0,Y+34,w,Y+34,'#17262d',2);
  for(let x=9;x<w-8;x+=Math.max(26,w/15)){screw(x,Y+32,1.7);if(py<h-4)screw(x,Math.min(py+3,h-4),1.5)}
@@ -1720,35 +1724,42 @@ function cockpitShell(L,brightness){
  for(const sd of [-1,1]){const cx=w*(.5+sd*.37),rw=w*.18,ry=p0+7;rect(cx-rw/2,ry,rw,Math.max(8,h-ry),shade(cx,ry,cx,h,[[0,'#2d414b'],[1,'#182a32']]),'#0b202a',4);line(cx-rw*.5,ry+3,cx+rw*.5,ry+3,'#879b9d55',1)}
  // Panel‑mounted speaker grilles and data plate.
  for(const sd of [-1,1]){const x=w*(.5+sd*.39),y=Y+15;for(let i=0;i<5;i++)line(x-w*.043,y-4+i*2.3,x+w*.043,y-4+i*2.3,'#101e27',.9);txt(sd<0?'CAPT':'F/O',x,y+11,6,'#c3d3d4','center')}
+ // Overhead panel visible above windshield, with no fictitious functioning switches.
+ const ow=w*(p.engines===4?.36:p.pattern==='787'||p.pattern==='modern6'?.32:.25),ox=(w-ow)/2,oh=Math.max(12,topH*.78);
+ rect(ox,1,ow,oh,shade(ox,0,ox,oh,[[0,p.color[1]],[1,p.color[3]]]),p.color[3],4);
+ for(let i=0;i<9;i++){const xx=ox+5+(ow-10)*(i+.5)/9;rect(xx-3,oh*.30,6,oh*.30,'#111a20','#65737a',1);disk(xx,oh*.78,1.15,i===2||i===6?'#80dbad':'#657470')}
+ if(p.hud&&!portrait){for(const side of (p.pattern==='787'?[.28,.78]:[.28])){const hx=w*side,hy=topH+4,hw=w*.18,hh=h*.24;path([[hx-hw/2,hy],[hx+hw/2,hy],[hx+hw*.45,hy+hh],[hx-hw*.45,hy+hh]],'rgba(107,202,166,.028)','#769d9270',1);rect(hx-hw*.18,hy-4,hw*.36,6,p.color[3],p.frame,2)}}
  if(brightness<.5){g.save();g.globalCompositeOperation='source-atop';g.fillStyle='rgba(12,23,40,.34)';g.fillRect(0,0,w,h);g.restore()}
 }
+function auxiliaryDisplay(x,y,w,h,role,s){
+ bezel(x,y,w,h,role);const fs=Math.max(6,Math.min(11,h*.16,w*.075)),dy=Math.max(8,h*.20);
+ if(h<33){txt('GEAR '+(s.gear?'DOWN':'UP'),x+4,y+h*.30,fs,'#a0f6bc');txt('FLAP '+s.flaps,x+w-4,y+h*.70,fs,'#addfe0','right');return}
+ if(role==='OIS'||role==='FMS'||role==='MFD'){txt(role==='OIS'?'FLIGHT INFO':role==='FMS'?'ROUTE • SIM':'SYSTEMS • SIM',x+w*.5,y+dy*.7,fs,'#9dc9d6','center',true);line(x+5,y+dy*1.3,x+w-5,y+dy*1.3,'#56747d');txt(airport?.[0]||'—',x+5,y+dy*1.85,fs*1.1,'#d6f6ed');txt(Math.round(s.v*1.94384)+' KT',x+w-5,y+dy*1.85,fs,'#96f8b1','right');txt('HDG '+String(Math.round(deg(trueH(s.h)))%360).padStart(3,'0'),x+5,y+dy*3,fs,'#a8d9dd');txt('SKYWAYS SIM',x+w*.5,y+h-6,fs*.85,'#9facac','center');}
+ else {const flags=[['GEAR',s.gear?'DOWN':'UP'],['FLAP',s.flaps],['SPD BRK',['RET','HALF','FULL'][s.spoiler]],['PANEL',SkySystems.lights.panel?'ON':'OFF']];for(let i=0;i<flags.length;i++){const yy=y+Math.max(7,(i+.5)*h/4);txt(flags[i][0],x+4,yy,fs,'#a5b7bd');txt(flags[i][1],x+w-4,yy,fs,'#8ff6b5','right')}}
+ glass(x,y,w,h)
+}
+function displayRole(q,s){const {x,y,w,h,role}=q;
+ if(role==='PFD')pfd(x,y,w,h,s);
+ else if(role==='ND')nd(x,y,w,h,s);
+ else if(role==='ECAM'||role==='EICAS')engineDisplay(x,y,w,h,s,role);
+ else if(role==='NAV/CAS'||role==='ENG/NAV'){const cut=w*.51;nd(x,y,cut-3,h,s);engineDisplay(x+cut+3,y,w-cut-3,h,s,role==='NAV/CAS'?'CAS / ENG':'ENG / NAV')}
+ else auxiliaryDisplay(x,y,w,h,role,s)
+}
 function paintCockpit(){
- if(view!==0)return;const w=innerWidth,h=innerHeight,L=cockpitLayout(w,h),day=Math.round(clamp(Math.max(weatherSun,SkySystems.lights.panel?.62:0),0,1)*5)/5,key=[c.width,c.height,day].join('/'),live=c.getContext('2d');
+ const panel=$('deck-mcp');panel.hidden=view!==0||!started;
+ if(view!==0)return;
+ const w=innerWidth,h=innerHeight,L=cockpitLayout(w,h),p=L.p,day=Math.round(clamp(Math.max(weatherSun,SkySystems.lights.panel?.62:0),0,1)*5)/5,key=[c.width,c.height,day,variant].join('/'),live=c.getContext('2d');
  if(!cockpitCache||cockpitCache.key!==key){const shell=document.createElement('canvas');shell.width=c.width;shell.height=c.height;g=shell.getContext('2d');g.setTransform(shell.width/w,0,0,shell.height/h,0,0);cockpitShell(L,day);cockpitCache={key,shell}}
+ const a=L.mcp,style=panel.style;style.left=a.x+'px';style.top=a.y+'px';style.width=a.w+'px';style.height=a.h+'px';
  g=live;g.setTransform(1,0,0,1,0,0);g.clearRect(0,0,c.width,c.height);g.drawImage(cockpitCache.shell,0,0);g.setTransform(c.width/w,0,0,c.height/h,0,0);
- const {panelY:Y,start,sw,sh,gap,iy,portrait,py}=L,fs=portrait?8:9;
- // FCU is a read-only reflection of game values, actual interactive flight controls remain unchanged.
- const aw=Math.min(w*(portrait?.69:.53),450),ax=(w-aw)/2,ay=Y-9,ah=portrait?32:25,cw=aw/4;
- rect(ax-3,ay-3,aw+6,ah+6,shade(ax,ay,ax,ay+ah,[[0,'#90a0a4'],[.2,'#455d69'],[1,'#243945']]),'#12232b',4);
- rect(ax,ay,aw,ah,'#354c58','#758991',3);
- const vals=[['SPD',Math.round(state.v*1.94384)],['HDG',String(Math.round(deg(trueH(state.h)))%360).padStart(3,'0')],['ALT',Math.round((state.y-3.31)*3.28)],['V/S',Math.round(state.vs*197)]];
- vals.forEach(([label,val],i)=>{const xx=ax+i*cw;if(i)line(xx,ay+2,xx,ay+ah-2,'#162c36',1);txt(label,xx+cw*.38,ay+5,fs*.77,'#c6d9db','center',true);rect(xx+4,ay+10,cw*.62,12,'#091418','#6b8389',1);txt(val,xx+4+cw*.31,ay+16,fs*1.03,'#ffd28d','center',true);knob(xx+cw*.81,ay+ah*.61,portrait?5.4:5.2,i*.7);screw(xx+3,ay+ah-3,1.05)});
- pfd(start,iy,sw,sh,state);nd(start+sw+gap,iy,sw,sh,state);engineDisplay(start+2*(sw+gap),iy,sw,sh,state);
- if(!portrait){nd(start+3*(sw+gap),iy,sw,sh,state);pfd(start+4*(sw+gap),iy,sw,sh,state)}
- // Center pedestal: dual throttle levers on recessed tracks and realistic switch blocks.
- const ph=Math.max(6,h-py),cx=w*.5,rw=Math.max(28,w*.15),track=Math.min(ph*.72,portrait?115:58),slot=Math.max(7,rw*.12),ty=py+8;
- if(ph>24){
-  rect(cx-rw/2-7,ty-5,rw+14,track+12,shade(cx-rw/2,ty,cx+rw/2,ty+track,[[0,'#1a2d35'],[.5,'#52646b'],[1,'#15232c']]),'#72858d',4);
-  const engines=jet?.userData.engineCount===4?4:2,span=rw*.76;
-  for(let i=0;i<engines;i++){const xx=cx+(i-(engines-1)/2)*span/engines,yy=ty+(1-state.thr)*track*.70;rect(xx-slot/2,ty,slot,track,'#0a1419','#7a878c',2);line(xx-slot*.5-2,ty+3,xx-slot*.5-2,ty+track-3,'#b9c5c3',.65);for(let j=0;j<5;j++)line(xx-slot*.5-4,ty+3+j*(track-6)/4,xx-slot*.5-2,ty+3+j*(track-6)/4,'#cbd4cf',.65);line(xx,yy+3,xx,Math.min(ty+track,yy+16),'#9daeb4',3);rect(xx-6,yy-3,12,9,shade(xx,yy-3,xx,yy+6,[[0,'#d0d4cf'],[.4,'#7f9299'],[1,'#334952']]),'#152832',2);line(xx-4,yy,xx+4,yy,'#e3e7de',.8)}
-  const sideW=w*.085,sy=ty+1,kh=portrait?12:8;
-  for(const sd of [-1,1]){const xx=cx+sd*rw*.88-sideW/2;rect(xx-3,sy-3,sideW+6,kh*3+9,'#213840','#6d8187',3);for(let i=0;i<3;i++)keycap(xx,sy+i*(kh+3),sideW,kh,sd<0?['GEAR','FLAP','BRAKE'][i]:['NAV','ASSIST','SYS'][i],sd<0?[state.gear,state.flaps>0,state.brake][i]:[SkySystems.lights.nav,state.assist,SkySystems.lights.panel][i])}
-  txt('THRUST',cx,ty+track+7,6.5,'#d0dedc','center',true);
-  const apLabel=typeof state.ap==='boolean'?(state.ap?'AP ON':'AP OFF'):null;if(apLabel){txt(apLabel,cx,Math.min(h-5,ty+track+17),7,state.ap?'#95ffbb':'#d1d8d6','center',true)}
-  // Optional state fields from controls are display-only; no simulated system is invented.
-  if(typeof state.spoiler==='number')txt('SPD BRK '+state.spoiler,cx-rw*.75,Math.min(h-5,ty+track+6),6.5,'#d3e4dc','center');
-  if(typeof state.trim==='number')txt('TRIM '+state.trim.toFixed(1),cx+rw*.75,Math.min(h-5,ty+track+6),6.5,'#d3e4dc','center');
-  for(const sd of [-1,1]){const xx=w*(.5+sd*.37);txt('COM / RADIO',xx,ty+3,6,'#cad9d9','center');rect(xx-w*.058,ty+9,w*.116,12,'#0e1d1d','#85958f',1);txt('COM 1',xx,ty+15,8,'#e2e1a1','center',true);for(let j=0;j<3;j++)knob(xx+(j-1)*w*.041,ty+30,portrait?5.2:4.4,j*.8)}
+ // Decorative outer glareshield blocks; centre is an actual operable DOM panel.
+ const y=L.panelY+3,bw=Math.min(w*.16,100);if(!L.portrait){for(const sd of [-1,1]){const xx=sd<0?12:w-bw-12;rect(xx,y,bw,25,p.color[2],p.frame,3);for(let i=0;i<3;i++)knob(xx+(i+.5)*bw/3,y+11,4.5,0,['EFIS','RANGE','BARO'][i])}}
+ L.screens.forEach(q=>displayRole(q,state));
+ if(p.hud&&!L.portrait){for(const side of (p.pattern==='787'?[.28,.78]:[.28])){const hx=w*side,hy=h*.13,hh=h*.23,hw=w*.17,cy=hy+hh*.50;g.save();g.strokeStyle='#86ffb8b5';g.fillStyle='#91ffc6';line(hx-hw*.34,cy,hx-hw*.10,cy,'#86ffb8aa',1);line(hx+hw*.1,cy,hx+hw*.34,cy,'#86ffb8aa',1);disk(hx,cy,2,'#a2ffc7');txt(Math.round(state.v*1.94384),hx-hw*.39,hy+9,8,'#9bf8bc','center',true);txt(Math.round((state.y-3.31)*3.28),hx+hw*.39,hy+9,8,'#9bf8bc','center',true);g.restore()}}
+ const py=L.py;if(L.q.center&&!L.portrait&&h-py>42){const ww=Math.min(w*.135,120),xx=w*.67-ww/2;auxiliaryDisplay(xx,py,ww,Math.min(52,h-py-5),L.q.center,state)}
+ if(py<h-30){const cx=w*.5,ww=Math.min(w*.25,180),height=Math.max(16,Math.min(57,h-py-10));
+  rect(cx-ww/2,py,ww,height,p.color[3],p.frame,4);if(L.q.center)txt(L.q.center+' • SIM',cx,py+8,8,'#a8f5bf','center');else txt('PEDESTAL • '+p.engines+' ENG',cx,py+8,8,'#c1d5d4','center');
+  for(let i=0;i<5;i++){const xx=cx-ww/2+8+(ww-16)*(i+.5)/5;keycap(xx-6,py+15,12,Math.min(9,height-16),'',false)}
  }
 }
 let fcuAt=0;
@@ -1783,7 +1794,7 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU()}const s=state,h=s.h,front
  $('metric-speed').textContent=speed;$('metric-alt').textContent=alt.toLocaleString('id-ID');$('metric-hdg').textContent=hdg+'°';$('metric-vs').textContent=Math.round(s.vs*197).toLocaleString('id-ID');
  const inCloud=skyArt.airInside>.18;const status=$('flight-status');status.textContent=inCloud?'DALAM AWAN · SIM':s.ground?'DI DARAT':s.y>SIM_CEILING-125?'JELAJAH TINGGI · SIM':'MENGUDARA';status.classList.toggle('cloud',inCloud);
  $('reset').textContent=s.done&&s.stage===2?'LANJUT BEBAS':'ULANG';
- $('message').textContent=paused&&started?'Penerbangan dijeda.':showMsg>0?msg:(routeSession?(routeSession.phase==='cruise'?'Jelajah satelit • NASA Blue Marble':((routeSession.phase==='departure'?routeSession.from:routeSession.to)[0]+' • '+(routeSession.phase==='departure'?routeSession.from:routeSession.to)[1])):(s.ground?('RWY '+W.le+'/'+W.he+' • '+airport[0]+(W.actual?'':' (latihan)')):('Terbang bebas • '+airport[0])));$('power').textContent=Math.round(s.thr*100)+'%';$('throttle').value=Math.round(s.thr*100);
+ $('message').textContent=paused&&started?'Penerbangan dijeda.':showMsg>0?msg:(routeSession?(routeSession.phase==='cruise'?'Jelajah satelit • NASA Blue Marble':((routeSession.phase==='departure'?routeSession.from:routeSession.to)[0]+' • '+(routeSession.phase==='departure'?routeSession.from:routeSession.to)[1])):(s.ground?('RWY '+W.le+'/'+W.he+' • '+airport[0]+(W.actual?'':' (latihan)')):('Terbang bebas • '+airport[0])));$('power').textContent=Math.round(s.thr*100)+'%';$('throttle').value=Math.round(s.thr*100);$('thrust-levers').style.setProperty('--thrust',s.thr);
  const reliefSource=(freeSector||routeSession?.phase==='cruise')?(geoRelief?.source||'DEM offline kasar'):(terrainField?.source||'DEM tidak ada');
  const data=[];if(airportLife&&!freeSector&&(!routeSession||routeSession.phase!=='cruise'))data.push('TRAFIK SIM');
  if(wxData)data.push((WX.mode==='live'?(wxStatus==='offline'?'SIMULASI':wxStatus==='cached'?'TERAKHIR':wxData.source==='METAR'?'METAR':'MODEL'):'MANUAL')+' · '+Math.round(wxData.wind)+' kt · VIS '+(wxData.vis/1000).toFixed(1)+' km');
@@ -1797,7 +1808,7 @@ function loop(t){requestAnimationFrame(loop);const dt=clamp((t-last)/1000,0,.12)
 document.querySelectorAll('[data-mission]').forEach(b=>b.addEventListener('click',()=>start(b.dataset.mission)));
 document.querySelectorAll('[data-hold]').forEach(b=>{const k=b.dataset.hold;b.addEventListener('pointerdown',e=>{e.preventDefault();held.add(k);b.setPointerCapture(e.pointerId);b.classList.add('on')});for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,()=>{held.delete(k);b.classList.remove('on')})});
 for(const id of ['gear','flaps','assist','brake','spoiler','view'])$(id).addEventListener('click',()=>action(id));
-$('throttle').addEventListener('input',e=>{state.thr=Number(e.target.value)/100;$('power').textContent=e.target.value+'%'});
+$('throttle').addEventListener('input',e=>{state.thr=Number(e.target.value)/100;$('power').textContent=e.target.value+'%';$('thrust-levers').style.setProperty('--thrust',state.thr)});
 $('pause').addEventListener('click',togglePause);$('reset').addEventListener('click',()=>{if(continueSuccessfulLanding())return;if(routeSession){const r=R.route(routeSession.from,routeSession.to);beginRoute(r)}else start(mission,airport)});
 $('home').addEventListener('click',()=>{SkyRadar.toggle(false);paused=true;SkyAudio.silence();releasePilot();$('overlay').hidden=false;$('flight-extra').hidden=true;$('flight-panel-toggle').setAttribute('aria-expanded','false');$('resume').hidden=!started});$('resume').addEventListener('click',()=>{$('overlay').hidden=true;paused=false;$('pause').textContent='Jeda'});
 const km={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',a:'yawL',d:'yawR',w:'more',s:'less'};
