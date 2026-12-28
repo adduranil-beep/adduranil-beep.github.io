@@ -34,15 +34,15 @@ const SkyDeck=(()=>{
  function get(v){return profiles[v]||profiles.A320}
  function layout(v,w,h,measure={}){
   const p=get(v),q=specs[p.pattern],portrait=w<h;
-  const controlsTop=Number.isFinite(measure.controlsTop)?measure.controlsTop:(portrait?h-155:h-116);
-  const mcpH=portrait?43:36, labelGap=15,minScreen=portrait?76:46;
-  const panelY=Math.max(40,Math.min(h*(portrait?.48:p.panel),controlsTop-mcpH-labelGap-minScreen-8));
+  const controlsTop=Number.isFinite(measure.controlsTop)?measure.controlsTop:(portrait?h-155:h-116),wide=measure.wide===true,inline=wide&&!portrait&&w>=780;
+  const mcpH=portrait?43:36,labelGap=wide?10:15,minScreen=wide?(portrait?64:40):(portrait?76:46);
+  const panelY=Math.max(40,Math.min(h*(wide?(portrait?.70:.66):(portrait?.48:p.panel)),controlsTop-(inline?Math.max(mcpH,minScreen)+16:mcpH+labelGap+minScreen+8)));
   // On small screens the captain's instruments remain readable; other displays are represented
   // by a compact second instrument row rather than shrinking each display below usable size.
-  const iy=panelY+mcpH+labelGap,margin=portrait?12:Math.max(20,w*.035),gap=portrait?9:9,
-  available=w-2*margin, mainHeight=portrait?Math.min(h*.125,110):Math.min(h*.26,112),
+  const iy=panelY+(inline?6:mcpH+labelGap),margin=portrait?12:Math.max(20,w*.035),gap=9,
+  available=inline?w*.58-margin-12:w-2*margin, mainHeight=wide?(portrait?Math.min(h*.10,86):Math.min(h*.13,65)):(portrait?Math.min(h*.125,110):Math.min(h*.26,112)),
   sh=Math.max(24,Math.min(mainHeight,controlsTop-iy-8));
-  const main=portrait?[['PFD',1.08],['ND',1.04],[p.fc==='MCP'||p.name==='A220'?'EICAS':'ECAM',1]]:q.main;
+  const main=(portrait||wide)?[['PFD',1.08],['ND',1.04],[p.fc==='MCP'||p.name==='A220'?'EICAS':'ECAM',1]]:q.main;
   const weight=main.reduce((a,[_,weight])=>a+weight,0),total=available-gap*(main.length-1),screens=[];
   let x=margin;
   for(const [role,weight0] of main){const sw=total*weight0/weight;
@@ -51,10 +51,11 @@ const SkyDeck=(()=>{
    x+=sw+gap;
   }
   let py=iy+sh+12;
-  if(portrait&&controlsTop-py>67){const second=[p.pattern==='a220'?'FMS':p.pattern==='787'?'MFD':p.pattern==='modern6'||p.pattern==='air380'?'OIS':'SYS','PFD'];const h2=Math.min(82,controlsTop-py-6),w2=(available-gap)/2;second.forEach((role,i)=>screens.push({role,x:margin+i*(w2+gap),y:py,w:w2,h:h2}));py+=h2+12}
-  return {p,q,w,h,portrait,panelY,iy,sh,py,controlsTop,screenArea:{x:margin,y:iy,w:available,h:sh},screens,mcp:{x:portrait?10:w*.20,y:panelY-2,w:portrait?w-20:w*.60,h:mcpH}};
+  if(!wide&&portrait&&controlsTop-py>67){const second=[p.pattern==='a220'?'FMS':p.pattern==='787'?'MFD':p.pattern==='modern6'||p.pattern==='air380'?'OIS':'SYS','PFD'];const h2=Math.min(82,controlsTop-py-6),w2=(available-gap)/2;second.forEach((role,i)=>screens.push({role,x:margin+i*(w2+gap),y:py,w:w2,h:h2}));py+=h2+12}
+  return {p,q,w,h,portrait,wide,inline,panelY,iy,sh,py,controlsTop,screenArea:{x:margin,y:iy,w:available,h:sh},screens,mcp:inline?{x:w*.59,y:panelY+6,w:w*.39,h:mcpH}:{x:portrait?10:w*.20,y:panelY-2,w:portrait?w-20:w*.60,h:mcpH}};
  }
- return{profiles,get,layout};
+ function cameraFov(w,h,zoom=1,wide=false){return clamp((wide?(w<h?88:78):(w<h?74:62))/clamp(zoom,.45,2.5),30,100)}
+ return{profiles,get,layout,cameraFov};
 })();
 if(typeof module!=='undefined')module.exports=SkyDeck;
 else window.SkyDeck=SkyDeck;

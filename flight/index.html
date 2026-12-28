@@ -553,6 +553,43 @@ body[data-camera="0"] #nav-panel:not(.expanded) #nav-canvas{height:var(--mini-ma
 #fleet-select,#airline-select,#practice-airport{width:100%;min-width:0;padding:4px 8px;line-height:1.2}
 @media(max-height:440px) and (orientation:landscape){.fleet-form select{height:29px;min-height:29px;padding:3px 7px}}
 @media(orientation:landscape){.fleet-form{grid-template-columns:repeat(2,minmax(0,1fr))}#airline-palette{font-size:10px;padding:4px 7px}}
+
+/* Panorama flight deck: the three essential instruments and all controls remain active.
+   The full aircraft-specific deck is one tap away; NAV remains accessible in either mode. */
+body[data-camera="0"][data-cockpit="wide"] #nav-panel:not(.expanded){display:none!important}
+body[data-camera="0"][data-cockpit="wide"] #crosshair{top:var(--windshield-center,32%)}
+body[data-camera="0"][data-cockpit="wide"] #flightinfo .flight-metrics{display:none}
+body[data-camera="0"][data-cockpit="wide"] #flightinfo{width:auto;max-width:45%;min-width:0;display:flex;flex-wrap:wrap;align-items:center;padding:3px 5px;gap:3px;white-space:normal}
+body[data-camera="0"][data-cockpit="wide"] #flightinfo #flight-status{margin:0;flex:1 0 auto;font-size:9px;white-space:nowrap}
+body[data-camera="0"][data-cockpit="wide"] #flightinfo #info-toggle,body[data-camera="0"][data-cockpit="wide"] #flightinfo #radar-open{min-height:24px;width:auto;margin:0;padding:3px 6px;font-size:9px}
+body[data-camera="0"][data-cockpit="wide"] #flightinfo #flight-detail{flex-basis:100%}
+body[data-camera="0"][data-cockpit="wide"] #camera-tools{max-width:calc(100% - 14px);gap:3px}
+#camera-wide{font:700 10px system-ui;min-width:37px;padding:3px 5px;color:#d5fff6}
+#camera-wide[aria-pressed="true"]{background:#215e56;border-color:#83d9bd}
+#camera-wide[hidden]{display:none!important}
+body[data-cockpit-inline="true"] #deck-mcp .deck-cell{grid-template-columns:16px minmax(0,1fr) 16px}
+body[data-cockpit-inline="true"] #deck-mcp output{font-size:10px}
+@media(orientation:portrait){body[data-camera="0"][data-cockpit="wide"] #flightinfo{max-width:95%;width:auto;top:130px}body[data-camera="0"][data-cockpit="wide"] #camera-tools{top:var(--camera-deck-top,170px)}}
+@media(max-height:440px) and (orientation:landscape){
+ body[data-camera="0"][data-cockpit="wide"] #controls .pilot-stick{width:52px;height:52px}
+ body[data-camera="0"][data-cockpit="wide"] #controls .thrust-quadrant{height:48px}
+ body[data-camera="0"][data-cockpit="wide"] #controls #center-buttons .lever-switch{height:38px}
+ body[data-camera="0"][data-cockpit="wide"] #controls #center-buttons .system-row button{min-height:23px}
+ body[data-camera="0"][data-cockpit="wide"] #flightinfo{top:46px;max-width:36%}
+}
+@media(max-width:779px) and (max-height:440px) and (orientation:landscape){
+ body[data-camera="0"][data-cockpit="wide"] #message{left:auto;right:8px;transform:none;width:max-content;max-width:calc(100% - 220px)}
+}
+
+/* Kamera on demand. The top tab remains reachable, but every view/zoom button is
+   absent from the windshield until requested. No change to aircraft controls. */
+#camera-tools[hidden]{display:none!important}
+#camera-tools:not([hidden]){flex-wrap:wrap;justify-content:center;width:max-content;max-width:calc(100% - 16px)!important;z-index:5;box-shadow:0 8px 22px #0007}
+.camera-drawer-head{flex:1 0 100%;display:flex;justify-content:space-between;gap:8px;padding-bottom:3px;border-bottom:1px solid #7899a15c}
+#camera-tools .camera-drawer-head button{font-size:11px;padding:5px 10px;min-height:30px}
+#camera-toggle[aria-expanded="true"]{background:#215e56;border-color:#83d9bd}
+body[data-camera="0"][data-cockpit="wide"] #message[data-passive="true"]{display:none}
+@media (max-width:350px) and (orientation:portrait){#camera-tools:not([hidden]){gap:2px;padding:3px}#camera-tools:not([hidden])>button{min-width:26px;padding:3px 4px}}
 </style>
 </head>
 <body>
@@ -563,7 +600,7 @@ body[data-camera="0"] #nav-panel:not(.expanded) #nav-canvas{height:var(--mini-ma
 <div class="deck-cell"><label>ALT FT</label><button data-deck-act="alt-minus" aria-label="Kurangi target ketinggian simulator">−</button><output id="deck-alt">00000</output><button data-deck-act="alt-plus" aria-label="Tambah target ketinggian simulator">+</button></div>
 <div class="deck-mode"><button id="deck-open" aria-label="Buka seluruh panel kokpit"><span id="deck-fc-name">FCU</span> · PANEL</button><button id="deck-ap" data-deck-act="ap-toggle" aria-pressed="false">AP</button><button id="deck-overhead" aria-label="Buka panel overhead kokpit">OVHD</button></div>
 </section>
-<div id="top"><div id="brand"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3L18.5 13L29 21L28 24L18 20L18 26L21.5 29L20 30L16 28L12 30L10.5 29L14 26L14 20L4 24L3 21L13.5 13Z" fill="currentColor"/><path d="M16 7V22" stroke="#17394a" stroke-linecap="round" stroke-width="1.3"/></svg></span><div class="brand-text"><b>SKYWAYS</b><small><span id="airline-code">SOFIA &amp; ALI</span> · <span id="aircraft-label">A320</span></small></div><button id="audio-toggle" aria-pressed="true">Suara ON</button></div><div id="actions"><button id="route-btn">PETA / RUTE</button><button id="view">Kamera: Kokpit</button><button id="weather">Cuaca: memuat…</button><button id="pause">Jeda</button><button id="focus-toggle" aria-pressed="false" title="Sembunyikan peta dan rincian untuk fokus terbang">Fokus</button><button id="home">Menu</button></div></div>
+<div id="top"><div id="brand"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3L18.5 13L29 21L28 24L18 20L18 26L21.5 29L20 30L16 28L12 30L10.5 29L14 26L14 20L4 24L3 21L13.5 13Z" fill="currentColor"/><path d="M16 7V22" stroke="#17394a" stroke-linecap="round" stroke-width="1.3"/></svg></span><div class="brand-text"><b>SKYWAYS</b><small><span id="airline-code">SOFIA &amp; ALI</span> · <span id="aircraft-label">A320</span></small></div><button id="audio-toggle" aria-pressed="true">Suara ON</button></div><div id="actions"><button id="route-btn">PETA / RUTE</button><button id="camera-toggle" aria-expanded="false" aria-controls="camera-tools" aria-label="Tampilkan atau sembunyikan kontrol kamera">Kamera ▾</button><button id="weather">Cuaca: memuat…</button><button id="pause">Jeda</button><button id="focus-toggle" aria-pressed="false" title="Sembunyikan peta dan rincian untuk fokus terbang">Fokus</button><button id="home">Menu</button></div></div>
 <div id="message" role="status">Pilih misi penerbangan.</div><div id="flightinfo" role="group" aria-label="Informasi penerbangan">
 <div class="flight-metrics"><div class="metric"><label>KECEPATAN</label><strong id="metric-speed">0</strong><small>KT</small></div><div class="metric"><label>ALTITUDE</label><strong id="metric-alt">0</strong><small>FT</small></div><div class="metric"><label>HEADING</label><strong id="metric-hdg">000°</strong><small>TRUE</small></div><div class="metric"><label>VERTIKAL</label><strong id="metric-vs">0</strong><small>FT/M</small></div></div>
 <div id="flight-status">DI DARAT</div><button id="info-toggle" aria-expanded="false" aria-controls="flight-detail">Detail</button><button id="radar-open" aria-expanded="false" aria-controls="radar-panel">◉ RADAR</button><div id="flight-detail" hidden></div></div><div id="crosshair">+</div><div id="hudstrip"></div>
@@ -582,8 +619,9 @@ body[data-camera="0"] #nav-panel:not(.expanded) #nav-canvas{height:var(--mini-ma
 </section>
 
 <div id="camera-hint">Geser untuk putar · cubit untuk zoom</div>
-<div id="camera-tools" aria-label="Atur pandangan kamera">
-<button id="camera-left" aria-label="Putar kamera ke kiri">↶</button><button id="camera-minus" aria-label="Perkecil kamera">−</button><span id="camera-zoom-value" aria-live="polite">1.0×</span><button id="camera-plus" aria-label="Perbesar kamera">+</button><button id="camera-right" aria-label="Putar kamera ke kanan">↷</button><button id="camera-reset" aria-label="Reset kamera">◎</button><button id="nav-launch" aria-label="Buka peta NAV" aria-expanded="false">NAV</button><button id="camera-photo" hidden aria-label="Ganti pandangan bawah citra atau tiga dimensi" aria-pressed="true">CITRA</button>
+<div id="camera-tools" hidden aria-label="Atur pandangan kamera">
+<div class="camera-drawer-head"><button id="view" aria-label="Ganti jenis pandangan kamera">Kamera: Kokpit</button><button id="camera-close" aria-label="Sembunyikan kontrol kamera">Tutup ✕</button></div>
+<button id="camera-left" aria-label="Putar kamera ke kiri">↶</button><button id="camera-minus" aria-label="Perkecil kamera">−</button><span id="camera-zoom-value" aria-live="polite">1.0×</span><button id="camera-plus" aria-label="Perbesar kamera">+</button><button id="camera-right" aria-label="Putar kamera ke kanan">↷</button><button id="camera-reset" aria-label="Reset kamera">◎</button><button id="camera-wide" aria-label="Ganti pandangan kokpit luas atau lengkap" aria-pressed="true">LUAS</button><button id="nav-launch" aria-label="Buka peta NAV" aria-expanded="false">NAV</button><button id="camera-photo" hidden aria-label="Ganti pandangan bawah citra atau tiga dimensi" aria-pressed="true">CITRA</button>
 </div><div id="controls" aria-label="Kendali jet">
  <div class="pilot-module">
   <div class="module-title"><span id="pilot-type">SIDE-STICK</span><button id="control-mode" aria-label="Ganti ke tombol arah">↔</button></div>
