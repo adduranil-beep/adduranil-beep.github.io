@@ -11,3 +11,6 @@ Game offline Three.js yang berada dalam koleksi Sofia & Ali. Lokasi **fiktif**, 
 - Gunakan panah / WASD untuk maju, mundur, arah; rem, kerja, naik/turun alat, bukaan; PUTAR KIRI/KANAN untuk rotasi excavator (J/K keyboard). Pilih alat dari ALAT BERAT; pemilihan mengaktifkan posisi tersimpan masing-masing. Kamera luar, pandangan kabin virtual dengan indikator sederhana, udara/atas, putar dan zoom. UI touch.
 - Tidak ada izin lokasi, jaringan, pembelian atau aset eksternal. Hanya game hiburan, bukan panduan keselamatan/operasi alat berat.
 - Audio diesel, suara pergerakan dan hujan dihasilkan secara prosedural; tombol SUARA ON/OFF, dihentikan saat jeda atau aplikasi di latar belakang.
+
+### Kabin v4.1
+Pilih KAMERA → KABIN. Kontrol maju/mundur, belok, rem, alat kerja dan aksi tetap berfungsi dari kursi pengemudi. Geser layar untuk melihat samping/atas/bawah, tekan DEPAN untuk kembali. LAMPU mengaktifkan lampu kerja dan WIPER menggerakkan penyapu visual saat hujan. Instrumen menampilkan kecepatan, bahan bakar, muatan, arah gerak dan status alat; animasi setir/tuas mengikuti input. Kabin dan kendaraan merupakan model fiktif, bukan instruksi mengoperasikan mesin nyata. Lalu lintas latar dekoratif berhenti untuk memberi ruang bagi alat pemain; tidak mengubah produksi.

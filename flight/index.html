@@ -342,10 +342,120 @@ body.focus-ui #flightinfo{background:#0a1828a8;box-shadow:none}
 @media(orientation:portrait){#radar-open{width:auto;min-height:23px;margin:0 3px;font-size:9px}#flightinfo{grid-template-columns:1fr auto auto}#radar-panel{inset:120px 8px 12px;max-height:calc(100dvh - 132px)}.radar-grid{grid-template-columns:1fr;grid-template-rows:minmax(140px,1fr) minmax(80px,.5fr)}#radar-canvas{max-height:300px}#radar-list{max-height:165px}.radar-head strong{font-size:13px}}
 @media(max-height:440px) and (orientation:landscape){#radar-panel{inset:42px 8px 5px;padding:7px;gap:4px}.radar-head button,.radar-controls button{min-height:23px;padding:3px 7px}.radar-foot{font-size:8px}#radar-open{min-height:22px}}
 @media(max-width:720px) and (orientation:landscape){#brand{min-width:0;gap:4px;padding:4px 5px}#brand .brand-icon{width:20px;height:20px}#brand small{font-size:6px}#brand b{font-size:10px}#actions{gap:3px}#actions button{font-size:9px;padding:4px 5px}#top{gap:5px}#audio-toggle{font-size:8px;padding:3px 4px}}
+
+/* Aircraft-specific, interactive flight deck. Controls share the original simulator state. */
+#deck-mcp{position:absolute;z-index:4;display:grid;grid-template-columns:1.1fr 1fr 1.3fr 1.06fr;gap:4px;padding:3px 6px;background:linear-gradient(#52616a,#293740 45%,#18252d);border:1px solid #9eabb1;border-radius:5px;box-shadow:inset 0 1px 1px #dbdedb66,0 3px 5px #0008;align-items:center;font:700 9px monospace;color:#d8e0e3}
+#deck-mcp[hidden]{display:none!important}
+#deck-mcp .deck-cell{min-width:0;display:grid;grid-template-columns:19px 1fr 19px;align-items:center;gap:2px}
+#deck-mcp .deck-cell label{grid-column:1/-1;text-align:center;color:#b5c7ce;font-size:8px;line-height:9px}
+#deck-mcp output{background:#060e11;color:#f8d7a2;border:1px solid #74848b;border-radius:2px;height:16px;display:grid;place-items:center;font-size:11px;white-space:nowrap;min-width:0}
+#deck-mcp button{padding:0 3px;min-height:17px;border-radius:3px;font:700 10px monospace;line-height:15px;border-color:#819197;box-shadow:inset 0 1px 0 #c0cccd45;background:linear-gradient(#566773,#202d35)}
+#deck-mcp button:disabled{opacity:.4}
+#deck-mcp button[aria-pressed=true]{background:#326154;color:#beffd9;border-color:#80d7af}
+#deck-mcp .deck-mode{display:grid;grid-template-columns:1fr 1fr;gap:3px;align-items:center;min-width:0}
+#deck-mcp .deck-mode b{grid-column:1/-1;text-align:center;color:#c6d3d5;font-size:8px;line-height:9px}
+body[data-deck-brand="boeing"] #deck-mcp{background:linear-gradient(#7c7770,#48443f 45%,#272522);border-color:#a4a099}
+body[data-camera="0"] #controls{grid-template-columns:minmax(88px,120px) minmax(110px,190px) minmax(150px,230px);align-items:end;justify-content:space-between;gap:8px}
+body[data-camera="0"] #controls .pilot-module{grid-column:1;grid-row:1;background:linear-gradient(150deg,var(--deck-console,#3b5666),#17242b)}
+body[data-camera="0"] #controls .engine{grid-column:2;grid-row:1;background:linear-gradient(150deg,var(--deck-console,#3b5666),#1b282e)}
+body[data-camera="0"] #controls #center-buttons{grid-column:3;grid-row:1;background:linear-gradient(150deg,var(--deck-console,#3b5666),#16232b)}
+body[data-camera="0"][data-deck-brand="boeing"] .pilot-module{margin-left:min(7vw,58px);width:100%;max-width:118px}
+body[data-camera="0"] .engine .thrust-quadrant{grid-template-columns:28px 1fr;overflow:hidden;position:relative;background:linear-gradient(90deg,#141c21,#252e35 45%,#3b4449 60%,#121a20)}
+#thrust-levers{position:absolute;left:35px;right:5px;top:7px;bottom:7px;display:flex;justify-content:center;gap:4px;pointer-events:none}
+#thrust-levers span{position:relative;width:calc(100% / var(--deck-engines,2));max-width:22px;border:1px solid #66767e;border-radius:3px;background:linear-gradient(90deg,#0b1117 0,#26353f 21%,#070e12 31%,#070e12 69%,#53636a 82%,#16232a 100%)}
+#thrust-levers i{position:absolute;left:-2px;right:-2px;height:13px;bottom:clamp(0px,calc(var(--thrust,0)*100% - 9px),calc(100% - 13px));border:1px solid #c2c5bc;box-shadow:0 2px 3px #0008;border-radius:3px;background:linear-gradient(#ede8d6,#7f898c 65%,#a7b2b6)}
+#thrust-levers i:before{content:'';position:absolute;left:20%;right:20%;bottom:-8px;height:8px;background:linear-gradient(90deg,#879ca3,#39484d);z-index:-1}
+body[data-deck-brand="boeing"] #thrust-levers i{background:linear-gradient(#eee8d9,#b2a99b 50%,#77736d)}
+.thrust-quadrant #throttle{position:absolute;left:31px;right:3px;top:4px;bottom:4px;width:calc(100% - 34px);height:calc(100% - 8px);opacity:.015;cursor:ns-resize;z-index:2;touch-action:none}
+.thrust-quadrant:focus-within{outline:2px solid #f6c96e}
+#deck-id{font:700 9px monospace;color:#e2e5df;position:absolute;right:12px;top:4px;pointer-events:none}
+#deck-thrust-scale{font-size:8px}
+body[data-camera="0"] .pilot-module[data-yoke="1"] .pilot-handle{width:58px;height:37px;margin:-18px 0 0 -29px;clip-path:polygon(0 0,22% 0,22% 43%,78% 43%,78% 0,100% 0,100% 75%,65% 75%,65% 100%,35% 100%,35% 75%,0 75%)}
+body[data-camera="0"] #center-buttons .lever-row{flex-direction:row-reverse}
+body[data-camera="0"] #center-buttons .flap-lever{background:linear-gradient(90deg,#dce0d9,#87918c 70%,#ccd2c9)}
+body[data-camera="0"] #center-buttons .spoiler-lever{border-radius:4px 4px 8px 8px;background:linear-gradient(90deg,#111b20,#667980,#26383e)}
+body[data-camera="0"] #center-buttons>.module-title{font-size:8px}
+body[data-camera="0"] #center-buttons #flight-panel-toggle{font-size:8px}
+@media (orientation:portrait){
+ body[data-camera="0"] #controls{grid-template-columns:82px minmax(77px,1fr) minmax(141px,1.42fr);gap:4px}
+ body[data-camera="0"][data-deck-brand="boeing"] .pilot-module{margin-left:0;width:auto}
+ #deck-mcp{padding:4px;gap:3px;grid-template-columns:.8fr 1.15fr 1.28fr 1fr}#deck-mcp .deck-cell{grid-template-columns:17px minmax(0,1fr) 17px}#deck-mcp button{min-height:21px;font-size:9px}#deck-mcp output{height:19px;font-size:10px}
+ body[data-camera="0"] #controls .engine{padding:4px}#thrust-levers{left:29px;right:3px;gap:2px}.thrust-quadrant #throttle{left:25px;width:calc(100% - 28px)}
+ body[data-camera="0"] #center-buttons .system-row button{font-size:7px}body[data-camera="0"] #center-buttons>.module-title{font-size:7px}
+}
+@media (max-width:350px) and (orientation:portrait){body[data-camera="0"] #controls{grid-template-columns:74px minmax(63px,1fr) minmax(115px,1.4fr);gap:3px}#deck-mcp{gap:1px;padding:2px}#deck-mcp .deck-cell{grid-template-columns:15px minmax(0,1fr) 15px}}
+@media(max-height:440px) and (orientation:landscape){body[data-camera="0"] #controls{bottom:5px;grid-template-columns:100px minmax(104px,150px) minmax(170px,218px)}body[data-camera="0"] .pilot-module[data-yoke="1"] .pilot-handle{width:46px;height:30px;margin:-15px 0 0 -23px}body[data-camera="0"] .pilot-stick{width:58px;height:58px}#deck-mcp{padding:3px 5px}}
+
+
+/* Preserve the outside view and physical displays on short landscape screens. */
+@media(orientation:landscape){
+ body[data-camera="0"] #controls .engine{position:absolute;grid-column:auto;grid-row:auto;left:50%;bottom:0;transform:translateX(-50%);width:min(190px,23vw)}
+ body[data-camera="0"] #controls #center-buttons{grid-column:3}
+ body[data-camera="0"] #flightinfo{width:150px;padding:4px;max-width:23%}
+ body[data-camera="0"] #flightinfo .flight-metrics{gap:3px}
+ body[data-camera="0"] #flightinfo .metric{padding:2px 4px}
+ body[data-camera="0"] #flightinfo .metric label{font-size:7px;line-height:9px}
+ body[data-camera="0"] #flightinfo .metric strong{font-size:13px;line-height:15px}
+ body[data-camera="0"] #flightinfo .metric small{font-size:7px;line-height:9px}
+ body[data-camera="0"] #flight-status{font-size:8px;margin:2px 0;line-height:11px}
+ body[data-camera="0"] #info-toggle,body[data-camera="0"] #radar-open{min-height:20px;padding:2px 5px;font-size:9px;margin:1px 0}
+ body[data-camera="0"] #flightinfo #flight-detail{max-height:75px}
+ body[data-camera="0"] #nav-panel:not(.expanded){width:155px}
+ body[data-camera="0"] #nav-panel:not(.expanded) #nav-canvas{height:47px}
+ body[data-camera="0"] #nav-panel:not(.expanded) #nav-credit{font-size:7px}
+ body[data-camera="0"].focus-ui #flightinfo .flight-metrics{display:none}
+ body[data-camera="0"].focus-ui #flightinfo{width:100px}
+ body[data-camera="0"] #camera-tools{top:90px}
+ body[data-camera="0"][data-deck-brand="boeing"] .pilot-stick{border-radius:12px;background:linear-gradient(#283239,#172024);box-shadow:inset 0 3px 7px #091013aa}
+ body[data-camera="0"][data-deck-brand="boeing"] .stick-grid{border-style:none;background:none}
+ body[data-camera="0"][data-deck-brand="boeing"] .stick-dial{border:0;background:#1b272f}
+ body[data-camera="0"][data-deck-brand="boeing"] .pilot-handle{box-shadow:0 4px 7px #000;filter:drop-shadow(0 2px 2px #0009)}
+}
+@media(max-height:440px) and (orientation:landscape){body[data-camera="0"] #controls .engine{width:min(148px,22vw)}body[data-camera="0"] #camera-tools{top:86px}body[data-camera="0"] #nav-panel:not(.expanded){top:47px}body[data-camera="0"] #nav-panel:not(.expanded) #nav-canvas{height:47px}}
+@media(orientation:portrait){body[data-camera="0"] #camera-tools{left:50%;transform:translateX(-50%);top:max(240px,30vh);bottom:auto}body[data-camera="0"] #radio-caption{bottom:147px;max-width:92%}}
+#deck-mcp button:focus-visible{outline:2px solid #f8d683}
+
+
+/* Extended deck: touch-sized tactile banks, scrolling independently of the simulator. */
+#advanced-deck[hidden]{display:none!important}
+#advanced-deck{position:absolute;inset:8px;z-index:9;background:radial-gradient(ellipse at 50% 0%,#344650,#17262e 55%,#101b23);border:1px solid #91a7ad;border-radius:16px;box-shadow:0 12px 40px #000b;display:flex;flex-direction:column;overflow:hidden;padding:10px;gap:7px;touch-action:pan-y;color:#eef2ef;font:12px system-ui,sans-serif}
+body[data-deck-brand="boeing"] #advanced-deck{background:radial-gradient(ellipse at 50% 0%,#5a5145,#302d29 55%,#1b2429)}
+#advanced-deck button,#advanced-deck input{touch-action:manipulation}
+#advanced-deck .deck-header{display:flex;align-items:center;justify-content:space-between;gap:7px;background:linear-gradient(110deg,#0e2027,#2e454d);border:1px solid #78919766;padding:8px;border-radius:10px;flex-shrink:0}
+#deck-title{font:800 15px system-ui,sans-serif;letter-spacing:.06em;color:#d1f9e8;display:block}#deck-subtitle{font:9px monospace;color:#abc7c7}
+#deck-status{display:block;font:10px monospace;color:#8fe2b7;margin-top:3px}#deck-close{font-size:12px;padding:8px 13px;min-height:38px;background:#345c55;white-space:nowrap}
+#deck-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;flex-shrink:0}#deck-tabs button{min-height:37px;padding:7px 2px;font:700 10px monospace;background:linear-gradient(#3f5059,#1e2b31);border-color:#829297}#deck-tabs button.on{color:#bcf7d7;border-color:#8fe2b7;background:linear-gradient(#355a51,#1b3530)}
+#deck-filter{display:flex;align-items:center;gap:6px;flex-shrink:0}#deck-search{flex:1;min-width:0;width:100%;color:#e9f5f4;background:#0c1b24;border:1px solid #607d87;border-radius:7px;padding:8px;font-size:12px;touch-action:pan-y}#deck-search[hidden]{display:none}
+#deck-alert{font:700 10px monospace;color:#a0eec3;padding:5px 8px;background:#15282a;border-radius:5px;white-space:nowrap}#deck-alert.warning{color:#ffcd80;background:#463724}#deck-ack{min-height:31px;font-size:9px;padding:4px 7px}
+#deck-content{flex:1;min-height:0;overflow:auto;grid-auto-rows:max-content;overscroll-behavior:contain;touch-action:pan-y;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-content:start;padding:0 2px 12px;scrollbar-color:#749096 #182630}
+.deck-bank{min-width:0;border:1px solid #8d9ca3aa;border-radius:9px;background:linear-gradient(160deg,#44545c,#26343c 35%,#202b32);padding:7px;box-shadow:inset 0 1px 1px #c0c9c266,0 3px 6px #0004;position:relative;overflow:visible;align-self:start}
+body[data-deck-brand="boeing"] .deck-bank{background:linear-gradient(155deg,#65594b,#433c34 38%,#292a29)}
+.deck-bank[hidden]{display:none}.bank-title{display:flex;justify-content:space-between;align-items:center;gap:5px;padding:1px 4px 7px;border-bottom:1px solid #0f1b21;box-shadow:0 1px 0 #a6b8ba40;margin-bottom:7px;position:relative}
+.bank-title:before,.bank-title:after{content:'−';color:#cad3cc;font:bold 9px monospace;display:grid;place-items:center;width:11px;height:11px;border:1px solid #212b30;border-radius:50%;background:linear-gradient(#a5aca9,#565e5e)}
+.bank-title:after{order:3}.bank-title strong{font:700 11px monospace;flex:1;color:#edeee2;letter-spacing:.035em}.bank-title small{font-size:8px;color:#acbcbf;text-align:right;max-width:47%}
+.switch-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.switch{min-width:0;min-height:58px;border-radius:5px;position:relative;background:linear-gradient(#39454b,#17232a);border:1px solid #8e9b9d80;box-shadow:inset 0 1px 0 #c3cfcb40,0 2px 3px #0007;display:grid;grid-template-rows:auto 15px 13px;justify-items:center;align-items:center;gap:1px;padding:4px 2px;font:700 9px monospace;white-space:normal}
+.switch[hidden]{display:none}.switch .switch-label{color:#c9d7d6;font-size:9px;line-height:11px;max-width:100%;overflow-wrap:anywhere}.switch .lamp{width:22px;height:14px;border-radius:2px;border:1px solid #8b9b9d;background:linear-gradient(#3c4548,#162226);box-shadow:inset 0 1px 2px #0009}
+.switch .switch-state{font:700 10px monospace;color:#a9bec1;line-height:12px}.switch.on{background:linear-gradient(#304950,#172f31);border-color:#75b7a3}.switch.on .lamp{background:linear-gradient(#b6f1c9,#319a71);border-color:#afe6cf;box-shadow:0 0 5px #7ffeac55,inset 0 1px 1px #f4fff1}.switch.on .switch-state{color:#a3f7c5}.switch.functional{border-color:#89a5a6}.switch:disabled{opacity:.45}
+.bank-controls{display:grid;gap:7px}.select-bank{display:grid;gap:4px}.select-bank label{font:700 10px monospace;color:#c5d9d7}.choice-grid{display:flex;flex-wrap:wrap;gap:4px}.choice{flex:1;min-width:37px;min-height:34px;font:700 10px monospace;padding:4px;color:#dcebea}.choice[aria-pressed=true]{background:#315e50;border-color:#9ce6c5;color:#caffdf}
+.deck-slider{display:grid;grid-template-columns:1fr auto;gap:3px;color:#d5e7e2;font:700 10px monospace}.deck-slider output{background:#0c1c23;color:#ffc875;border:1px solid #607c85;border-radius:3px;padding:2px 5px;min-width:30px;text-align:center}.deck-slider input{grid-column:1/-1;width:100%;height:28px;accent-color:#b8e9cd;touch-action:none}
+.engine-bank{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.engine-cell{background:#15242b;border:1px solid #61777e;padding:5px;border-radius:6px;display:grid;gap:6px}.engine-cell .switch{min-height:53px}.ap-mode-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.ap-mode-grid .mode-button{min-height:55px}.ap-readouts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.system-live{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}.ap-readout,.sys-reading{min-width:0;background:#13232a;border:1px solid #6d898d;border-radius:5px;padding:5px 4px;display:grid;gap:4px;text-align:center}.ap-readout label,.sys-reading label{font:8px monospace;color:#9fbbb9;white-space:normal}.digital{color:#a3fad0;font:700 13px monospace;overflow-wrap:anywhere}.deck-transcript{font-size:11px;color:#d0e3df}.deck-transcript p{margin:4px 0;padding:5px;background:#14262b;border-radius:4px}.deck-transcript b{color:#99eac1}
+#deck-footnote{flex-shrink:0;color:#a9bdbe;font-size:9px;line-height:1.35;margin:0 2px}
+#deck-mcp #deck-open{grid-column:1/-1;padding:0 2px;font-size:8px;line-height:11px;min-height:12px;height:12px;color:#c7f6df;background:#28443e;border:1px solid #648b7b;box-shadow:none;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#deck-mcp .deck-mode{grid-template-rows:12px 17px;gap:1px}#thrust-levers .engine-off i{background:linear-gradient(#b48262,#6d4140);border-color:#c98f72}
+#deck-fc-name{pointer-events:none}
+@media(orientation:portrait){#deck-mcp .deck-mode{grid-template-rows:14px 21px}#deck-mcp #deck-open{height:14px;min-height:14px;line-height:12px}#advanced-deck{inset:6px;padding:7px;gap:6px}#deck-content{grid-template-columns:1fr}#deck-tabs{gap:3px}#deck-tabs button{font-size:9px;min-height:40px}#deck-title{font-size:14px}.switch{min-height:62px}.switch .switch-label{font-size:10px}.bank-title strong{font-size:11px}.bank-title small{font-size:9px}.choice{min-height:42px}.deck-slider input{height:33px}#deck-footnote{font-size:9px}}
+@media(max-height:440px) and (orientation:landscape){#advanced-deck{inset:4px;padding:6px;gap:4px}#advanced-deck .deck-header{padding:5px 8px}#deck-title{font-size:12px}#deck-status{font-size:9px;margin-top:1px}#deck-close{min-height:31px;padding:5px 10px}#deck-tabs button{min-height:31px;padding:4px 2px}#deck-search{padding:5px}#deck-content{gap:6px}.switch{min-height:48px;grid-template-rows:auto 12px 12px}.switch .lamp{height:11px}#deck-footnote{font-size:8px}}
+
 </style>
 </head>
 <body>
 <canvas id="scene" aria-label="Dunia penerbangan 3D"></canvas><canvas id="weatherfx" aria-hidden="true"></canvas><canvas id="cockpit" aria-label="Instrumen kokpit"></canvas>
+<section id="deck-mcp" hidden aria-label="Panel pengendalian autopilot kokpit">
+<div class="deck-cell"><label>SPD KT</label><span></span><output id="deck-spd">000</output><span></span></div>
+<div class="deck-cell"><label>HDG</label><button data-deck-act="hdg-minus" aria-label="Kurangi heading simulator">−</button><output id="deck-hdg">000°</output><button data-deck-act="hdg-plus" aria-label="Tambah heading simulator">+</button></div>
+<div class="deck-cell"><label>ALT FT</label><button data-deck-act="alt-minus" aria-label="Kurangi target ketinggian simulator">−</button><output id="deck-alt">00000</output><button data-deck-act="alt-plus" aria-label="Tambah target ketinggian simulator">+</button></div>
+<div class="deck-mode"><button id="deck-open" aria-label="Buka seluruh panel kokpit"><span id="deck-fc-name">FCU</span> · PANEL</button><button id="deck-ap" data-deck-act="ap-toggle" aria-pressed="false">AP</button><button id="deck-overhead" aria-label="Buka panel overhead kokpit">OVHD</button></div>
+</section>
 <div id="top"><div id="brand"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3L18.5 13L29 21L28 24L18 20L18 26L21.5 29L20 30L16 28L12 30L10.5 29L14 26L14 20L4 24L3 21L13.5 13Z" fill="currentColor"/><path d="M16 7V22" stroke="#17394a" stroke-linecap="round" stroke-width="1.3"/></svg></span><div class="brand-text"><b>SKYWAYS</b><small>SOFIA &amp; ALI · <span id="aircraft-label">A320</span></small></div><button id="audio-toggle" aria-pressed="true">Suara ON</button></div><div id="actions"><button id="route-btn">PETA / RUTE</button><button id="view">Kamera: Kokpit</button><button id="weather">Cuaca: memuat…</button><button id="pause">Jeda</button><button id="focus-toggle" aria-pressed="false" title="Sembunyikan peta dan rincian untuk fokus terbang">Fokus</button><button id="home">Menu</button></div></div>
 <div id="message" role="status">Pilih misi penerbangan.</div><div id="route-mission" hidden></div><div id="flightinfo" role="group" aria-label="Informasi penerbangan">
 <div class="flight-metrics"><div class="metric"><label>KECEPATAN</label><strong id="metric-speed">0</strong><small>KT</small></div><div class="metric"><label>ALTITUDE</label><strong id="metric-alt">0</strong><small>FT</small></div><div class="metric"><label>HEADING</label><strong id="metric-hdg">000°</strong><small>TRUE</small></div><div class="metric"><label>VERTIKAL</label><strong id="metric-vs">0</strong><small>FT/M</small></div></div>
@@ -388,7 +498,7 @@ body.focus-ui #flightinfo{background:#0a1828a8;box-shadow:none}
  </div>
  <div class="engine">
   <div class="module-title">THRUST <b id="power">0%</b></div>
-  <div class="thrust-quadrant"><div class="thrust-scale"><span>MAX</span><span>70</span><span>40</span><span>IDLE</span></div><input id="throttle" aria-label="Tuas daya mesin bersama" type="range" min="0" max="100" value="0" orient="vertical"><div class="thrust-track"></div></div>
+  <div class="thrust-quadrant"><div class="thrust-scale" id="deck-thrust-scale"><span>MAX</span><span>70</span><span>40</span><span>IDLE</span></div><div id="thrust-levers" aria-hidden="true"><span><i></i></span><span><i></i></span></div><input id="throttle" aria-label="Tuas daya mesin bersama" type="range" min="0" max="100" value="0" orient="vertical"><div class="thrust-track"></div></div>
   <div class="row"><button id="reset">ULANG</button></div>
  </div>
 </div>
@@ -414,6 +524,12 @@ body.focus-ui #flightinfo{background:#0a1828a8;box-shadow:none}
  <div class="sys-actions"><button id="radio-enable" aria-pressed="true">RADIO ON</button><button id="radio-auto" aria-pressed="true">AUTO ON</button></div>
  <div class="sys-actions"><button id="radio-ptt">📻 PANGGIL ATC</button><button id="radio-weather">CUACA</button><button id="radio-repeat">ULANG</button></div>
  <div id="radio-log" role="log" aria-label="Percakapan pilot dan ATC" aria-live="polite"></div><small class="sys-note">Dialog radio fiktif berbahasa Inggris dengan terjemahan Indonesia. Bukan radio ATC nyata; tidak mengendalikan penerbangan.</small></div>
+</section>
+<section id="advanced-deck" hidden aria-label="Panel kokpit lengkap">
+<header class="deck-header"><div><b id="deck-title">FLIGHT DECK</b><small id="deck-subtitle"></small><span id="deck-status">SIM</span></div><button id="deck-close">KEMBALI TERBANG</button></header>
+<nav id="deck-tabs" role="tablist" aria-label="Bagian kokpit"><button data-tab="overhead" role="tab" aria-selected="true">OVERHEAD</button><button data-tab="pedestal" role="tab" aria-selected="false">PEDESTAL</button><button data-tab="autopilot" role="tab" aria-selected="false">FCU / MCP</button><button data-tab="instruments" role="tab" aria-selected="false">INSTRUMEN</button><button data-tab="radio" role="tab" aria-selected="false">RADIO</button></nav>
+<div id="deck-filter"><input id="deck-search" type="search" placeholder="Cari saklar, mis. FUEL / LIGHT" aria-label="Cari saklar panel overhead"><span id="deck-alert">SYSTEM NORMAL</span><button id="deck-ack">ACK</button></div>
+<div id="deck-content" aria-live="off"></div><p id="deck-footnote">SIM: kontrol terbang dan lampu memengaruhi game; ELEC/FUEL/HYD/AIR dan saklar lain menampilkan indikasi lokal, bukan prosedur pesawat nyata. Panel berbeda menurut keluarga dan jumlah mesin.</p>
 </section>
 <div id="overlay"><div class="panel"><div class="menu-header"><div><div class="kicker">SOFIA &amp; ALI • FLIGHT SIMULATOR</div><h1>Selamat datang, Kapten.</h1><p>Pilih pesawat komersial, jelajahi dunia, dan nikmati penerbangan dengan cuaca serta peta geografis.</p></div><div class="menu-emblem"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3L18.5 13L29 21L28 24L18 20L18 26L21.5 29L20 30L16 28L12 30L10.5 29L14 26L14 20L4 24L3 21L13.5 13Z" fill="currentColor"/><path d="M16 7V22" stroke="#17394a" stroke-linecap="round" stroke-width="1.3"/></svg></div></div><div class="menu-grid"><div><div class="section-caption">01 &nbsp; PERSIAPAN</div><div class="fleet-form"><label>PESAWAT KOMERSIAL<select id="fleet-select" aria-label="Pilihan pesawat komersial"><option value="A220">Airbus A220</option><option value="A320" selected>Airbus A320</option><option value="A321">Airbus A321</option><option value="B737-800">Boeing 737-800</option><option value="B737-MAX">Boeing 737 MAX</option><option value="A330">Airbus A330</option><option value="B787">Boeing 787</option><option value="A350">Airbus A350</option><option value="B777">Boeing 777</option><option value="B747">Boeing 747</option><option value="A380">Airbus A380</option></select></label><label>BANDARA LATIHAN / BEBAS<input id="practice-search" type="search" placeholder="Cari kota atau IATA"><select id="practice-airport" aria-label="Bandara latihan"></select></label></div><div id="fleet-info" class="note">Pilih tipe pesawat sebelum mulai.</div></div><div><div class="section-caption">02 &nbsp; PILIH PENERBANGAN</div>
 <button id="route-menu">Penerbangan antar kota <span class="route-menu-note">PETA SATELIT • DUNIA</span></button><div class="missions"><button data-mission="takeoff"><em>01</em><span><b>Lepas landas</b><small>Mulai di runway</small></span></button><button data-mission="landing"><em>02</em><span><b>Pendaratan</b><small>Pendekatan menuju runway</small></span></button><button data-mission="free"><em>03</em><span><b>Terbang bebas</b><small>Pemandangan dan navigasi geografis</small></span></button></div></div></div><div class="audio-settings"><button id="audio-menu-toggle" aria-pressed="true">Suara ON</button><label for="audio-volume">Volume efek <input type="range" id="audio-volume" min="0" max="100" value="60" aria-label="Volume efek situasi"></label></div><button id="resume" hidden>Lanjutkan terbang</button><div class="menu-foot">HP: tombol arah, tarik THRUST, roda, flap &amp; rem. PC: panah, W/S daya, A/D kemudi, G roda, F flap, B rem, C kamera.<br>Simulator hiburan, bukan replika bersertifikasi atau instruksi terbang nyata.</div></div></div>
@@ -449,5 +565,8 @@ body.focus-ui #flightinfo{background:#0a1828a8;box-shadow:none}
 <script src="audio.js"></script>
 <script src="systems.js"></script>
 <script src="radar.js"></script>
+<script src="deck.js"></script>
+<script src="panels.js"></script>
+<script src="panel-ui.js"></script>
 <script src="flight.js"></script>
 </body></html>

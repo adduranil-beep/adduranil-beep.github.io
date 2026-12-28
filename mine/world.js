@@ -6,12 +6,15 @@ const MineWorld=(()=>{
  const hash=(x,z)=>{const v=Math.sin(x*127.1+z*311.7)*43758.5453;return v-Math.floor(v)};
  const noise=(x,z)=>{let i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j;u=u*u*(3-2*u);v=v*v*(3-2*v);return lerp(lerp(hash(i,j),hash(i+1,j),u),lerp(hash(i,j+1),hash(i+1,j+1),u),v)};
  const zones={coal:{x:53,z:-42,r:32,label:'FRONT BATUBARA'},load:{x:75,z:9,r:28,label:'LOADING POINT'},stock:{x:465,z:-82,r:42,label:'STOCKPILE'},crusher:{x:505,z:55,r:37,label:'CRUSHER'},work:{x:536,z:-165,r:42,label:'WORKSHOP'},grade:{x:255,z:0,r:45,label:'HAUL ROAD'},doze:{x:340,z:46,r:34,label:'DOZER AREA'},water:{x:423,z:-3,r:40,label:'WATER ROUTE'},pond:{x:-70,z:48,r:32,label:'SUMP'}};
- function radius(x,z){return Math.hypot(x,z*1.23)+5*Math.sin(Math.atan2(z,x)*5)+3*Math.sin(Math.atan2(z,x)*9)}
+ function radius(x,z){const angle=Math.atan2(z,x);return Math.hypot(x,z*1.23)+7*Math.sin(angle*5)+4.5*Math.sin(angle*9)+2*Math.sin(angle*17)}
  function outer(x,z){const hill=(cx,cz,w,h)=>h*Math.exp(-((x-cx)**2+(z-cz)**2)/(w*w));return 2+hill(-550,-470,230,81)+hill(-560,410,260,69)+hill(260,-585,240,103)+hill(240,570,260,64)+hill(690,480,130,29)+9*(noise(x/85,z/85)-.5)}
  function rampHeight(x){return -57+57*smooth(90,401,x)}
  function rampWeight(x,z){return smooth(70,106,x)*(1-smooth(22,53,Math.abs(z)))*(1-smooth(415,465,x))}
  function height(x,z){let r=radius(x,z),h=-57;for(const [lo,hi] of [[96,130],[163,197],[230,264],[297,331]])h+=14.25*clamp((r-lo)/(hi-lo),0,1);
   h+= (noise(x/13,z/13)-.5)*1.12 + (noise(x/43,z/43)-.5)*1.8;
+  // Irregular erosion in the highwall, muted at work floors and on ramps.
+  const wall=[[96,130],[163,197],[230,264],[297,331]].reduce((a,[lo,hi])=>Math.max(a,smooth(lo,lo+7,r)*(1-smooth(hi-7,hi,r))),0);
+  h+=(noise(x/9,z/11)-.5)*2.10*wall;
   h=lerp(h,outer(x,z),smooth(352,433,r));
   h=lerp(h,rampHeight(x),rampWeight(x,z));
   const flat=smooth(372,420,x)*(1-smooth(195,235,Math.abs(z)));h=lerp(h,0.7+noise(x/50,z/50)*.22,flat);
