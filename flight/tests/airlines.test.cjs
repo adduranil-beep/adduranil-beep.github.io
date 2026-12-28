@@ -23,8 +23,27 @@ test('each airline and QantasLink has its own local reference mark; Skyways rema
  assert.equal(A.brandKey('sky','A220'),'sky');assert.equal(B.sky,undefined);
  assert.equal(A.brandKey('qf','A220'),'ql');assert.equal(A.brandKey('qf','B787'),'qf');
  assert.notEqual(B.ql.logo,B.qf.logo);
- assert.equal(Object.values(B).filter(x=>x.tail).length,8);
+ assert.equal(Object.values(B).filter(x=>x.tail).length,12);
 });
 test('brand decal fits bounds without distorting aspect ratio',()=>{
  for(const [w,h] of [[320,50],[200,200],[75,160]]){const f=A.fitLogo(w,h,600,84);assert.ok(f.w<=600&&f.h<=84);assert.ok(Math.abs(f.w/f.h-w/h)<1e-9)}
+});
+const I=require('../indonesia-livery.js');
+test('every Indonesian airline has a distinct full livery and complete title',()=>{
+ const ids=A.rows.filter(r=>r.country==='Indonesia').map(r=>r.id);
+ assert.deepEqual(Object.keys(I.profiles).sort(),ids.sort());
+ for(const id of ids){
+  const p=I.get(id);assert.ok(p.shell&&p.tip&&p.engine&&p.w>=700&&p.h>=120);
+  assert.match(B[id].logo,/^data:image\/webp;base64,/);
+  if(p.tail==='asset')assert.match(B[id].tail,/^data:image\/webp;base64,/);
+  else assert.ok(['nature','batik','ribbon'].includes(p.tail));
+ }
+ assert.equal(I.get('sq'),null);assert.equal(I.get('__proto__'),null);
+ assert.match(B.qz.bodyLogo,/^data:image\/webp;base64,/);
+ assert.equal(I.get('qz').shell,'#d30e27');assert.equal(I.get('id').engine,'#c90031');
+});
+test('paint functions have distinct special cases and never affect international carriers',()=>{
+ const ctx={createLinearGradient:()=>({addColorStop(){}}),fillRect(){},beginPath(){},moveTo(){},lineTo(){},bezierCurveTo(){},closePath(){},fill(){},stroke(){},strokeRect(){},save(){},restore(){},translate(){},rotate(){},scale(){},clip(){}};
+ for(const id of Object.keys(I.profiles)){assert.equal(I.fin(ctx,512,512,id),I.get(id).tail!=='asset');I.body(ctx,1024,2048,id)}
+ assert.equal(I.fin(ctx,512,512,'sq'),false);
 });
