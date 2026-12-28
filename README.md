@@ -7,6 +7,7 @@ Kumpulan game web buatan Arif Firman, dihosting lewat GitHub Pages.
 | `index.html` | **Petualangan Super Sofia & Ali**: platformer 30 level, main bersama online | https://adduranil-beep.github.io/ |
 | `legenda/` | **Legenda Kakak & Adik**: RPG 20 level | https://adduranil-beep.github.io/legenda/ |
 | `flight/` | **Skyways**: simulator jet 3D, misi latihan dan rute bandara dunia, peta satelit offline | https://adduranil-beep.github.io/flight/ |
+| `mine/` | **Coalworks**: simulator 3D tambang batubara terbuka dengan tujuh alat berat dan misi shift | https://adduranil-beep.github.io/mine/ |
 | `tetris/` | Neon Tetris | https://adduranil-beep.github.io/tetris/ |
 | `proyek/` | Halaman daftar proyek | https://adduranil-beep.github.io/proyek/ |
 | `desain/beranda/` | 10 usulan tampilan beranda (gambar rancangan, bukan bagian game) | |

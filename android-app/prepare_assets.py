@@ -19,6 +19,10 @@ for key in ("ready","climb","cruise","approach","landed","manual","weather","fre
         name=f"{key}-{role}.mp3"
         shutil.copy2(root/"flight"/"radio"/name,web/"flight"/"radio"/name)
 
+(web/"mine").mkdir(exist_ok=True)
+for name in ("index.html","world.js","mine.js"):
+    shutil.copy2(root/"mine"/name,web/"mine"/name)
+
 def only(s, before, after):
     if s.count(before)!=1:
         raise SystemExit("Game changed, review Android adapter anchor: "+before[:60])
