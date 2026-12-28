@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Create local Android-only assets from the exact game checkout; no downloads."""
 from pathlib import Path
-import shutil, subprocess, sys
+import shutil, subprocess, sys, base64, json
+import re
 
 root=Path(__file__).resolve().parent.parent
 out=Path(sys.argv[1]).resolve()
@@ -12,6 +13,38 @@ web.mkdir(parents=True,exist_ok=True)
 (web/"flight").mkdir(exist_ok=True)
 for name in ("index.html", "flight.js", "deck.js", "airlines.js", "brand-assets.js", "indonesia-livery.js", "panels.js", "panel-ui.js", "alerts.js", "audio.js", "systems.js", "radar.js", "routes.js", "airports.js", "weather.js", "runways.js", "navigation.js", "elevation.js", "elevation-offline.js", "earth.webp", "indonesia.webp"):
     shutil.copy2(root/"flight"/name, web/"flight"/name)
+
+
+# Android WebView serves only exact allowlisted appassets routes. Unpack the
+# same local WebP payloads as files, instead of relying on data: interception.
+# The website's brand-assets.js remains unchanged.
+brand_source=(root/"flight"/"brand-assets.js").read_text(encoding="utf-8")
+match=re.search(r"Object\.freeze\((\{.*\})\);",brand_source)
+if not match:
+    raise SystemExit("Airline asset manifest missing or malformed")
+brands=json.loads(match.group(1))
+codes=set("ga qg jt id qz iu ip sq mh tg cx nh jl ke qf ql ek ey qr tk lh af ba kl dl".split())
+if set(brands)!=codes:
+    raise SystemExit("Airline asset names changed: review Android allowlist")
+brand_dir=web/"flight"/"brands"
+brand_dir.mkdir(exist_ok=True)
+for code,entry in brands.items():
+    for kind in ("logo","tail","bodyLogo"):
+        if kind not in entry: continue
+        data=entry[kind]
+        if not data.startswith("data:image/webp;base64,"):
+            raise SystemExit("Unexpected airline raster format: "+code)
+        raw=base64.b64decode(data.split(",",1)[1],validate=True)
+        if len(raw)<12 or raw[:4]!=b"RIFF" or raw[8:12]!=b"WEBP":
+            raise SystemExit("Invalid airline WebP: "+code)
+        name=f"{code}-{kind}.webp"
+        (brand_dir/name).write_bytes(raw)
+        entry[kind]="brands/"+name
+(web/"flight"/"brand-assets.js").write_text(
+    "/* Android local airline reference assets. */\nconst SkyBrandAssets=Object.freeze("
+    +json.dumps(brands,separators=(",",":"))+
+    ");\nif(typeof module!=='undefined')module.exports=SkyBrandAssets;else window.SkyBrandAssets=SkyBrandAssets;\n",
+    encoding="utf-8")
 
 (web/"flight"/"radio").mkdir(exist_ok=True)
 for key in ("ready","climb","cruise","approach","landed","manual","weather","free"):
