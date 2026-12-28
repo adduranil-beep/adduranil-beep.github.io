@@ -18,3 +18,9 @@ test('wide NAV maps request supported imagery spans with bounded extent',()=>{
  for(const view of [[320,800],[844,390],[640,360]])for(const range of [.015,.06,.24,1.2,6])
   assert.ok([.035,.06,.12,.24,.48,1.2,3,6].includes(nav.wantedSpan(range,...view)));
 });
+
+test('dash rendering clips extremely long segments to the viewport',()=>{
+ const q=nav.clipSegment(-10000000,100,10000000,100,400,300);
+ assert.ok(q&&Math.abs(q[0]+8)<.001&&Math.abs(q[2]-408)<.001);
+ assert.equal(nav.clipSegment(0,-1000,100,-900,400,300),null);
+});

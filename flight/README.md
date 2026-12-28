@@ -82,3 +82,6 @@ Alarm orisinal dan indikator (bukan bunyi atau logika pesawat asli): peringatan 
 
 ### v4.5 — zoom peta NAV
 Tombol **NAV** pada bar kamera atau **Buka** pada peta mini membuka peta besar, termasuk ketika Fokus aktif. Tombol + dan −, cubit dua jari pada peta, roda mouse, dan reset mengatur skala peta secara independen dari kamera/kemudi. Rentang tinggi tampilan sekitar 1,7–667 km dengan skala jarak pada peta besar, pesawat game tetap di pusat; peta mini mengikuti skala yang sama. Permintaan citra tetap dibatasi sesuai cache dan interval sebelumnya (35 detik), resolusi sumber tetap sama, NASA offline tetap tersedia.
+
+### v4.6 — garis panduan rute
+Peta NAV/ND dan perencana menampilkan garis putus-putus biru untuk rencana perjalanan game; hijau adalah jejak pesawat dan kuning adalah indikasi jarak ke titik terdekat pada rencana. Garis tetap tersedia setelah melepaskan rute otomatis, tanpa mengubah kemudi atau mengaktifkan kembali autopilot; rute baru atau lanjut bebas setelah misi selesai membersihkannya. Status dan alarm orisinal muncul ketika penyimpangan permainan mencapai 5 km di luar area bandara, bukan batas penerbangan sungguhan. Ini garis ilustratif antartitik bandara, bukan rute ATC, airway, instruksi penerbangan maupun peringatan keselamatan nyata.

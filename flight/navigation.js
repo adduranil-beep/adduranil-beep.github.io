@@ -63,6 +63,14 @@
   imageAt(s.lat,s.lon,span).then(im=>{if(g===seq&&im){mapImage=im;draw(opts.state())}})
  }
  function setImage(im){if(im){mapImage=im;draw(opts?.state())}}
+ // Clip paths before rasterizing dashes, including deeply zoomed maps.
+ function clipSegment(x0,y0,x1,y1,w,h){
+  const dx=x1-x0,dy=y1-y0;let lo=0,hi=1;
+  for(const [p,q] of [[-dx,x0+8],[dx,w+8-x0],[-dy,y0+8],[dy,h+8-y0]]){
+   if(p===0){if(q<0)return null;continue}const t=q/p;if(p<0)lo=Math.max(lo,t);else hi=Math.min(hi,t);if(lo>hi)return null
+  }
+  return [x0+lo*dx,y0+lo*dy,x0+hi*dx,y0+hi*dy]
+ }
  function draw(s){
   const panel=$('nav-panel'),canvas=$('nav-canvas');if(!s||!opts||!s.started){panel.hidden=true;return}panel.hidden=false;
   const w=canvas.clientWidth,h=canvas.clientHeight;if(w<2||h<2)return;const d=Math.min(devicePixelRatio||1,1.5);if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)}
@@ -72,13 +80,21 @@
   const image=mapImage,using=image&&covers(image,s.lat,s.lon,0);
   if(using){const a=image.bounds;g.drawImage(image.image,X(a.west),Y(a.north),(a.east-a.west)*sx,(a.north-a.south)*sy)}
   g.lineCap='round';g.lineJoin='round';
-  function line(points,color,width){g.strokeStyle=color;g.lineWidth=width;g.beginPath();let prev=null;for(const p of points){const x=X(p.lon),y=Y(p.lat);if(prev==null||Math.abs(x-prev)>w*2)g.moveTo(x,y);else g.lineTo(x,y);prev=x}g.stroke()}
+  function line(points,color,width,dash=[]){g.save();g.setLineDash(dash);g.strokeStyle=color;g.lineWidth=width;g.beginPath();let prev=null,last=null;for(const p of points){const x=X(p.lon),y=Y(p.lat);const q=prev&&Math.abs(x-prev.x)<=180*sx?clipSegment(prev.x,prev.y,x,y,w,h):null;if(q){if(!last||Math.hypot(q[0]-last[0],q[1]-last[1])>.01)g.moveTo(q[0],q[1]);g.lineTo(q[2],q[3]);last=q.slice(2)}else last=null;prev={x,y}}g.stroke();g.restore()}
   if(s.layout&&s.layout.actual){const lo=s.layout;const rws=[{x:0,z:0,length:lo.length,width:lo.width,angle:0},...lo.other];
    for(const r of rws){const a=r.angle||0,dx=-Math.sin(a)*r.length/2,dz=-Math.cos(a)*r.length/2,one=geo(lo,r.x+dx,r.z+dz),two=geo(lo,r.x-dx,r.z-dz);line([one,two],'#101a2d',Math.max(3,r.width/metres*sy+2));line([one,two],'#faf8e1',Math.max(1.5,r.width/metres*sy))}
    const x=X(lo.centerLon),y=Y(lo.centerLat);if(x>=0&&x<=w&&y>=0&&y<=h){g.font='bold 10px sans-serif';g.fillStyle='#fff';g.strokeStyle='#132133';g.lineWidth=3;g.strokeText(s.airport?.[0]||'RWY',x+5,y-5);g.fillText(s.airport?.[0]||'RWY',x+5,y-5)}
   }
-  if(s.route){const r=s.route,points=Array.from({length:61},(_,i)=>window.SkyRoutes.point(r.from,r.to,i/60));line(points,'#44cdef',2)}
   if(s.trail?.length>1)line(s.trail,'#76ffc4',2.4);
+  if(s.route){const r=s.route,n=Math.min(360,Math.max(120,Math.ceil(r.km/30))),points=Array.from({length:n+1},(_,i)=>window.SkyRoutes.point(r.from,r.to,i/n));
+   line(points,'#091827',5,[8,6]);line(points,'#65ddff',2.6,[8,6]);
+   // A short dashed connector to the nearest point is a visual game hint only.
+   if(s.guide?.offRoute){const q=s.guide.nearest;line([{lat:s.lat,lon:s.lon},q],'#ffc36b',2,[4,5]);const xx=X(q.lon),yy=Y(q.lat);if(xx>=0&&xx<=w&&yy>=0&&yy<=h){g.strokeStyle='#ffc36b';g.lineWidth=2;g.strokeRect(xx-4,yy-4,8,8)}}
+   if(expanded){for(const a of [r.from,r.to]){const xx=X(a[5]),yy=Y(a[4]);if(xx<8||xx>w-8||yy<8||yy>h-8)continue;g.fillStyle='#69dcfa';g.beginPath();g.arc(xx,yy,4,0,Math.PI*2);g.fill();g.font='bold 11px sans-serif';g.fillStyle='#fff';g.textAlign='center';g.strokeStyle='#101829';g.lineWidth=3;g.strokeText(a[0],xx,yy-8);g.fillText(a[0],xx,yy-8);g.textAlign='left'}}
+  }
+  const read=$('nav-guide');read.hidden=!s.guide;read.dataset.offRoute=String(!!s.guide?.offRoute);
+  if(s.guide)read.textContent=s.route.from[0]+' → '+s.route.to[0]+' • '+s.guide.label+' (SIM) • '+s.guide.km.toFixed(1)+' km';
+
   // aircraft icon north-up; heading needle / track match true geographic movement.
   g.save();g.translate(w/2,h/2);g.rotate(rad(s.heading));g.strokeStyle='#071725';g.lineWidth=2;g.fillStyle='#fff';g.beginPath();g.moveTo(0,-13);g.lineTo(3,-1);g.lineTo(12,5);g.lineTo(12,8);g.lineTo(3,4);g.lineTo(2,12);g.lineTo(-2,12);g.lineTo(-3,4);g.lineTo(-12,8);g.lineTo(-12,5);g.lineTo(-3,-1);g.closePath();g.stroke();g.fill();g.restore();
   if(h>=48){g.fillStyle='#101f31dc';g.fillRect(4,4,27,27);g.fillStyle='#e0fcff';g.font='bold 10px sans-serif';g.textAlign='center';g.fillText('N',17,15);g.beginPath();g.moveTo(17,18);g.lineTo(13,27);g.lineTo(21,27);g.closePath();g.fill();
@@ -106,5 +122,5 @@
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&expanded&&!panel.hidden){e.preventDefault();e.stopImmediatePropagation();toggle()}},true);
   localEarth.onload=indo.onload=()=>requestDraw();window.addEventListener('resize',requestDraw);updateZoom();
  }
- window.SkyNav={init,tick,draw,local,geo,step,bounds,imageAt,setImage,covers,url,attribution,zoomRange,scaleLabel,wantedSpan};
+ window.SkyNav={init,tick,draw,local,geo,step,bounds,imageAt,setImage,covers,url,attribution,zoomRange,scaleLabel,wantedSpan,clipSegment};
 })();

@@ -10,6 +10,7 @@ const SkyAlerts=(()=>{
   runway:{text:'KELUAR JALUR LANDASAN (SIM)',level:'caution',repeat:4200},
   config:{text:'KONFIGURASI KECEPATAN (SIM)',level:'caution',repeat:5000},
   system:{text:'PERIKSA PANEL SISTEM (SIM)',level:'caution',repeat:6000},
+  offRoute:{text:'KELUAR JALUR RUTE (SIM)',level:'caution',repeat:8000},
   disconnect:{text:'AUTOPILOT DILEPAS (SIM)',level:'info',repeat:Infinity}
  };
  function create(){return{last:null,lastPlayed:-Infinity,auto:null,disconnectUntil:0}}
@@ -22,6 +23,7 @@ const SkyAlerts=(()=>{
   if(s.ground&&!s.nearRunway&&s.speed>12)return 'runway';
   if(!s.ground&&(s.gear&&s.speed>105||s.flaps>0&&s.speed>115))return 'config';
   if(s.systemFaults>0)return 'system';
+  if(!s.ground&&s.offRoute)return 'offRoute';
   return null
  }
  function tick(memory,s,time){
