@@ -55,9 +55,9 @@
  }
  function pulse(kind,strength=1){
   if(!ctx||!active||ctx.state!=='running')return;
-  const types={touch:[95, .34,.30],gear:[340, .87,.13],flap:[570,.48,.10],brake:[230,.18,.07],thunder:[64,1.5,.26],click:[1100,.095,.035]};
+  const types={impact:[80,.92,.29],touch:[95, .34,.30],gear:[340, .87,.13],flap:[570,.48,.10],brake:[230,.18,.07],thunder:[64,1.5,.26],click:[1100,.095,.035]};
   const t=ctx.currentTime,g=ctx.createGain(),source=ctx.createBufferSource(),f=ctx.createBiquadFilter();
-  const spec=types[kind]||types.click;source.buffer=noise;f.type=kind==='thunder'||kind==='touch'?'lowpass':'bandpass';f.frequency.value=spec[0];f.Q.value=.75;
+  const spec=types[kind]||types.click;source.buffer=noise;f.type=kind==='thunder'||kind==='touch'||kind==='impact'?'lowpass':'bandpass';f.frequency.value=spec[0];f.Q.value=.75;
   const duration=spec[1];g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(spec[2]*clamp(strength,.2,1),t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+duration);
   source.connect(f).connect(g).connect(master);source.start(t,Math.random());source.stop(t+duration+.02);source.onended=()=>{source.disconnect();f.disconnect();g.disconnect()};
  }
@@ -67,7 +67,7 @@
  }
  function cabinChime(){if(!ctx||!opts||volume===0||!active||ctx.state!=='running')return;const t=ctx.currentTime,o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.value=620;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.11,t+.025);g.gain.exponentialRampToValueAtTime(.0001,t+.46);o.connect(g).connect(master);o.start(t);o.stop(t+.48);o.onended=()=>{o.disconnect();g.disconnect()}}
  // Original short alert tones, not recordings or a reproduction of real aircraft alarms.
- const signatures={landing:[510,310,510],ground:[410,610,410],gear:[710,710],speed:[910,770],descent:[570,570,460],runway:[480],config:[670],system:[560,560],offRoute:[460,680,460],disconnect:[830,420]};
+ const signatures={impact:[340,220,340],cb:[640,390,640],fault:[530,370],landing:[510,310,510],ground:[410,610,410],gear:[710,710],speed:[910,770],descent:[570,570,460],runway:[480],config:[670],system:[560,560],offRoute:[460,680,460],disconnect:[830,420]};
  function alertTone(kind){if(!ctx||!active||!opts||!alarms||volume===0||ctx.state!=='running'||document.hidden)return;const pattern=signatures[kind];if(!pattern)return;const t=ctx.currentTime;
   pattern.forEach((freq,i)=>{const start=t+i*.17,osc=ctx.createOscillator(),gain=ctx.createGain();osc.type=kind==='ground'||kind==='landing'?'triangle':'sine';osc.frequency.value=freq;gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(.09,start+.012);gain.gain.setValueAtTime(.09,start+.095);gain.gain.linearRampToValueAtTime(0,start+.13);osc.connect(gain).connect(master);osc.start(start);osc.stop(start+.145);osc.onended=()=>{osc.disconnect();gain.disconnect()}})
  }
@@ -97,5 +97,5 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)silence()});
   window.addEventListener('pagehide',silence);paint();
  }
- window.SkyAudio={init,gesture,cabinChime,update,silence,voice,stopVoice,reset:()=>{stopVoice();prev=null},mix,status:()=>({enabled:opts,alarms,volume,active,voice:!!voiceSource,context:ctx?.state||'none',gains:ctx?Object.fromEntries(Object.entries(nodes).map(([k,n])=>[k,n.gain.gain.value])):{},master:master?.gain.value||0})};
+ window.SkyAudio={init,gesture,cabinChime,incident:()=>pulse('impact',.9),update,silence,voice,stopVoice,reset:()=>{stopVoice();prev=null},mix,status:()=>({enabled:opts,alarms,volume,active,voice:!!voiceSource,context:ctx?.state||'none',gains:ctx?Object.fromEntries(Object.entries(nodes).map(([k,n])=>[k,n.gain.gain.value])):{},master:master?.gain.value||0})};
 })();

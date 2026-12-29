@@ -1,0 +1,33 @@
+const test=require('node:test'),assert=require('node:assert/strict'),I=require('../incidents.js'),A=require('../alerts.js');
+const p={ground:false,speed:100,brake:false,cbDensity:0};
+function step(s,seconds,info=p){let ev=[];for(let i=0;i<seconds*60;i++)ev.push(...I.advance(s,1/60,info));return ev}
+test('normal long flight never creates arbitrary malfunction',()=>{const s=I.create();assert.equal(step(s,600).length,0);assert.equal(s.result,null);assert.equal(s.fault,null)});
+test('engine, control and brake scenarios trigger once and only under game conditions',()=>{
+ for(const [mode,seconds] of [['engine',10],['control',13]]){const s=I.create(mode);assert.equal(step(s,2).length,0);assert.equal(step(s,seconds).filter(x=>x.id===mode).length,1);assert.equal(step(s,20).length,0);assert.equal(s.fault,mode)}
+ const s=I.create('brake');assert.equal(step(s,10).length,0);assert.equal(step(s,4,{...p,ground:true,brake:true}).filter(e=>e.id==='brake').length,1);
+});
+test('random mode selects a single scenario, normal is default',()=>{assert.equal(I.create('random',()=>0).selected,'engine');assert.equal(I.create('random',()=>.99).selected,'cb');assert.equal(I.create('invalid').selected,'normal')});
+test('CB encounters enter, shake, and recover only from actual cloud density',()=>{const s=I.create();assert.equal(step(s,2,{...p,cbDensity:.9,ground:true}).length,0);assert.equal(step(s,2,{...p,cbDensity:.8}).filter(e=>e.id==='cb').length,1);assert(s.cb&&s.shake>.6);assert.equal(step(s,2).filter(e=>e.id==='cb-clear').length,1);assert(!s.cb&&s.shake<.2)});
+test('landing keeps prior safe limits, and distinguishes four incident types',()=>{const b={onRunway:true,speed:65,vertical:-2,bank:4,gear:true};assert.equal(I.contact(b),'safe');assert.equal(I.contact({...b,vertical:-13}),'impact');assert.equal(I.contact({...b,onRunway:false}),'off-field');assert.equal(I.contact({...b,gear:false}),'gear-up');assert.equal(I.contact({...b,vertical:-6}),'hard')});
+test('runway departures distinguish longitudinal and lateral, including rotated secondary runway',()=>{const r={x:100,z:200,length:3000,width:50,angle:Math.PI/2};assert.equal(I.excursion(r,100,200,60),null);assert.equal(I.excursion(r,1700,200,60),'overrun');assert.equal(I.excursion(r,100,250,60),'excursion');assert.equal(I.excursion(r,1700,200,2),null)});
+test('terminal report is idempotent and freezes later incident progression',()=>{const s=I.create('engine');const r=I.finish(s,'impact',{speed:50});assert.equal(r.score,0);assert.equal(I.finish(s,'overrun'),r);assert.equal(step(s,20).length,0);assert.equal(s.log.length,1);assert.equal(I.finish(I.create(),'recovered',{score:81}).score,81)});
+test('incident warning has priority and alarm throttle remains intact',()=>{const s={active:true,incidentEnd:true,cb:true,fault:true};assert.equal(A.classify(s),'impact');assert.equal(A.classify({...s,incidentEnd:false}),'cb');assert.equal(A.classify({...s,incidentEnd:false,cb:false}),'fault');const a=A.create();assert.equal(A.tick(a,s,0).play,'impact');assert.equal(A.tick(a,s,100).play,null)});
+test('sustained low speed is logged once per episode but not an automatic crash',()=>{const s=I.create();assert.equal(step(s,3,{...p,speed:35}).filter(e=>e.id==='low-speed').length,1);assert.equal(step(s,2,{...p,speed:35}).length,0);step(s,2);assert.equal(step(s,2,{...p,speed:35}).filter(e=>e.id==='low-speed').length,1);assert.equal(s.result,null)});
+const fs=require('node:fs'),vm=require('node:vm'),SkyPanels=require('../panels.js'),SkyDeck=require('../deck.js');
+const source=fs.readFileSync(require.resolve('../flight.js'),'utf8');
+const simCode=source.slice(source.indexOf('function sim(dt){'),source.indexOf('const c=$(\'cockpit\');'));
+function actualSim(state){
+ const r={x:0,z:0,length:1000,width:50,angle:0},stops=[],incident=I.create();incident.runway=r;
+ const ctx={state,started:true,paused:false,incident,SkyIncidents:I,incidentTick(){},active:()=>false,SkyPanels,panelState:SkyPanels.create(SkyDeck.get('A320'),state.thr||0),
+ routeSession:null,freeSector:false,mission:'free',pilotAxes:()=>({pitch:0,roll:0,yaw:0}),apControls:(s,a)=>a,terrainY:()=>0,runwayAt:(x,z)=>Math.abs(x)<=25&&Math.abs(z)<=500?r:null,
+ rad:x=>x*Math.PI/180,deg:x=>x*180/Math.PI,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),mix:(a,b,t)=>a+(b-a)*t,wrap:x=>x,integrateAltitude:(s,dt)=>{s.y+=s.vs*dt},say(){},apOff(){},sync(){},updateFreeGeo(){},wxData:null,showMsg:0,stopIncident:(kind,s)=>{stops.push(kind);s.done=true},incidentReport(){}};
+ vm.runInNewContext(simCode,ctx);return {ctx,stops};
+}
+test('production low-altitude contact calls incident stop, rather than silently continuing',()=>{
+ const {ctx,stops}=actualSim({x:75,z:0,y:3.4,v:65,vs:-15,ground:false,gear:true,flaps:0,thr:.3,p:-.3,r:0,h:0,airTime:0,spoiler:0,stage:0});
+ ctx.sim(1/60);assert.deepEqual(stops,['impact']);assert.equal(ctx.state.done,true);
+});
+test('production ground movement beyond runway end triggers overrun',()=>{
+ const {ctx,stops}=actualSim({x:0,z:-509,y:3.31,v:40,vs:0,ground:true,gear:true,flaps:0,thr:.1,p:0,r:0,h:0,airTime:0,spoiler:0,stage:0});
+ for(let i=0;i<10&&!ctx.state.done;i++)ctx.sim(1/60);assert.deepEqual(stops,['overrun']);
+});

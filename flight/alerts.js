@@ -2,6 +2,9 @@
 'use strict';
 const SkyAlerts=(()=>{
  const events={
+  impact:{text:'INSIDEN • SIMULASI BERHENTI',level:'warning',repeat:5000},
+  cb:{text:'TURBULENSI CB (SIM)',level:'warning',repeat:3800},
+  fault:{text:'GANGGUAN SISTEM (SIM)',level:'warning',repeat:5000},
   landing:{text:'PENDARATAN • COBA ULANG (SIM)',level:'warning',repeat:4500},
   ground:{text:'DEKAT PERMUKAAN (SIM)',level:'warning',repeat:2600},
   gear:{text:'RODA BELUM TURUN (SIM)',level:'warning',repeat:3200},
@@ -15,7 +18,7 @@ const SkyAlerts=(()=>{
  };
  function create(){return{last:null,lastPlayed:-Infinity,auto:null,disconnectUntil:0}}
  function classify(s){
-  if(!s.active)return null;if(s.stage===3)return 'landing';
+  if(!s.active)return null;if(s.incidentEnd)return 'impact';if(s.cb)return 'cb';if(s.fault)return 'fault';if(s.stage===3)return 'landing';
   if(!s.ground&&s.altitude<55&&s.vs< -3&&!s.nearRunway)return 'ground';
   if(!s.ground&&s.altitude<125&&s.vs< -1.5&&!s.gear)return 'gear';
   if(!s.ground&&s.speed<52-(s.flaps||0)*3)return 'speed';

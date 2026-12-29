@@ -95,3 +95,5 @@ Versi 3.5 (versionCode 28): antarmuka Skyways lebih rapi dengan kartu instrumen,
 - v4.14 (versionCode 47): citra satelit dinamis di semua kamera, proyeksi geografis jelajah setara meter, DEM regional, warna geografis offline lebih dominan. Tetap menggunakan endpoint terbatas sebelumnya; bukan citra Google Earth.
 
 - v4.15 (versionCode 48): profil awan 13 tekanan, dasar METAR/CB bila dilaporkan, puncak model/estimasi dan batas hujan cair estimasi. Efek hujan/suara mengikuti tinggi SIM; query Android tetap terbatas ke Open-Meteo yang ada.
+
+- v4.16 (versionCode 49): skenario insiden fiktif, turbulensi CB sesuai volume game, gangguan mesin/kendali/rem, evaluasi benturan dan runway excursion/overrun, efek non-grafis dan alarm game. Modul baru ditambahkan pada daftar aset WebView.

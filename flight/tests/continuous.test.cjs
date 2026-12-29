@@ -6,7 +6,7 @@ const region=text.slice(text.indexOf('function updateFreeGeo(s,prevX,prevZ){'),t
 const geo=navigation.slice(navigation.indexOf(' function local(layout,lat,lon){'),navigation.indexOf(' function bounds(lat,lon,span){'));
 function setup(){
  const layout={centerLat:-7.379,centerLon:112.787,heading:99},state={x:0,y:5500,z:0,h:1.2,p:.2,r:.1,v:115,vs:35,thr:.73,airTime:300,ground:false,done:false,stage:1,ap:false};
- const c={Math,Infinity,Number,SIM_CEILING:14000,AP_CEILING:13900,LOCAL_EXIT:11500,LOCAL_RETURN:8500,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),rad:n=>n*Math.PI/180,deg:n=>n*180/Math.PI,layout,state,mission:'free',routeSession:null,routePlan:null,freeSector:false,freeGeo:null,started:true,
+ const c={Math,Infinity,Number,SIM_CEILING:14000,AP_CEILING:13900,LOCAL_EXIT:11500,LOCAL_RETURN:8500,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),rad:n=>n*Math.PI/180,deg:n=>n*180/Math.PI,layout,state,mission:'free',routeSession:null,routePlan:null,freeSector:false,freeGeo:null,started:true,incident:{result:null},
   R:{setFlight(){}},WX:{locationChanged(){}},SkyAudio:{reset(){}},SkySystems:{reset(){}},$:()=>({}),sync(){},say(){},releasePilot(){},cruiseScenery(){},trueH:h=>h+99*Math.PI/180};
  vm.createContext(c);vm.runInContext('const lonWrap=x=>((x+180)%360+360)%360-180, RADIUS=6371008.8, metres=RADIUS*Math.PI/180;'+geo.replace('dist/R,','dist/RADIUS,')+'\nconst N={geo,local,step};'+region+'\nwindowGeo=N;',c);c.N=c.windowGeo;return c
 }

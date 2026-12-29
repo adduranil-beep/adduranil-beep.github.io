@@ -11,6 +11,7 @@ const R=window.SkyRoutes,WX=window.SkyWeather,N=window.SkyNav,AF=window.SkyAirfi
 let mission='takeoff', held=new Set(), keys=new Set(), msg='Pilih misi penerbangan.', showMsg=0, state, lastFrame=0;
 let panelState=SkyPanels.create(SkyDeck.get(variant),0);
 let alertMemory=SkyAlerts.create(),lastAlert=null;
+let incident=SkyIncidents.create(),incidentAt=0,incidentDust=null,incidentWeather=null,cbPlaced=false;
 const W={runwayZ:0,length:3400,width:52,heading:0,other:[]}, T=window.THREE;
 if(!T){$('err').hidden=false;return}
 let seed=7261; const rnd=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296};
@@ -1066,7 +1067,7 @@ function buildSky(){
  for(let i=0;i<rows*cols;i++){
   const j=i%cols,k=Math.floor(i/cols),layer=i%4===0?2:i%3===0?1:0,ix=(j-2.5)*4050+(rnd()-.5)*2400,iz=(k-2.5)*4300+(rnd()-.5)*2400,y=layer===0?760+rnd()*480:layer===1?1900+rnd()*850:4400+rnd()*1900,w=(layer===2?3100:layer===1?2600:1900)*(1+rnd()*.7),h=w*(layer===2?.19:layer===1?.40:.60),depth=w*(layer===2?.62:.84);
   const s=new T.Sprite(new T.SpriteMaterial({map:maps[layer===2?3+i%3:i%3],transparent:true,depthWrite:false,opacity:.75,color:0xffffff}));
-  s.position.set(ix,y,iz);s.scale.set(w,h,1);const a={x:ix,z:iz,y,layer,w,h,depth,gate:((i*17)%36)/36,active:false};
+  s.position.set(ix,y,iz);s.scale.set(w,h,1);const a={x:ix,z:iz,originalX:ix,originalZ:iz,y,layer,w,h,depth,gate:((i*17)%36)/36,active:false};
   s.userData.skyArt=a;scene.add(s);clouds.push(s);
   a.volume=mesh(scene,boxGeo,cloudVolumeMaterial(cloudMap,i),ix,y,iz);
   a.volume.scale.set(w*.5,h*.5,depth*.5);a.volume.visible=false;
@@ -1166,13 +1167,13 @@ function updateSky(t){
  st.rainFactor=WX.rainAt(st.profile,Math.max(0,state?.y||0)+st.datum);
  const span=26000,wrapNear=(x,c)=>c+((x-c+span*.5)%span+span)%span-span*.5,photo=photoMode()&&!state?.ground;
  const near=[],air=state?new T.Vector3(state.x,state.y,state.z):camera.position;
- let camDensity=0,airDensity=0;
+ let camDensity=0,airDensity=0,cbDensity=0;
  for(const s of clouds){const a=s.userData.skyArt,v=a.volume,k=a.layer===2?1.5:a.layer===1?1.20:1;
   s.position.x=wrapNear(a.x+st.driftX*k,camera.position.x);s.position.z=wrapNear(a.z+st.driftZ*k,camera.position.z);v.position.copy(s.position);
   s.visible=a.active&&!photo;v.visible=false;
   if(!a.active)continue;
   const distance=camera.position.distanceTo(v.position),cd=cloudProximity(camera.position,a),ad=cloudProximity(air,a);
-  camDensity=Math.max(camDensity,cd);airDensity=Math.max(airDensity,ad);
+  camDensity=Math.max(camDensity,cd);airDensity=Math.max(airDensity,ad);if(a.cb)cbDensity=Math.max(cbDensity,ad);
   if(!photo&&(distance<7200||cd>.001||ad>.001))near.push([distance,a,s]);
  }
  // At most five expensive volumes; distant puffs remain low-cost sprites.
@@ -1184,7 +1185,7 @@ function updateSky(t){
   // world fog and the light mist overlay handle the nearby air.
   v.material.depthTest=true;u.phase.value=t*.001%3600;u.fade.value=1;
  }
- const smooth=1-Math.exp(-dt*3.8);st.inside=mix(st.inside,photo?0:camDensity,smooth);st.airInside=mix(st.airInside,airDensity,smooth);
+ const smooth=1-Math.exp(-dt*3.8);st.inside=mix(st.inside,photo?0:camDensity,smooth);st.airInside=mix(st.airInside,airDensity,smooth);st.cbInside=mix(st.cbInside||0,cbDensity,smooth);
  if(scene.fog){
   const top=st.profile?Math.max(st.profile.ground,...st.profile.layers.map(l=>l.top),st.profile.cb?.top||0)-st.datum:4500;const a=clamp((camera.position.y-top)/1600,0,1);st.effectiveBase=mix(st.baseFog,Math.min(st.baseFog,.000045),a*a*(3-2*a));
   scene.fog.density=mix(st.effectiveBase,Math.max(st.effectiveBase,.0024),photo?0:st.inside);
@@ -1328,6 +1329,7 @@ function integrateAltitude(s,dt,floor=-Infinity){
 }
 function continueSuccessfulLanding(){
  if(!started||!state||!state.done||state.stage!==2||!state.ground)return false;
+ if(incident.result?.kind==='recovered'){incident.result=null;$('incident-result').hidden=true}
  const s=state;routeSession=null;routePlan=null;mission='free';s.done=false;s.stage=0;s.ap=false;s.thr=0;
  freeGeo=N.geo(layout,s.x,s.z);R.setFlight(null);$('route-mission').hidden=true;
  releasePilot();sync();SkyAudio.reset();SkySystems.reset(true);if(WX)WX.locationChanged();
@@ -1400,7 +1402,7 @@ function resetRoute(){
 function beginRoute(r){
  setCameraDrawer(false);
  resetCamera();routeSession=r;routePlan={from:r.from,to:r.to,km:r.km};freeGeo=null;freeSector=false;trail=[];selectAircraft($('fleet-select').value);rebuildAirport(r.from);cruiseScenery(false);reset('takeoff');paused=false;started=true;$('overlay').hidden=true;$('pause').textContent='Jeda';
- routeSession.phase='departure';if(WX)WX.locationChanged();$('route-mission').hidden=false;R.setFlight(r);routeHud(0,true);
+ routeSession.phase='departure';if(WX)WX.locationChanged();armScenario();$('route-mission').hidden=false;R.setFlight(r);routeHud(0,true);
  say('Berangkat '+r.from[0]+' • '+r.from[1]+'. Naikkan daya dan lepas landas.',14);
 }
 function beginCruise(){
@@ -1418,7 +1420,7 @@ function routeHud(t,force=false){
  const guide=routeGuide(),el=$('route-mission');
  if(!routeSession){el.hidden=!guide;if(guide)el.textContent=routePlan.from[0]+' → '+routePlan.to[0]+' | MANUAL • '+guide.label+' (SIM) • '+guide.km.toFixed(1)+' km';if(guide)el.dataset.offRoute=String(guide.offRoute);return}
  el.dataset.offRoute=String(!!guide?.offRoute);
- const r=routeSession,phase={departure:'BERANGKAT',cruise:'JELAJAH ×'+(photoMode()?Math.round(r.speedup*.25):r.speedup),arrival:'PENDARATAN',complete:'MISI SELESAI'}[r.phase]||'PENERBANGAN';
+ const r=routeSession,phase={departure:'BERANGKAT',cruise:'JELAJAH ×'+(photoMode()?Math.round(r.speedup*.25):r.speedup),arrival:'PENDARATAN',complete:'MISI SELESAI',incident:'INSIDEN SIM'}[r.phase]||'PENERBANGAN';
  $('route-mission').hidden=false;$('route-mission').textContent=r.from[0]+' → '+r.to[0]+'  |  '+phase+'  |  '+Math.round(r.progress*100)+'%  |  '+R.formatKm(r.km*(1-r.progress))+' tersisa'+(guide?.offRoute?' • KELUAR JALUR (SIM)':'');
  if(!$('route-panel').hidden)R.refresh();
 }
@@ -1426,7 +1428,7 @@ function cruiseSim(dt){
  const s=state,r=routeSession;let {pitch,roll}=pilotAxes();
  s.p=clamp(pitch?s.p+pitch*rad(10)*dt:mix(s.p,0,dt*.8),rad(-12),rad(12));s.r=clamp(roll?s.r-roll*rad(22)*dt:mix(s.r,0,dt*1.4),rad(-32),rad(32));
  s.v=mix(s.v,clamp(46+SkyPanels.effective(panelState)*110-s.flaps*4-(s.gear?7:0)-s.spoiler*12,40,154),dt*.17);
- s.vs=mix(s.vs,s.v*Math.sin(s.p),dt*1.1);integrateAltitude(s,dt,1100);
+ s.vs=mix(s.vs,s.v*Math.sin(s.p)+(incident.cb?Math.sin(incident.time*4)*incident.shake*3:0),dt*1.1);integrateAltitude(s,dt,1100);
  R.advance(r,s.v,dt*(photoMode()?.25:1));const a={lat:r.lat,lon:r.lon},b=R.point(r.from,r.to,Math.min(1,r.progress+.0015));if(r.progress<.9999)s.h=wrap(R.bearing(a,b)-rad(W.heading||0));s.airTime+=dt;
  if(r.progress>=1)beginApproach();if(showMsg>0)showMsg-=dt;
 }
@@ -1592,8 +1594,59 @@ function weatherFX(t){
  }else{ctx.fillStyle='rgba(235,247,255,.64)';for(let i=0;i<count;i++){const x=((i*103.61+sec*(drift*2+8)*Math.sin(i))%w+w)%w,y=(i*59.37+sec*(35+i%5*9))%h,r=1+i%4*.48;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}}
  if(storm&&Math.sin(sec*.74)>.997){ctx.fillStyle='rgba(223,236,255,.22)';ctx.fillRect(0,0,w,h)}
 }
+// Fictional incidents are independent of instrument/navigation data and use the
+// existing arcade state. No live aircraft or airport operations are affected.
+function clearIncidentDust(){
+ if(!incidentDust)return;incidentDust.parent?.remove(incidentDust);
+ for(const o of incidentDust.children){o.material.map?.dispose();o.material.dispose()}incidentDust=null
+}
+function armScenario(){
+ if(incidentWeather!==null&&incident.selected!=='cb'){const old=incidentWeather;incidentWeather=null;if(WX.mode==='storm'){if(old==='live')WX.live();else WX.manual(old)}}
+ if(incident.selected==='cb'){
+  if(incidentWeather===null)incidentWeather=WX.mode;WX.manual('storm');
+  // An intentionally placed fictional storm cell in the free-flight challenge.
+  // The player may fly around it; collision still requires actual 3D proximity.
+  if(mission==='free'&&!cbPlaced){const a=clouds.find(c=>c.userData.skyArt.cb)?.userData.skyArt;
+   if(a){const s=state;const p=skyArt.profile.cb;s.y=Math.max(s.y,(p.base+p.top)*.5-skyArt.datum-250);const k=a.layer===2?1.5:a.layer===1?1.20:1;a.x=s.x+Math.sin(s.h)*(p.diameter*.32+500)-skyArt.driftX*k;a.z=s.z-Math.cos(s.h)*(p.diameter*.32+500)-skyArt.driftZ*k;cbPlaced=true}}
+ }
+}
+function incidentTick(dt,s){
+ for(const e of SkyIncidents.advance(incident,dt,{ground:s.ground,speed:s.v,brake:s.brake,cbDensity:skyArt.cbInside||0})){
+  if(e.id==='engine'){if(routeSession?.phase==='cruise')manualControl();SkyPanels.setEngine(panelState,0,false);sync()}
+  if(e.id==='control'){if(routeSession?.phase==='cruise')manualControl();else apOff()}
+  say(e.text,5)
+ }
+ if(incident.fault==='engine'&&panelState.engines[0]?.on)SkyPanels.setEngine(panelState,0,false);
+ if(incident.fault==='control'&&s.ap)apOff()
+}
+function incidentReport(){
+ const r=incident.result;if(!r)return;
+ $('incident-title').textContent=r.title+' • SIM';$('incident-retry').textContent=r.kind==='recovered'?'Lanjut bebas':'Coba ulang';
+ $('incident-summary').textContent='Durasi '+Math.round(r.time)+' dtk · Kecepatan terakhir '+r.speed+' kt · Skor game '+r.score+'/100';
+ $('incident-log').textContent=incident.log.map(e=>Math.floor(e.time)+' dtk · '+e.text).join('\n');
+ $('incident-result').hidden=false
+}
+function stopIncident(kind,s){
+ const speed=s.v;SkyIncidents.finish(incident,kind,{speed});incidentAt=performance.now();
+ s.score=0;s.stage=3;s.done=true;s.ap=false;s.thr=0;s.v=0;s.vs=0;s.brake=true;s.ground=true;s.y=terrainY(s.x,s.z)+3.31;
+ SkyPanels.setCommon(panelState,0);SkyAudio.incident();releasePilot();sync();
+ if(routeSession){routeSession.phase='incident';routeSession.score=0;R.setFlight(routeSession)}
+ view=1;resetCamera();$('view').textContent='Kamera: Belakang';$('cockpit').style.display='none';$('crosshair').style.display='none';
+ say(incident.result.title+' • SIMULASI SELESAI',999);incidentReport();
+ // Dust/smoke effect only; no depiction of injuries. Four inexpensive sprites.
+ clearIncidentDust();incidentDust=new T.Group();scene.add(incidentDust);incidentDust.position.set(s.x,s.y,s.z);
+ for(let i=0;i<4;i++){
+  const map=tex(64,64,(c,w,h)=>{const g=c.createRadialGradient(w/2,h/2,2,w/2,h/2,w*.49);g.addColorStop(0,'rgba(115,119,120,.78)');g.addColorStop(.45,'rgba(147,145,141,.36)');g.addColorStop(1,'rgba(160,155,150,0)');c.fillStyle=g;c.fillRect(0,0,w,h)});
+  const sprite=new T.Sprite(new T.SpriteMaterial({map,transparent:true,depthWrite:false,opacity:.68}));sprite.position.set((i-1.5)*5,2+i*.8,(i%2)*5-3);sprite.scale.set(11,9,1);incidentDust.add(sprite)
+ }
+}
+function renderIncident(t){
+ if(incidentDust){const sec=Math.max(0,(t-incidentAt)/1000);for(const [i,o] of incidentDust.children.entries()){o.position.y=2+i*.8+sec*2.2;o.scale.set(11+sec*5,9+sec*4,1);o.material.opacity=Math.max(0,.68-sec*.09)}if(sec>8)clearIncidentDust()}
+ const reduce=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+ if(!reduce&&!photoMode()&&incident.shake>.015&&!state.done){camera.rotateZ(Math.sin(t*.023)*incident.shake*.023);camera.position.y+=Math.sin(t*.029)*incident.shake*.32}
+}
 function say(s,seconds=4){msg=s;showMsg=seconds}
-function reset(m,keepRadio=false){alertMemory=SkyAlerts.create();lastAlert=null;$('flight-alert').hidden=true;SkyAudio.reset();SkySystems.reset(keepRadio);mission=m;releasePilot();$('flight-extra').hidden=true;$('flight-panel-toggle').setAttribute('aria-expanded','false');state={x:0,y:3.31,z:Math.max(20,W.length/2-190),h:0,p:0,r:0,v:0,vs:0,thr:0,gear:true,flaps:1,assist:true,brake:false,ground:true,score:0,done:false,stage:0,airTime:0,lastLanding:0,spoiler:0,trim:0,ap:false,apHeading:0,apAlt:100,apConfigured:false,apSpeed:100,apSpeedHold:false,apVS:0,apMode:'ALT'};if(m==='landing')Object.assign(state,{z:W.length/2+2650,y:Math.max(167,terrainY(0,W.length/2+2650)+135),v:76,p:rad(-2.8),vs:-3.6,thr:.36,flaps:2,ground:false});if(m==='free')Object.assign(state,{z:-W.length/2*.55,y:Math.max(435,terrainY(350,-W.length/2*.55)+435),x:350,v:102,p:rad(1),thr:.61,gear:false,flaps:0,ground:false});if(!keepRadio||panelState.model!==SkyDeck.get(variant).name)panelState=SkyPanels.create(SkyDeck.get(variant),state.thr);else SkyPanels.setCommon(panelState,state.thr);SkyPanelUI.close();$('throttle').value=Math.round(state.thr*100);say(m==='takeoff'?'Naikkan THRUST ke 100%. Lepas landas setelah kecepatan cukup.':m==='landing'?'Sejajarkan pesawat dengan runway. Kecepatan dan tinggi memengaruhi penilaian.':'Jelajahi bandara dan pesisir. Ubah kamera, cuaca, atau kendali pesawat.',12);sync()}
+function reset(m,keepRadio=false){if(!keepRadio){incident=SkyIncidents.create($('incident-mode').value);incidentAt=0;cbPlaced=false;for(const c of clouds){const a=c.userData.skyArt;if(Number.isFinite(a.originalX)){a.x=a.originalX;a.z=a.originalZ}}clearIncidentDust();$('incident-result').hidden=true;skyArt.cbInside=0}alertMemory=SkyAlerts.create();lastAlert=null;$('flight-alert').hidden=true;SkyAudio.reset();SkySystems.reset(keepRadio);mission=m;releasePilot();$('flight-extra').hidden=true;$('flight-panel-toggle').setAttribute('aria-expanded','false');state={x:0,y:3.31,z:Math.max(20,W.length/2-190),h:0,p:0,r:0,v:0,vs:0,thr:0,gear:true,flaps:1,assist:true,brake:false,ground:true,score:0,done:false,stage:0,airTime:0,lastLanding:0,spoiler:0,trim:0,ap:false,apHeading:0,apAlt:100,apConfigured:false,apSpeed:100,apSpeedHold:false,apVS:0,apMode:'ALT'};if(m==='landing')Object.assign(state,{z:W.length/2+2650,y:Math.max(167,terrainY(0,W.length/2+2650)+135),v:76,p:rad(-2.8),vs:-3.6,thr:.36,flaps:2,ground:false});if(m==='free')Object.assign(state,{z:-W.length/2*.55,y:Math.max(435,terrainY(350,-W.length/2*.55)+435),x:350,v:102,p:rad(1),thr:.61,gear:false,flaps:0,ground:false});if(!keepRadio||panelState.model!==SkyDeck.get(variant).name)panelState=SkyPanels.create(SkyDeck.get(variant),state.thr);else SkyPanels.setCommon(panelState,state.thr);SkyPanelUI.close();$('throttle').value=Math.round(state.thr*100);say(m==='takeoff'?'Naikkan THRUST ke 100%. Lepas landas setelah kecepatan cukup.':m==='landing'?'Sejajarkan pesawat dengan runway. Kecepatan dan tinggi memengaruhi penilaian.':'Jelajahi bandara dan pesisir. Ubah kamera, cuaca, atau kendali pesawat.',12);sync()}
 function syncThrust(){if(!state)return;SkyPanels.externalCommand(panelState,state.thr);const grip=$('thrust-levers');grip.style.setProperty('--thrust',state.thr);[...grip.children].forEach((n,i)=>{const e=panelState.engines[i];n.style.setProperty('--thrust',e?.power||0);n.classList.toggle('engine-off',!e?.on)})}
 function sync(){
  const s=state;
@@ -1604,9 +1657,9 @@ function sync(){
  $('brake').classList.toggle('on',s.brake);$('brake').textContent=s.brake?'REM ON':'REM';
  $('power').textContent=Math.round(s.thr*100)+'%';$('throttle').value=Math.round(s.thr*100);syncThrust();updateFCU();
 }
-function start(m,ap){setCameraDrawer(false);resetCamera();resetRoute();selectAircraft($('fleet-select').value);rebuildAirport(ap||R.byCode.get($('practice-airport').value));reset(m);if(m==='free')freeGeo=N.geo(layout,state.x,state.z);paused=false;started=true;if(WX)WX.locationChanged();$('overlay').hidden=true;$('pause').textContent='Jeda'}
+function start(m,ap){setCameraDrawer(false);resetCamera();resetRoute();selectAircraft($('fleet-select').value);rebuildAirport(ap||R.byCode.get($('practice-airport').value));reset(m);if(m==='free')freeGeo=N.geo(layout,state.x,state.z);paused=false;started=true;if(WX)WX.locationChanged();armScenario();$('overlay').hidden=true;$('pause').textContent='Jeda'}
 function togglePause(){if(!started)return;paused=!paused;if(paused)SkyAudio.silence();releasePilot();$('pause').textContent=paused?'Lanjut':'Jeda';say(paused?'Penerbangan dijeda.':'Lanjut terbang.',2)}
-function action(k){if(k==='gear')state.gear=!state.gear;else if(k==='flaps')state.flaps=(state.flaps+1)%3;else if(k==='assist')state.assist=!state.assist;else if(k==='brake')state.brake=!state.brake;else if(k==='spoiler')state.spoiler=(state.spoiler+1)%3;else if(k==='view'){view=(view+1)%4;cameraPointers.clear();cameraGesture=null;updateCameraUI();$('view').textContent='Kamera: '+['Kokpit','Belakang','Sayap','Bawah'][view];$('cockpit').style.display=view===0?'block':'none';$('crosshair').style.display=view===0?'block':'none'}sync()}
+function action(k){if(state?.done&&k!=='view')return;if(k==='gear')state.gear=!state.gear;else if(k==='flaps')state.flaps=(state.flaps+1)%3;else if(k==='assist')state.assist=!state.assist;else if(k==='brake')state.brake=!state.brake;else if(k==='spoiler')state.spoiler=(state.spoiler+1)%3;else if(k==='view'){view=(view+1)%4;cameraPointers.clear();cameraGesture=null;updateCameraUI();$('view').textContent='Kamera: '+['Kokpit','Belakang','Sayap','Bawah'][view];$('cockpit').style.display=view===0?'block':'none';$('crosshair').style.display=view===0?'block':'none'}sync()}
 // Analogue game controller and an optional simplified heading/altitude hold.
 const pilot={x:0,y:0,id:null,arrows:false};
 const active=k=>held.has(k)||keys.has(k);
@@ -1623,7 +1676,7 @@ function pilotAxes(){
  const roll=clamp(pilot.x+(active('right')?1:0)-(active('left')?1:0),-1,1);
  return {pitch,roll,yaw:(active('yawR')?1:0)-(active('yawL')?1:0)};
 }
-function apAvailable(){return !!state&&started&&!state.done&&!state.ground&&state.y>120&&!routeSession}
+function apAvailable(){return !!state&&started&&!state.done&&!state.ground&&state.y>120&&!routeSession&&incident.fault!=='control'}
 function updateFCU(){
  if(!state)return;const s=state,enabled=apAvailable();if(s.ap&&!enabled)s.ap=false;
  const autoRoute=routeSession?.phase==='cruise',auto=autoRoute||s.ap||s.assist;
@@ -1715,14 +1768,15 @@ function pilotInput(){
  });
 }
 function sim(dt){let s=state;if(!started||paused||s.done)return;
+ incidentTick(dt,s);
  if(active('more')){s.apSpeedHold=false;s.thr=SkyPanels.setCommon(panelState,clamp(s.thr+.30*dt,0,1))}if(active('less')){s.apSpeedHold=false;s.thr=SkyPanels.setCommon(panelState,clamp(s.thr-.30*dt,0,1))}
  if(s.ap&&s.apSpeedHold&&Number.isFinite(s.apSpeed)){s.thr=SkyPanels.setCommon(panelState,clamp(s.thr+(s.apSpeed-s.v)*dt*.006,0,1))}
  const availableThr=SkyPanels.motion(panelState,dt,s.thr);
  if(routeSession&&routeSession.phase==='cruise'){const a=pilotAxes();if(Math.max(Math.abs(a.pitch),Math.abs(a.roll),Math.abs(a.yaw))>.12)manualControl();else{cruiseSim(dt);return}}
- let {pitch,roll,yaw}=apControls(s,pilotAxes());
- const groundY=terrainY(s.x,s.z)+3.31; const onRunway=!freeSector&&!!runwayAt(s.x,s.z);
+ let {pitch,roll,yaw}=apControls(s,pilotAxes());if(incident.fault==='control'){pitch*=.50;roll*=.50;yaw*=.65}if(incident.cb&&!s.ground){pitch+=Math.sin(incident.time*6)*incident.shake*.27;roll+=Math.cos(incident.time*5)*incident.shake*.28}
+ const groundY=terrainY(s.x,s.z)+3.31; const currentRunway=!freeSector&&runwayAt(s.x,s.z),onRunway=!!currentRunway;if(s.ground&&currentRunway)incident.runway=currentRunway;
  if(s.ground){
-  s.v=clamp(s.v+(availableThr*3.6-.28-s.v*s.v*.00016-(s.brake?5.5:0)-s.spoiler*.8)*dt,0,95);s.h=wrap(s.h+clamp(roll+yaw,-1,1)*rad(17)*Math.min(1,s.v/15)*dt);s.r=mix(s.r,0,dt*6);s.p=mix(s.p,clamp(Math.max(0,pitch)*rad(9)+(s.assist&&s.v>78&&pitch===0?rad(9):0),0,rad(11)),dt*1.8);s.y=groundY;
+  s.v=clamp(s.v+(availableThr*3.6-.28-s.v*s.v*.00016-(s.brake?(incident.fault==='brake'?1.3:5.5):0)-s.spoiler*.8)*dt,0,95);s.h=wrap(s.h+clamp(roll+yaw,-1,1)*rad(17)*Math.min(1,s.v/15)*dt);s.r=mix(s.r,0,dt*6);s.p=mix(s.p,clamp(Math.max(0,pitch)*rad(9)+(s.assist&&s.v>78&&pitch===0?rad(9):0),0,rad(11)),dt*1.8);s.y=groundY;
   if(s.v>66-s.flaps*3&&s.p>rad(4)&&availableThr>.60&&s.gear&&!s.brake){s.ground=false;s.y+=.3;s.vs=2.2;say('Pesawat mengudara! Naikkan roda bila sudah stabil.',6)}
   if(!onRunway&&s.v>38){s.v*=Math.max(0,1-dt*.8);say('Keluar dari landasan. Kurangi daya dan arahkan kembali.',1)}
  }else{
@@ -1730,18 +1784,20 @@ function sim(dt){let s=state;if(!started||paused||s.done)return;
   s.p=clamp((pitch||s.ap)?s.p+pitch*rad(14)*dt:mix(s.p,pitchTrim+rad((s.trim||0)*3),dt*(s.assist?.8:.18)),rad(-20),rad(22));
   s.r=clamp((roll||s.ap)?s.r-roll*rad(36)*dt:mix(s.r,0,dt*(s.assist?1.9:1.0)),rad(-48),rad(48));s.h=wrap(s.h+(-Math.sin(s.r)*rad(13)+yaw*rad(7))*dt);
   const target=clamp(44+availableThr*98-s.flaps*5-(s.gear?7:0)-s.spoiler*12,42,143);s.v=mix(s.v,target,dt*.12);const stall=clamp((59-s.flaps*4-s.v)/14,0,1);
-  const vGoal=s.v*Math.sin(s.p)-stall*17+(availableThr-.45)*1.5-s.spoiler*.8;s.vs=mix(s.vs,vGoal,dt*1.15);integrateAltitude(s,dt);
+  const vGoal=s.v*Math.sin(s.p)-stall*17+(availableThr-.45)*1.5-s.spoiler*.8+(incident.cb?Math.sin(incident.time*4)*incident.shake*3:0);s.vs=mix(s.vs,vGoal,dt*1.15);integrateAltitude(s,dt);
   if(stall>.25)say('KECEPATAN RENDAH • tambah daya, turunkan hidung.',1);
   const landY=terrainY(s.x,s.z)+3.31;
-  if(s.y<=landY){const gentle=Math.abs(s.vs)<5.0&&Math.abs(s.r)<rad(14)&&s.v<94&&s.gear&&onRunway;
+  if(s.y<=landY){const result=SkyIncidents.contact({onRunway,speed:s.v,vertical:s.vs,bank:deg(s.r),gear:s.gear});const gentle=result==='safe';
    s.lastLanding=s.vs;s.y=landY;s.ground=true;apOff();s.vs=0;s.p=0;s.r=0;
    if(gentle){s.score=Math.max(0,Math.round(100-Math.abs(s.lastLanding)*7-Math.abs(s.x)*.7-Math.abs(Math.sin(s.h))*30));say('Mendarat! Skor '+s.score+'/100. Gunakan REM untuk berhenti.',10);s.stage=2}
-   else {s.thr=0;s.brake=true;s.v*=.35;sync();say('Pendaratan belum aman. Coba ulangi misi.',12);s.stage=3}
+   else {stopIncident(result,s);return}
   }
   if(mission==='takeoff'&&s.y>175&&s.stage===0){if(routeSession&&routeSession.phase==='departure'){beginCruise();return}s.stage=1;say('MISI BERHASIL • pesawat naik melewati 175 m. Lanjut terbang bebas!',10)}
  }
  const prevX=s.x,prevZ=s.z,movement=s.v*dt;s.x+=Math.sin(s.h)*movement;s.z-=Math.cos(s.h)*movement;if(!s.ground&&wxData){const wind=wxData.wind*.51444*(s.assist?.065:.30),a=rad(wxData.windDir+180-(W.heading||0));s.x+=Math.sin(a)*wind*dt;s.z-=Math.cos(a)*wind*dt;}
+ if(s.ground&&incident.runway){const crossed=SkyIncidents.excursion(incident.runway,s.x,s.z,s.v);if(crossed){stopIncident(crossed,s);return}}
  updateFreeGeo(s,prevX,prevZ);if(s.stage===2&&s.ground&&s.v<2){s.done=true;if(routeSession&&routeSession.phase==='arrival'){routeSession.phase='complete';routeSession.score=s.score;R.setFlight(routeSession);say('RUTE SELESAI • '+routeSession.from[0]+' → '+routeSession.to[0]+' • skor '+s.score+'/100.',999)}else say('MISI BERHASIL • skor '+s.score+'/100. Tekan LANJUT BEBAS untuk meneruskan.',999)}
+ if(s.stage===2&&s.done&&incident.log.length&&!incident.result){SkyIncidents.finish(incident,'recovered',s);incidentReport()}
  if(s.stage===3&&s.ground&&s.v<2){s.done=true;say('Misi selesai. Tekan ULANG untuk mencoba lagi.',999)}
  if(showMsg>0)showMsg-=dt;
 }
@@ -1914,7 +1970,7 @@ function updateAircraftLights(t,s,front){
   const x=s.x+front.x*reach,z=s.z+front.z*reach;p.node.position.set(x,terrainY(x,z)+.18,z);p.node.rotation.z=s.h;p.node.scale.setScalar(1+altitude/95);p.node.material.opacity=dark*(1-altitude/(limit+15))*(p.kind==='landing'?.78:.48);
  }
 }
-function refreshAlerts(t){const s=state,active=started&&!paused&&!s.done,automatic=!!s.ap||routeSession?.phase==='cruise';lastAlert=SkyAlerts.tick(alertMemory,{active,automatic,ground:s.ground,altitude:Math.max(0,s.y-terrainY(s.x,s.z)-3.31),speed:s.v,vs:s.vs,gear:s.gear,flaps:s.flaps,nearRunway:!freeSector&&!!runwayAt(s.x,s.z,180),stage:s.stage,systemFaults:SkyPanels.derived(panelState,s).alerts,offRoute:!s.ground&&!!routeGuide()?.offRoute},t);const box=$('flight-alert');box.hidden=!lastAlert.event;if(lastAlert.event){box.textContent=lastAlert.event.text;box.dataset.level=lastAlert.event.level}return lastAlert}
+function refreshAlerts(t){const s=state,ended=!!incident.result&&incident.result.kind!=='recovered',active=started&&!paused&&(!s.done||ended&&t-incidentAt<1200),automatic=!!s.ap||routeSession?.phase==='cruise';lastAlert=SkyAlerts.tick(alertMemory,{active,automatic,ground:s.ground,altitude:Math.max(0,s.y-terrainY(s.x,s.z)-3.31),speed:s.v,vs:s.vs,gear:s.gear,flaps:s.flaps,nearRunway:!freeSector&&!!runwayAt(s.x,s.z,180),stage:s.stage,incidentEnd:ended,cb:incident.cb,fault:!!incident.fault,systemFaults:SkyPanels.derived(panelState,s).alerts,offRoute:!s.ground&&!!routeGuide()?.offRoute},t);const box=$('flight-alert');box.hidden=!lastAlert.event;if(lastAlert.event){box.textContent=lastAlert.event.text;box.dataset.level=lastAlert.event.level}return lastAlert}
 function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU();syncThrust();SkyPanelUI.update(t)}const s=state,h=s.h,front=new T.Vector3(Math.sin(h),0,-Math.cos(h)),right=new T.Vector3(Math.cos(h),0,Math.sin(h));jet.position.set(s.x,s.y,s.z);jet.rotation.order='YXZ';jet.rotation.set(s.p,-h,s.r,'YXZ');jet.userData.wheels.visible=s.gear;
  // Exterior animation is cosmetic and follows the current simulation state.
  for(let i=0;i<jet.userData.fans.length;i++){const e=panelState.engines[i%panelState.n];jet.userData.fans[i].rotation.z=-(t*.003+(e?.on?e.power:0)*t*.025)%(Math.PI*2)}
@@ -1922,13 +1978,13 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU();syncThrust();SkyPanelUI.u
  for(const a of jet.userData.ailerons)a.part.rotation.x=clamp(s.r*a.side*.55,-.22,.22);
  updateAircraftLights(t,s,front);
  jet.visible=view!==0&&(!photoMode()||s.ground);if(jetShadow){const ground=terrainY(s.x,s.z),height=Math.max(0,s.y-ground-3.31);jetShadow.visible=view!==0&&!freeSector&&(!routeSession||routeSession.phase!=='cruise')&&height<190;jetShadow.position.set(s.x+Math.min(height*.19,35),ground+.25,s.z+Math.min(height*.24,35));jetShadow.rotation.z=-s.h;jetShadow.scale.setScalar(jet.userData.cameraDistance||1);jetShadow.material.opacity=clamp((.70-height*.0031)*(.35+.65*weatherSun),0,.75)}
- positionCamera(s,front,right);
+ positionCamera(s,front,right);renderIncident(t);
  sky.position.copy(camera.position);updateLocalWeather(t);updateSky(t);water.material.uniforms.time.value=t*.001;if(airportRoot?.userData.natural){const u=airportRoot.userData.natural.uniforms;u.uTerrainTime.value=t*.001;u.uWorldReady.value=cruiseTex?.image?1:0;u.uIndoReady.value=indoTex?.image?1:0;}updateAirportLife(t);
  localDownImage();updateCruiseMap();refreshAlerts(t);renderer.render(scene,camera);weatherFX(t);paintCockpit();routeHud(t);updateTrail(t);N.tick(t);SkyRadar.tick(t,navState());const speed=Math.round(s.v*1.94384),alt=Math.max(0,Math.round((s.y-3.31)*3.28)),hdg=String(Math.round(deg(trueH(h)))%360).padStart(3,'0');
- SkyAudio.update({alertPlay:lastAlert?.play,active:started&&!paused&&!s.done,thr:SkyPanels.effective(panelState),v:s.v,ground:s.ground,gear:s.gear,flaps:s.flaps,brake:s.brake,landing:s.lastLanding,done:s.done,automatic:!!s.ap||routeSession?.phase==='cruise',view,engines:jet.userData.engineCount,wind:wxData?.wind||0,cloud:skyArt.airInside||0,precip:(wxData?.precip||0)*skyArt.rainFactor,rain:skyArt.rainFactor>.01&&(wxData?.kind==='rain'||wxData?.kind==='storm'),storm:skyArt.rainFactor>.01&&wxData?.kind==='storm'});
+ SkyAudio.update({alertPlay:lastAlert?.play,active:started&&!paused&&(!s.done||!!incidentAt&&t-incidentAt<1200),thr:SkyPanels.effective(panelState),v:s.v,ground:s.ground,gear:s.gear,flaps:s.flaps,brake:s.brake,landing:s.lastLanding,done:s.done,automatic:!!s.ap||routeSession?.phase==='cruise',view,engines:jet.userData.engineCount,wind:wxData?.wind||0,cloud:skyArt.airInside||0,precip:(wxData?.precip||0)*skyArt.rainFactor,rain:skyArt.rainFactor>.01&&(wxData?.kind==='rain'||wxData?.kind==='storm'),storm:skyArt.rainFactor>.01&&wxData?.kind==='storm'});
  SkySystems.update({active:started&&!paused&&!s.done,mission,phase:routeSession?.phase,ground:s.ground,stage:s.stage});
  $('metric-speed').textContent=speed;$('metric-alt').textContent=alt.toLocaleString('id-ID');$('metric-hdg').textContent=hdg+'°';$('metric-vs').textContent=Math.round(s.vs*197).toLocaleString('id-ID');
- const inCloud=skyArt.airInside>.18;const status=$('flight-status');status.textContent=inCloud?'DALAM AWAN · SIM':s.ground?'DI DARAT':s.y>SIM_CEILING-125?'JELAJAH TINGGI · SIM':'MENGUDARA';status.classList.toggle('cloud',inCloud);
+ const inCloud=skyArt.airInside>.18;const status=$('flight-status');status.textContent=incident.result&&incident.result.kind!=='recovered'?'INSIDEN SIM':incident.cb?'TURBULENSI CB · SIM':incident.fault?'GANGGUAN '+SkyIncidents.labels[incident.fault].split(' ').slice(1).join(' ').toUpperCase()+' · SIM':inCloud?'DALAM AWAN · SIM':s.ground?'DI DARAT':s.y>SIM_CEILING-125?'JELAJAH TINGGI · SIM':'MENGUDARA';status.classList.toggle('cloud',inCloud);
  $('reset').textContent=s.done&&s.stage===2?'LANJUT BEBAS':'ULANG';
  $('message').dataset.passive=String(started&&!paused&&showMsg<=0);$('message').textContent=paused&&started?'Penerbangan dijeda.':showMsg>0?msg:(routeSession?(routeSession.phase==='cruise'?'Jelajah bumi • citra satelit / DEM':((routeSession.phase==='departure'?routeSession.from:routeSession.to)[0]+' • '+(routeSession.phase==='departure'?routeSession.from:routeSession.to)[1])):(s.ground?('RWY '+W.le+'/'+W.he+' • '+airport[0]+(W.actual?'':' (latihan)')):('Terbang bebas • '+airport[0])));$('power').textContent=Math.round(s.thr*100)+'%';$('throttle').value=Math.round(s.thr*100);syncThrust();
  const reliefSource=(freeSector||routeSession?.phase==='cruise')?(geoRelief?.source||'DEM offline kasar'):(terrainField?.source||'DEM tidak ada');
@@ -1936,7 +1992,7 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU();syncThrust();SkyPanelUI.u
  if(wxData)data.push((WX.mode==='live'?(WX.status==='offline'?'SIMULASI':WX.status==='loading'||WX.status==='cached'?'TERAKHIR':wxData.source==='METAR'?'METAR':'MODEL'):'MANUAL')+' · '+Math.round(wxData.wind)+' kt · VIS '+(wxData.vis/1000).toFixed(1)+' km');
  if(inCloud)data.push('VIS SIM '+(1.35/mix(skyArt.baseFog,Math.max(skyArt.baseFog,.0024),skyArt.airInside)/1000).toFixed(1)+' km');data.push(reliefSource);if(wxData&&skyArt.profile){const p=skyArt.profile;const ft=m=>Math.round(m*3.28084/100)*100+' ft';if(p.cb)data.push('CB SIM '+ft(p.cb.base)+'–'+ft(p.cb.top)+' • Ø ~'+(p.cb.diameter/1000).toFixed(1)+' km (EST)');if(p.rainTop!==null)data.push('BATAS HUJAN/SALJU SIM '+ft(p.rainTop)+' MSL (EST)')}
  const art=airportRoot?.userData.natural;if(!freeSector&&routeSession?.phase!=='cruise'&&art)data.push(art.detail||art.near||art.wide?'CITRA EOX 2024':'CITRA NASA / SIM');else{const p=navPosition();data.push(p&&(N.covers(cruiseAerial?.near,p.lat,p.lon,0)||N.covers(cruiseAerial?.wide,p.lat,p.lon,0))?'CITRA EOX 2024':'CITRA NASA / SIM')}
- $('flight-detail').textContent=data.join('\n');
+ if(incident.log.length)data.push('INSIDEN SIM: '+incident.log.slice(-3).map(e=>e.text).join(' · '));$('flight-detail').textContent=data.join('\n');
 }
 $('focus-toggle').addEventListener('click',()=>{const active=document.body.classList.toggle('focus-ui');$('focus-toggle').setAttribute('aria-pressed',String(active));$('focus-toggle').textContent=active?'HUD lengkap':'Fokus'});
 $('info-toggle').addEventListener('click',()=>{const d=$('flight-detail');d.hidden=!d.hidden;$('info-toggle').setAttribute('aria-expanded',String(!d.hidden))});
@@ -1945,7 +2001,8 @@ document.querySelectorAll('[data-mission]').forEach(b=>b.addEventListener('click
 document.querySelectorAll('[data-hold]').forEach(b=>{const k=b.dataset.hold;b.addEventListener('pointerdown',e=>{e.preventDefault();held.add(k);b.setPointerCapture(e.pointerId);b.classList.add('on')});for(const type of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(type,()=>{held.delete(k);b.classList.remove('on')})});
 for(const id of ['gear','flaps','assist','brake','spoiler','view'])$(id).addEventListener('click',()=>action(id));
 $('throttle').addEventListener('input',e=>{state.apSpeedHold=false;state.thr=SkyPanels.setCommon(panelState,Number(e.target.value)/100);$('power').textContent=e.target.value+'%';syncThrust()});
-$('pause').addEventListener('click',togglePause);$('reset').addEventListener('click',()=>{if(continueSuccessfulLanding())return;if(routeSession){const r=R.route(routeSession.from,routeSession.to);beginRoute(r)}else start(mission,airport)});
+$('incident-retry').addEventListener('click',()=>{$('incident-result').hidden=true;$('reset').click()});$('incident-home').addEventListener('click',()=>{$('incident-result').hidden=true;$('home').click()});$('incident-inspect').addEventListener('click',()=>{$('incident-result').hidden=true});
+ $('pause').addEventListener('click',togglePause);$('reset').addEventListener('click',()=>{if(continueSuccessfulLanding())return;if(routeSession){const r=R.route(routeSession.from,routeSession.to);beginRoute(r)}else start(mission,airport)});
 $('home').addEventListener('click',()=>{setCameraDrawer(false);SkyPanelUI.close();SkyRadar.toggle(false);paused=true;SkyAudio.silence();releasePilot();$('overlay').hidden=false;$('flight-extra').hidden=true;$('flight-panel-toggle').setAttribute('aria-expanded','false');$('resume').hidden=!started});$('resume').addEventListener('click',()=>{$('overlay').hidden=true;paused=false;$('pause').textContent='Jeda'});
 const km={ArrowUp:'up',ArrowDown:'down',ArrowLeft:'left',ArrowRight:'right',a:'yawL',d:'yawR',w:'more',s:'less'};
 window.addEventListener('keydown',e=>{if(SkyPanelUI.isOpen())return;let k=e.key.length===1?e.key.toLowerCase():e.key;if(km[k]){e.preventDefault();keys.add(km[k])}else if(!e.repeat){const a={g:'gear',f:'flaps',b:'brake',c:'view'}[k];if(a)action(a);else if(k==='Escape'){if(cameraDrawerOpen)setCameraDrawer(false);else if(!$('weather-panel').hidden)$('weather-close').click();else togglePause()}}});
