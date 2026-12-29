@@ -41,8 +41,8 @@ const SkyPanelUI=(()=>{
    const [n2,g2]=section('SYSTEM DISPLAY','Indikasi, bukan sistem fisik pesawat');g2.className='system-live';for(const [id,label] of [['elec','ELEC'],['generators','GEN'],['pumps','FUEL PUMP'],['hyd','HYD'],['packs','PACK'],['ice','ICE'],['fuel','FUEL %'],['temp','CABIN °C'],['cabinAltitude','CABIN FT'],['engines','ENGINE ON']]){const c=el('div','sys-reading');c.append(el('label','',label));const out=el('output','digital','—');out.dataset.derived=id;c.append(out);g2.append(c)}body.append(n2);
    body.append(actions('NAV / CAMERA','Akses data navigasi, radar serta kamera',[['radar-open','RADAR'],['nav-full','MAP ZOOM'],['focus-toggle','FOKUS'],['camera-reset','RESET VIEW'],['alarm-toggle','ALARM SUARA']]));
   } else {
-   body.append(actions('RADIO • ATC SIM','Percakapan fiktif, tidak terhubung radio ATC nyata',[['radio-enable','RADIO'],['radio-auto','AUTO RADIO'],['radio-ptt','PANGGIL ATC'],['radio-weather','CUACA'],['radio-repeat','ULANG PESAN']]));
-   const [n,g]=section('COM TRANSCRIPT','Riwayat percakapan saat ini');g.className='deck-transcript';g.id='deck-transcript';body.append(n);
+   body.append(actions('RADIO • ATC SIM','Percakapan fiktif, tidak terhubung radio ATC nyata',[['radio-enable','RADIO'],['radio-auto','AUTO RADIO'],['radio-ptt','PANGGIL ATC'],['radio-weather','CUACA'],['radio-traffic','TRAFIK'],['radio-repeat','ULANG PESAN']]));
+   const [n,g]=section('COM TRANSCRIPT','Waktu UTC • sumber cuaca pada setiap laporan');g.className='deck-transcript';g.id='deck-transcript';body.append(n);
   }
   built=model+':'+tab;body.scrollTop=0;update(performance.now(),true);
  }
@@ -55,7 +55,7 @@ const SkyPanelUI=(()=>{
   $('deck-open').addEventListener('click',()=>open('pedestal'));$('deck-ack').addEventListener('click',()=>{bridge.ack();update(performance.now(),true)});
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!root().hidden){e.stopImmediatePropagation();close()}},true)
  }
- function legacyState(id,d){const s=d.game,stat=d.radio;switch(id){case'gear':return s.gear?'DOWN':'UP';case'flaps':return String(s.flaps);case'spoiler':return ['RET','HALF','FULL'][s.spoiler];case'brake':return s.brake?'ON':'OFF';case'assist':return s.assist?'ON':'OFF';case'ap-toggle':return d.auto?'ON':'OFF';case'manual':return d.auto||s.assist?'LEPAS':'MANUAL';case'alarm-toggle':return d.alarm?'ON':'OFF';case'radio-enable':return stat.enabled?'ON':'OFF';case'radio-auto':return stat.auto?'ON':'OFF';case'radio-ptt':case'radio-weather':case'radio-repeat':return stat.running?'TX/RX':'READY';default:return 'READY'}}
+ function legacyState(id,d){const s=d.game,stat=d.radio;switch(id){case'gear':return s.gear?'DOWN':'UP';case'flaps':return String(s.flaps);case'spoiler':return ['RET','HALF','FULL'][s.spoiler];case'brake':return s.brake?'ON':'OFF';case'assist':return s.assist?'ON':'OFF';case'ap-toggle':return d.auto?'ON':'OFF';case'manual':return d.auto||s.assist?'LEPAS':'MANUAL';case'alarm-toggle':return d.alarm?'ON':'OFF';case'radio-enable':return stat.enabled?'ON':'OFF';case'radio-auto':return stat.auto?'ON':'OFF';case'radio-ptt':case'radio-weather':case'radio-traffic':case'radio-repeat':return stat.running?'TX/RX':stat.voiceStatus?.startsWith('TEKS')?'TEKS':'READY';default:return 'READY'}}
  function update(t,force=false){if(!bridge||root().hidden)return;if(!force&&t-lastAt<220)return;lastAt=t;const d=bridge.snapshot(),s=d.panel,g=d.game,p=d.profile,dv=SkyPanels.derived(s,g);if(built!==p.name+':'+tab){build();return}
   $('deck-status').textContent=(d.paused?'JEDA':'SIM BERJALAN')+' · '+dv.engines+'/'+s.n+' ENG · '+(dv.elec?'ELEC ON':'ELEC OFF');
   $('deck-alert').textContent=dv.alerts?'CAUTION '+dv.alerts:'SYSTEM NORMAL';$('deck-alert').classList.toggle('warning',dv.alerts>0&&s.ack!==dv.alerts);$('deck-ack').disabled=!dv.alerts||s.ack===dv.alerts; 
@@ -67,7 +67,7 @@ const SkyPanelUI=(()=>{
   const read={hdg:$('ap-hdg').textContent,alt:$('ap-alt').textContent,trim:$('trim-value').textContent,speed:Math.round((g.apConfigured?g.apSpeed:g.v)*1.94384),vs:Math.round((g.apVS||0)*197),actual:Math.round(g.v*1.94384)};
   for(const e of $('deck-content').querySelectorAll('[data-readout]'))e.textContent=read[e.dataset.readout];
   for(const e of $('deck-content').querySelectorAll('[data-derived]')){const v=dv[e.dataset.derived];e.textContent=typeof v==='boolean'?(v?'ON':'OFF'):Number.isFinite(v)?Math.round(v):String(v)}
-  const log=$('deck-transcript');if(log){const key=JSON.stringify(d.radio.heard);if(log.dataset.key!==key){log.dataset.key=key;log.replaceChildren();for(const line of d.radio.heard){const r=el('p','');r.append(el('b','',line.speaker+' · '),document.createTextNode(line.line));log.append(r)}if(!d.radio.heard.length)log.append(el('p','','Belum ada percakapan.'))}}
+  const log=$('deck-transcript');if(log){const key=JSON.stringify(d.radio.heard);if(log.dataset.key!==key){log.dataset.key=key;log.replaceChildren();for(const line of d.radio.heard){const r=el('p','');r.append(el('b','',line.speaker+' · '+(line.at||'')+' · '),document.createTextNode(line.line));log.append(r)}if(!d.radio.heard.length)log.append(el('p','','Belum ada percakapan.'))}}
  }
  return{init,open,close,update,isOpen:()=>!root().hidden};
 })();
