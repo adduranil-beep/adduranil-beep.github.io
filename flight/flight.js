@@ -143,8 +143,13 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
     if(indo&&brand?.logo){
      const u=side>0?indo.u:1-indo.u;
      c.save();c.translate(w*u,zY(indo.z));c.rotate(side>0?Math.PI/2:-Math.PI/2);c.scale(1,-1);
-     drawBrand(c,brand.bodyLogo||brand.logo,indo.w,indo.h);c.restore();
-     c.save();c.translate(w*(side>0?.12:.88),zY(-14.2));c.rotate(side>0?Math.PI/2:-Math.PI/2);c.scale(1,-1);c.fillStyle='#fff';c.fillRect(-14,-7,28,14);c.fillStyle='#d51b2a';c.fillRect(-14,-7,28,7);c.restore();
+     if(carrier.id==='iw'){
+      c.fillStyle='#d8202b';c.textAlign='center';c.textBaseline='middle';c.font='italic 900 168px Arial';c.fillText('WINGS',0,0,indo.w);
+     }else drawBrand(c,brand.bodyLogo||brand.logo,indo.w,indo.h);
+     c.restore();
+     if(carrier.id==='ga-atr'){c.save();c.translate(w*(side>0?.285:.715),zY(-7.8));c.rotate(side>0?Math.PI/2:-Math.PI/2);c.scale(1,-1);c.textAlign='center';c.fillStyle='#0989a6';c.font='italic bold 78px Arial';c.fillText('EXPLORE',0,0,510);c.restore()}
+
+     if(carrier.country==='Indonesia'){c.save();c.translate(w*(side>0?.12:.88),zY(-14.2));c.rotate(side>0?Math.PI/2:-Math.PI/2);c.scale(1,-1);c.fillStyle='#fff';c.fillRect(-14,-7,28,14);c.fillStyle='#d51b2a';c.fillRect(-14,-7,28,7);c.restore()}
     }
 
     for(let j=0;j<F.windows;j++){
@@ -196,8 +201,35 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
    c.strokeStyle='rgba(48,65,74,.3)';c.lineWidth=1;for(const y of [.18,.38,.61,.8]){c.strokeRect(w*.54,h*y,w*.19,h*.105)}
   });
   wingPaint.map=wingMap;wingPaint.color.setHex(0xffffff);wingPaint.roughness=.40;wingPaint.metalness=.16;wingPaint.envMap=reflectionSky;wingPaint.envMapIntensity=.48;
-  const finMap=tex(512,512,(c,w,h)=>{c.fillStyle='#'+color(trimColor).getHexString();c.fillRect(0,0,w,h);if(brand?.tail){c.drawImage(brand.tail,0,0,w,h);return}if(indo&&SkyIndoLivery.fin(c,w,h,carrier.id==='ga-atr'?'ga':carrier.id))return;for(const [a,b,col] of [[.12,.49,accent],[.26,.55,'#e6f1ed']]){c.fillStyle=col;c.beginPath();c.moveTo(0,h*a);c.bezierCurveTo(w*.26,h*(a+.06),w*.59,h*(b+.13),w,h*(b+.15));c.lineTo(w,h*(b+.06));c.bezierCurveTo(w*.55,h*(b+.02),w*.21,h*(a-.08),0,h*(a-.06));c.fill()}
-   c.strokeStyle='#b8d4d76b';c.lineWidth=1;c.beginPath();c.moveTo(w*.78,0);c.lineTo(w*.78,h);c.stroke()
+  const finMap=tex(512,512,(c,w,h)=>{
+   const id=carrier?.id,key=carrier?SkyAirlines.brandKey(id,variant):'sky',parent=id==='iw'?'jt':id==='jc'?'jl':null,tail=brand?.tail||(parent?brandImages.get(parent)?.tail:null);
+   c.fillStyle='#'+color(trimColor).getHexString();c.fillRect(0,0,w,h);
+   if(tail){c.drawImage(tail,0,0,w,h);return}
+   if(indo&&SkyIndoLivery.fin(c,w,h,id==='ga-atr'?'ga':id))return;
+   const mark=brand?.logo;
+   // Keep official reference artwork unwarped; use characteristic colors
+   // and a cropped emblem from the available wordmark where possible.
+   const profiles={
+    mh:['#f6f8fb',.72,0,1,1],nh:['#2058a3',0,0,1,1],qf:['#c81c2d',0,0,.27,1],ql:['#c81c2d',0,0,.27,1],
+    ek:['#f8fafb',0,0,1,1],ey:['#d6b98b',0,0,1,1],qr:['#f0f1f2',.68,0,1,1],
+    af:['#f8fafb',0,0,1,1],ba:['#24416d',.56,0,1,.65],dl:['#19355f',0,0,.22,1],
+    nz:['#252729',.79,0,1,1],pg:['#e5f0f7',0,0,.54,1],fy:['#fff7ec',0,0,.29,1],'6e':['#20328f',0,0,1,1]
+   };
+   const profile=profiles[key];
+   if(profile&&mark){
+    const [bg,x0,y0,x1,y1]=profile;c.fillStyle=bg;c.fillRect(0,0,w,h);
+    if(key==='ek'){
+     c.fillStyle='#d51f2f';c.fillRect(0,0,w*.21,h);
+     for(const [i,col] of [[0,'#14954a'],[1,'#f6f6f6'],[2,'#182329']]){c.fillStyle=col;c.beginPath();c.moveTo(w*.24,h*(i*.30));c.lineTo(w,h*(i*.30+.16));c.lineTo(w,h*(i*.30+.44));c.lineTo(w*.24,h*(i*.30+.29));c.closePath();c.fill()}
+     return
+    }
+    if(key==='af'){for(const [i,col] of [[0,'#183862'],[1,'#346da8'],[2,'#d82035']]){c.fillStyle=col;c.beginPath();c.moveTo(w*(.12+i*.23),h);c.lineTo(w*(.27+i*.23),0);c.lineTo(w*(.43+i*.23),0);c.lineTo(w*(.28+i*.23),h);c.closePath();c.fill()}return}
+    if(key==='ey'){for(let i=0;i<12;i++){const x=(i%3)*w/3,y=Math.floor(i/3)*h/4;c.fillStyle=['#c29d65','#bda27c','#ead7b3','#8a6e49'][i%4];c.beginPath();c.moveTo(x,y);c.lineTo(x+w/3,y+h/4);c.lineTo(x,y+h/4);c.fill()}return}
+    const sw=mark.naturalWidth*(x1-x0),sh=mark.naturalHeight*(y1-y0),f=Math.min(w*.79/sw,h*.67/sh);
+    c.save();if(['nz','nh','6e'].includes(key))c.filter='brightness(0) invert(1)';c.drawImage(mark,mark.naturalWidth*x0,mark.naturalHeight*y0,sw,sh,(w-sw*f)/2,(h-sh*f)/2,sw*f,sh*f);c.restore();return
+   }
+   if(mark){c.fillStyle='#f4f7fa';c.fillRect(0,0,w,h);c.save();c.translate(w/2,h/2);drawBrand(c,mark,w*.84,h*.64);c.restore();return}
+   for(const [a,b,col] of [[.12,.49,accent],[.26,.55,'#e6f1ed']]){c.fillStyle=col;c.beginPath();c.moveTo(0,h*a);c.bezierCurveTo(w*.26,h*(a+.06),w*.59,h*(b+.13),w,h*(b+.15));c.lineTo(w,h*(b+.06));c.bezierCurveTo(w*.55,h*(b+.02),w*.21,h*(a-.08),0,h*(a-.06));c.fill()}
   });
   const finPaint=new T.MeshStandardMaterial({map:finMap,roughness:.39,metalness:.12,envMap:reflectionSky,envMapIntensity:.45});const bladeMat=metal.clone();bladeMat.side=T.DoubleSide;
   const navL=new T.MeshBasicMaterial({color:0xff273e}),navR=new T.MeshBasicMaterial({color:0x31ec91}),beacon=new T.MeshBasicMaterial({color:0xff5c49}),whiteLight=new T.MeshBasicMaterial({color:0xf5f4dc});
@@ -248,7 +280,7 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
    for(let j=0;j<=n;j++){
     const theta=j/n*Math.PI*2,q=(1-Math.cos(theta))/2,shape=Math.sin(theta)*(.62+.38*(1-q));
     const h=th*shape*.5,zz=lead+chord*q,xx=vertical?h:span*side,yy=vertical?span:y+h;
-    pts.push(xx,yy,zz);uv.push(vertical&&mat===finPaint&&indo?.mirrorText&&j>n/2?1-q:q,vertical&&mat===finPaint&&(brand?.tail||indo)?(span-sections[0][0])/(sections[sections.length-1][0]-sections[0][0]):i/(sections.length-1));
+    pts.push(xx,yy,zz);uv.push(vertical&&mat===finPaint&&(indo?.mirrorText||(!indo&&!brand?.tail))&&j>n/2?1-q:q,vertical&&mat===finPaint&&(brand?.logo||indo)?(span-sections[0][0])/(sections[sections.length-1][0]-sections[0][0]):i/(sections.length-1));
    }
    if(i)for(let j=0;j<n;j++){const a=(i-1)*(n+1)+j,b=i*(n+1)+j;const flip=!vertical&&side===1;if(flip)idx.push(a,a+1,b,a+1,b+1,b);else idx.push(a,b,a+1,a+1,b,b+1)}
   }
