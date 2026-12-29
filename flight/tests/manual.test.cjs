@@ -10,7 +10,7 @@ function setup(route=false){
  let syncCalls=0,routeCleared=false,weatherCalls=0,cruiseCalls=0,msg='';
  const c={AP_CEILING:13900,state,routeSession,routePlan:route?{from:['CGK'],to:['DPS'],km:980}:null,started:true,paused:false,mission:route?'takeoff':'free',freeGeo:null,freeSector:false,
   SkyPanels,panelState:SkyPanels.create(SkyDeck.get("A320"),state.thr),SkySystems:{notify:()=>{}},R:{setFlight:r=>{assert.equal(r,null);routeCleared=true}},WX:{locationChanged:()=>weatherCalls++},$:()=>({hidden:false}),sync:()=>syncCalls++,say:t=>msg=t,
-  apAvailable:()=>true,apOff:()=>{state.ap=false},releasePilot:()=>{},updateFCU:()=>{},clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),wrap:x=>(x+Math.PI*2)%(Math.PI*2),rad:n=>n*Math.PI/180,Math,active:()=>false,pilotAxes:()=>({pitch:0,roll:0,yaw:0}),cruiseSim:()=>cruiseCalls++};
+  apAvailable:()=>true,apOff:()=>{state.ap=false},releasePilot:()=>{},updateFCU:()=>{},clamp:(x,a,b)=>Math.max(a,Math.min(b,x)),wrap:x=>(x+Math.PI*2)%(Math.PI*2),rad:n=>n*Math.PI/180,Math,incidentTick:()=>{},active:()=>false,pilotAxes:()=>({pitch:0,roll:0,yaw:0}),cruiseSim:()=>cruiseCalls++};
  vm.createContext(c);vm.runInContext(controls+simHead,c);
  return {c,metrics:()=>({syncCalls,routeCleared,weatherCalls,cruiseCalls,msg})};
 }
