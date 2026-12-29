@@ -996,7 +996,7 @@ function updateAirportLife(t,force=false){
 }
 // Sky and cloud positions are generated scenery, not observed cloud photographs.
 // Weather inputs remain the existing model/METAR measurements and manual choices.
-const skyArt={coverage:.15,storm:0,day:1,dusk:0,windX:0,windZ:0,driftX:0,driftZ:0,last:null,baseFog:.00006,effectiveBase:.00006,inside:0,airInside:0,vis:20000};
+const skyArt={coverage:.15,storm:0,day:1,dusk:0,windX:0,windZ:0,driftX:0,driftZ:0,last:null,baseFog:.00006,effectiveBase:.00006,inside:0,airInside:0,vis:20000,profile:null,datum:0,rainFactor:0};
 function cloudField(seed){
  const sample=(x,y,n)=>{const ix=Math.floor(x),iy=Math.floor(y),u=x-ix,v=y-iy,hash=(a,b)=>{a=((a%n)+n)%n;b=((b%n)+n)%n;let k=(Math.imul(a+seed,374761393)^Math.imul(b+seed,668265263))|0;k=Math.imul(k^(k>>>13),1274126177);return ((k^(k>>>16))>>>0)/4294967296},smooth=t=>t*t*(3-2*t);return mix(mix(hash(ix,iy),hash(ix+1,iy),smooth(u)),mix(hash(ix,iy+1),hash(ix+1,iy+1),smooth(u)),smooth(v))};
  return (x,y)=>sample(x*5,y*5,5)*.47+sample(x*11,y*11,11)*.29+sample(x*23,y*23,23)*.16+sample(x*47,y*47,47)*.08;
@@ -1022,10 +1022,10 @@ function buildSky(){
  const cloudMap=cloudDensityMap();
  const sm=new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{
   zenith:{value:color(0x397dbb)},horizon:{value:color(0xd5e6ed)},sunTint:{value:color(0xffe8af)},sunDir:{value:new T.Vector3(-.5,.45,-.7).normalize()},
-  cloudMap:{value:cloudMap},cloudCover:{value:.15},storm:{value:0},day:{value:1},dusk:{value:0},cloudShift:{value:new T.Vector2()},cloudDark:{value:color(0x8b9aa3)},cloudLight:{value:color(0xeef1ee)},cameraHeight:{value:0}
+  cloudMap:{value:cloudMap},cloudCover:{value:.15},storm:{value:0},day:{value:1},dusk:{value:0},cloudShift:{value:new T.Vector2()},cloudDark:{value:color(0x8b9aa3)},cloudLight:{value:color(0xeef1ee)},cameraHeight:{value:0},cloudTop:{value:4500}
  },vertexShader:'varying vec3 vWorld;void main(){vWorld=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:`
  varying vec3 vWorld;uniform vec3 zenith,horizon,sunTint,sunDir,cloudDark,cloudLight;
- uniform sampler2D cloudMap;uniform vec2 cloudShift;uniform float cloudCover,storm,day,dusk,cameraHeight;
+ uniform sampler2D cloudMap;uniform vec2 cloudShift;uniform float cloudCover,storm,day,dusk,cameraHeight,cloudTop;
  void main(){
   vec3 d=normalize(vWorld);float up=max(d.y,0.0),h=pow(up,.46),s=max(0.0,dot(d,normalize(sunDir)));
   float altitude=smoothstep(200.0,11000.0,cameraHeight);
@@ -1049,8 +1049,8 @@ function buildSky(){
   float low=smoothstep(.74-cloudCover*.47,.92-cloudCover*.52,n);
   float veil=smoothstep(.31,.68,cloudCover)*(.34+.36*n);
   // As rain cover approaches 100%, cloud base is gray, dense and broad.
-  float highCloud=1.0-smoothstep(1700.0,6600.0,cameraHeight);
-  float alpha=clamp((low*.72+veil)*smoothstep(-.05,.10,d.y)*(highCloud*.92+.08),0.0,.94);
+  float highCloud=1.0-smoothstep(cloudTop-400.0,cloudTop+800.0,cameraHeight);
+  float alpha=clamp((low*.72+veil)*smoothstep(-.05,.10,d.y)*highCloud,0.0,.94);
   vec3 cl=mix(cloudDark,cloudLight,clamp(n*1.18+pow(s,10.0)*.12,0.0,1.0));
   cl*=1.0-storm*.13;
   col=mix(col,cl,alpha);
@@ -1075,10 +1075,10 @@ function buildSky(){
 }
 function cloudVolumeMaterial(noise,index){
  return new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{
-  eye:{value:new T.Vector3()},inside:{value:0},shapeSeed:{value:index*.137},phase:{value:0},sunLocal:{value:new T.Vector3(-.5,.65,-.5)},noiseMap:{value:noise},cloudDark:{value:color(0x899eac)},cloudLight:{value:color(0xf4f5f3)},thickness:{value:1},fade:{value:1}
+  eye:{value:new T.Vector3()},inside:{value:0},shapeSeed:{value:index*.137},phase:{value:0},sunLocal:{value:new T.Vector3(-.5,.65,-.5)},noiseMap:{value:noise},cloudDark:{value:color(0x899eac)},cloudLight:{value:color(0xf4f5f3)},thickness:{value:1},fade:{value:1},convective:{value:0}
  },vertexShader:'varying vec3 localPos;void main(){localPos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:`
  varying vec3 localPos;uniform vec3 eye,sunLocal,cloudDark,cloudLight;
- uniform sampler2D noiseMap;uniform float inside,shapeSeed,phase,thickness,fade;
+ uniform sampler2D noiseMap;uniform float inside,shapeSeed,phase,thickness,fade,convective;
  float field(vec3 p){
   vec3 q=p;float n=texture2D(noiseMap,p.xz*.42+p.y*.19+vec2(shapeSeed,phase*.018)).r;
   float n2=texture2D(noiseMap,p.xy*.96+p.z*.33+vec2(.31+shapeSeed,phase*.026)).r;
@@ -1090,6 +1090,11 @@ function cloudVolumeMaterial(noise,index){
   float cap=1.0-length((q-vec3(.43,.01,.28))*vec3(2.6,2.2,2.7));
   float n3=texture2D(noiseMap,p.yz*1.7+p.x*.4+vec2(.67+shapeSeed,.15)).r;
   float f=max(max(max(base,first),max(top,small)),max(lobe,cap))+(n-.51)*.87+(n2-.5)*.34+(n3-.5)*.14;
+  // Tower and broad anvil are an illustrative convective cell in the model-derived vertical band.
+  float tower=1.0-length(vec3(p.x*2.2,(p.y+.08)*1.18,p.z*2.05));
+  float anvil=1.0-length(vec3(p.x*1.18,(p.y-.59)*4.9,p.z*1.30));
+  float cells=max(max(tower,anvil),f*.72)+(n-.5)*.43;
+  f=mix(f,cells,convective);
   return smoothstep(-.09,.40,f)*smoothstep(-.94,-.69,p.y)*(1.0-smoothstep(.84,1.0,max(max(abs(p.x),abs(p.y)),abs(p.z))));
  }
  void main(){
@@ -1123,7 +1128,7 @@ function cloudProximity(point,a){
  const x=(point.x-p.x)/k.x,y=(point.y-p.y)/k.y,z=(point.z-p.z)/k.z;
  const dist=(dx,dy,dz,rx,ry,rz)=>1-Math.hypot((x-dx)*rx,(y-dy)*ry,(z-dz)*rz);
  const f=Math.max(dist(0,-.20,0,1.14,1.72,1.15),dist(-.36,.14,.06,1.96,1.65,1.83),dist(.27,.24,-.08,1.85,1.63,1.78),dist(.06,.43,.23,2.25,2.10,2.18));
- const r=clamp((f+.12)/.48,0,1);return r*r*(3-2*r)*clamp((y+.94)/.25,0,1);
+ const cb=a.cb?Math.max(dist(0,-.08,0,2.2,1.18,2.05),dist(0,.59,0,1.18,4.9,1.30)):f;const r=clamp((Math.max(f,cb)+.12)/.48,0,1);return r*r*(3-2*r)*clamp((y+.94)/.25,0,1);
 }
 function setSkyWeather(d,daylight,dusk,amount,storm){
  const u=sky.material.uniforms,wet=storm?1:d.kind==='rain'?.65:0;skyArt.coverage=amount;skyArt.storm=wet;skyArt.day=daylight;skyArt.dusk=dusk;
@@ -1132,17 +1137,24 @@ function setSkyWeather(d,daylight,dusk,amount,storm){
  u.cloudDark.value.copy(new T.Color(0x8d9fab).lerp(new T.Color(0x39434f),wet).lerp(new T.Color(0x202e45),1-daylight));
  u.cloudLight.value.copy(new T.Color(0xf2f2ec).lerp(new T.Color(0xa1a6ad),wet).lerp(new T.Color(0xe8b28d),dusk*.42).lerp(new T.Color(0x465773),1-daylight));
  skyArt.vis=Math.max(120,Number(d.vis)||20000);
- // Cloud height is generated from the weather regime, not measured 3D cloud locations.
- clouds.forEach(s=>{const a=s.userData.skyArt,v=a.volume,lim=amount<.10?.035:.065+amount*.935;
-  a.active=a.gate<lim;s.visible=a.active;
+ // The pressure-layer forecast determines vertical bands. METAR bases are
+ // observations; cloud tops and cell diameters are only estimates.
+ const datum=freeSector||routeSession?.phase==='cruise'?0:airportDatum;
+ const profile=WX.resolveProfile(d,datum);skyArt.profile=profile;skyArt.datum=datum;
+ const bands=profile.layers.filter(l=>!l.cb),upper=Math.max(profile.ground,...profile.layers.map(l=>l.top),profile.cb?.top||0)-datum;
+ u.cloudTop.value=Math.max(100,upper);
+ clouds.forEach((s,i)=>{const a=s.userData.skyArt,v=a.volume,cb=profile.cb&&i%12===0;
+  const band=cb?profile.cb:bands.length?bands[Math.min(bands.length-1,Math.floor(a.layer*bands.length/3))]:null;
+  a.cb=!!cb;a.active=!!band&&(cb||a.gate<clamp(band.cover/100,.03,1));s.visible=a.active;
+  if(!band){v.visible=false;return}
+  const h=Math.max(80,band.top-band.base),w=cb?band.diameter:a.w*(1+band.cover*.002);
   s.material.opacity=clamp(.64+amount*.22-(a.layer===2?.14:0),.35,.90);
   s.material.color.copy(new T.Color(0xe8edf0).lerp(new T.Color(0x8c97a2),wet).lerp(new T.Color(0xf3c3a4),dusk*.32).lerp(new T.Color(0x526482),1-daylight));
-  const sw=1+amount*.22;s.scale.set(a.w*sw,a.h*(1+amount*.08),1);
-  s.position.y=Math.max(380,a.y*(1-amount*.11-wet*.26));v.position.y=s.position.y;
-  v.scale.set(s.scale.x*.5,s.scale.y*.5,a.depth*.5*sw);
-  const vu=v.material.uniforms;
+  s.scale.set(w,h,1);s.position.y=(band.base+band.top)*.5-datum;v.position.y=s.position.y;
+  v.scale.set(w*.5,h*.5,cb?w*.45:a.depth*.5);
+  const vu=v.material.uniforms;vu.convective.value=cb?1:0;
   vu.cloudDark.value.copy(u.cloudDark.value);vu.cloudLight.value.copy(u.cloudLight.value);
-  vu.sunLocal.value.copy(u.sunDir.value).divide(v.scale).normalize();vu.thickness.value=.72+amount*.52+wet*.55;
+  vu.sunLocal.value.copy(u.sunDir.value).divide(v.scale).normalize();vu.thickness.value=.72+amount*.52+wet*.55+(cb?.35:0);
  });
 
 }
@@ -1151,6 +1163,7 @@ function updateSky(t){
  st.driftX=(st.driftX+st.windX*dt)%26000;st.driftZ=(st.driftZ+st.windZ*dt)%26000;
  sky.material.uniforms.cloudShift.value.set(st.driftX/22000,st.driftZ/22000);
  sky.material.uniforms.cameraHeight.value=camera.position.y;
+ st.rainFactor=WX.rainAt(st.profile,Math.max(0,state?.y||0)+st.datum);
  const span=26000,wrapNear=(x,c)=>c+((x-c+span*.5)%span+span)%span-span*.5,photo=photoMode()&&!state?.ground;
  const near=[],air=state?new T.Vector3(state.x,state.y,state.z):camera.position;
  let camDensity=0,airDensity=0;
@@ -1173,7 +1186,7 @@ function updateSky(t){
  }
  const smooth=1-Math.exp(-dt*3.8);st.inside=mix(st.inside,photo?0:camDensity,smooth);st.airInside=mix(st.airInside,airDensity,smooth);
  if(scene.fog){
-  const a=clamp((camera.position.y-4500)/4000,0,1);st.effectiveBase=mix(st.baseFog,Math.min(st.baseFog,.000045),a*a*(3-2*a));
+  const top=st.profile?Math.max(st.profile.ground,...st.profile.layers.map(l=>l.top),st.profile.cb?.top||0)-st.datum:4500;const a=clamp((camera.position.y-top)/1600,0,1);st.effectiveBase=mix(st.baseFog,Math.min(st.baseFog,.000045),a*a*(3-2*a));
   scene.fog.density=mix(st.effectiveBase,Math.max(st.effectiveBase,.0024),photo?0:st.inside);
   scene.fog.color.copy(sky.material.uniforms.horizon.value).lerp(new T.Color(0xb6cce1),a*st.day*.68).lerp(sky.material.uniforms.cloudLight.value,photo?0:st.inside*.75);
  }
@@ -1570,12 +1583,12 @@ function weatherFX(t){
   for(let i=0;i<5;i++){const xx=((i*.381+sec*.37+2)%1)*w,yy=(.12+(i*.277+sec*.06)% .71)*h,rr=Math.max(w,h)*(.29+i*.045),g=ctx.createRadialGradient(xx,yy,0,xx,yy,rr);
    g.addColorStop(0,'rgba('+base+','+(q*.105)+')');g.addColorStop(1,'rgba('+base+',0)');ctx.fillStyle=g;ctx.fillRect(0,0,w,h)}
  }
- if(!wxData)return;const d=wxData,kind=d.kind,storm=kind==='storm',rain=kind==='rain'||storm,snow=kind==='snow';const sec=t*.001;
+ if(!wxData)return;const d=wxData,kind=d.kind,storm=kind==='storm',wet=skyArt.rainFactor,rain=(kind==='rain'||storm)&&wet>.01,snow=kind==='snow'&&wet>.01;const sec=t*.001;
  if(weatherSun<.17&&!rain&&!snow&&d.cloud<70){ctx.fillStyle='rgba(195,222,252,.65)';for(let i=0;i<52;i++){const x=((i*928.17)%w),y=((i*342.83)%(h*.32));if(i%3===0)ctx.fillRect(x,y,1.5,1.5);else ctx.fillRect(x,y,.8,.8)}}
  if(!rain&&!snow)return;
- const force=clamp(.5+Math.max(d.precip,d.snow)*.55,.4,1.5),count=Math.round((rain?95:65)*force),wind=clamp(d.wind/30,0,1),drift=Math.sin(rad(d.windDir)-state.h)*wind*18;
+ const force=clamp(.5+Math.max(d.precip,d.snow)*.55,.4,1.5),count=Math.round((rain?95:65)*force*wet),wind=clamp(d.wind/30,0,1),drift=Math.sin(rad(d.windDir)-state.h)*wind*18;
  if(rain){ctx.strokeStyle='rgba(206,225,240,'+(weatherSun>.3?.34:.2)+')';ctx.lineWidth=1;ctx.beginPath();for(let i=0;i<count;i++){const speed=350+(i%7)*53,x=((i*131.791+sec*drift*10)%w+w)%w,y=((i*91.31+sec*speed)%h+h)%h;ctx.moveTo(x,y);ctx.lineTo(x-drift*.55,y+11+(i%4)*5)}ctx.stroke();
- if(view===0){const yMax=h*.54;ctx.save();ctx.beginPath();ctx.rect(w*.12,0,w*.76,yMax);ctx.clip();for(let i=0;i<38;i++){const x=w*.14+((i*73.91+sec*drift*.5)%Math.max(1,w*.72)+w*.72)%(w*.72),y=(i*51.93+sec*(12+i%8))%yMax,r=.9+i%4*.58;ctx.fillStyle='rgba(180,205,222,.22)';ctx.beginPath();ctx.ellipse(x,y,r,r*1.8,0,0,2*Math.PI);ctx.fill();ctx.strokeStyle='rgba(224,243,254,.35)';ctx.beginPath();ctx.moveTo(x-r*.5,y-r);ctx.lineTo(x-r*.6,y+r*.3);ctx.stroke()}const phase=(Math.sin(sec*(panelState.wiper==='HIGH'?6:panelState.wiper==='LOW'?2:3.5))+1)/2,anchorX=w*.24,anchorY=yMax+1,a=rad(212+phase*102),length=Math.min(w*.29,yMax*.82);if(panelState.wiper!=='OFF'){ctx.lineWidth=3;ctx.strokeStyle='rgba(25,35,43,.74)';ctx.beginPath();ctx.moveTo(anchorX,anchorY);ctx.lineTo(anchorX+Math.cos(a)*length,anchorY+Math.sin(a)*length);ctx.stroke()}ctx.restore()}
+ if(view===0&&wet>.12){const yMax=h*.54;ctx.save();ctx.beginPath();ctx.rect(w*.12,0,w*.76,yMax);ctx.clip();for(let i=0;i<Math.round(38*wet);i++){const x=w*.14+((i*73.91+sec*drift*.5)%Math.max(1,w*.72)+w*.72)%(w*.72),y=(i*51.93+sec*(12+i%8))%yMax,r=.9+i%4*.58;ctx.fillStyle='rgba(180,205,222,.22)';ctx.beginPath();ctx.ellipse(x,y,r,r*1.8,0,0,2*Math.PI);ctx.fill();ctx.strokeStyle='rgba(224,243,254,.35)';ctx.beginPath();ctx.moveTo(x-r*.5,y-r);ctx.lineTo(x-r*.6,y+r*.3);ctx.stroke()}const phase=(Math.sin(sec*(panelState.wiper==='HIGH'?6:panelState.wiper==='LOW'?2:3.5))+1)/2,anchorX=w*.24,anchorY=yMax+1,a=rad(212+phase*102),length=Math.min(w*.29,yMax*.82);if(panelState.wiper!=='OFF'){ctx.lineWidth=3;ctx.strokeStyle='rgba(25,35,43,.74)';ctx.beginPath();ctx.moveTo(anchorX,anchorY);ctx.lineTo(anchorX+Math.cos(a)*length,anchorY+Math.sin(a)*length);ctx.stroke()}ctx.restore()}
  }else{ctx.fillStyle='rgba(235,247,255,.64)';for(let i=0;i<count;i++){const x=((i*103.61+sec*(drift*2+8)*Math.sin(i))%w+w)%w,y=(i*59.37+sec*(35+i%5*9))%h,r=1+i%4*.48;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill()}}
  if(storm&&Math.sin(sec*.74)>.997){ctx.fillStyle='rgba(223,236,255,.22)';ctx.fillRect(0,0,w,h)}
 }
@@ -1912,7 +1925,7 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU();syncThrust();SkyPanelUI.u
  positionCamera(s,front,right);
  sky.position.copy(camera.position);updateLocalWeather(t);updateSky(t);water.material.uniforms.time.value=t*.001;if(airportRoot?.userData.natural){const u=airportRoot.userData.natural.uniforms;u.uTerrainTime.value=t*.001;u.uWorldReady.value=cruiseTex?.image?1:0;u.uIndoReady.value=indoTex?.image?1:0;}updateAirportLife(t);
  localDownImage();updateCruiseMap();refreshAlerts(t);renderer.render(scene,camera);weatherFX(t);paintCockpit();routeHud(t);updateTrail(t);N.tick(t);SkyRadar.tick(t,navState());const speed=Math.round(s.v*1.94384),alt=Math.max(0,Math.round((s.y-3.31)*3.28)),hdg=String(Math.round(deg(trueH(h)))%360).padStart(3,'0');
- SkyAudio.update({alertPlay:lastAlert?.play,active:started&&!paused&&!s.done,thr:SkyPanels.effective(panelState),v:s.v,ground:s.ground,gear:s.gear,flaps:s.flaps,brake:s.brake,landing:s.lastLanding,done:s.done,automatic:!!s.ap||routeSession?.phase==='cruise',view,engines:jet.userData.engineCount,wind:wxData?.wind||0,cloud:skyArt.airInside||0,precip:wxData?.precip||0,rain:wxData?.kind==='rain'||wxData?.kind==='storm',storm:wxData?.kind==='storm'});
+ SkyAudio.update({alertPlay:lastAlert?.play,active:started&&!paused&&!s.done,thr:SkyPanels.effective(panelState),v:s.v,ground:s.ground,gear:s.gear,flaps:s.flaps,brake:s.brake,landing:s.lastLanding,done:s.done,automatic:!!s.ap||routeSession?.phase==='cruise',view,engines:jet.userData.engineCount,wind:wxData?.wind||0,cloud:skyArt.airInside||0,precip:(wxData?.precip||0)*skyArt.rainFactor,rain:skyArt.rainFactor>.01&&(wxData?.kind==='rain'||wxData?.kind==='storm'),storm:skyArt.rainFactor>.01&&wxData?.kind==='storm'});
  SkySystems.update({active:started&&!paused&&!s.done,mission,phase:routeSession?.phase,ground:s.ground,stage:s.stage});
  $('metric-speed').textContent=speed;$('metric-alt').textContent=alt.toLocaleString('id-ID');$('metric-hdg').textContent=hdg+'°';$('metric-vs').textContent=Math.round(s.vs*197).toLocaleString('id-ID');
  const inCloud=skyArt.airInside>.18;const status=$('flight-status');status.textContent=inCloud?'DALAM AWAN · SIM':s.ground?'DI DARAT':s.y>SIM_CEILING-125?'JELAJAH TINGGI · SIM':'MENGUDARA';status.classList.toggle('cloud',inCloud);
@@ -1921,7 +1934,7 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU();syncThrust();SkyPanelUI.u
  const reliefSource=(freeSector||routeSession?.phase==='cruise')?(geoRelief?.source||'DEM offline kasar'):(terrainField?.source||'DEM tidak ada');
  const data=[SkyAirlines.nameFor(operator,variant)+' • '+SkyAirlines.names[variant]+' (SIM)'];if(airportLife&&!freeSector&&(!routeSession||routeSession.phase!=='cruise'))data.push('TRAFIK SIM');
  if(wxData)data.push((WX.mode==='live'?(WX.status==='offline'?'SIMULASI':WX.status==='loading'||WX.status==='cached'?'TERAKHIR':wxData.source==='METAR'?'METAR':'MODEL'):'MANUAL')+' · '+Math.round(wxData.wind)+' kt · VIS '+(wxData.vis/1000).toFixed(1)+' km');
- if(inCloud)data.push('VIS SIM '+(1.35/mix(skyArt.baseFog,Math.max(skyArt.baseFog,.0024),skyArt.airInside)/1000).toFixed(1)+' km');data.push(reliefSource);
+ if(inCloud)data.push('VIS SIM '+(1.35/mix(skyArt.baseFog,Math.max(skyArt.baseFog,.0024),skyArt.airInside)/1000).toFixed(1)+' km');data.push(reliefSource);if(wxData&&skyArt.profile){const p=skyArt.profile;const ft=m=>Math.round(m*3.28084/100)*100+' ft';if(p.cb)data.push('CB SIM '+ft(p.cb.base)+'–'+ft(p.cb.top)+' • Ø ~'+(p.cb.diameter/1000).toFixed(1)+' km (EST)');if(p.rainTop!==null)data.push('BATAS HUJAN/SALJU SIM '+ft(p.rainTop)+' MSL (EST)')}
  const art=airportRoot?.userData.natural;if(!freeSector&&routeSession?.phase!=='cruise'&&art)data.push(art.detail||art.near||art.wide?'CITRA EOX 2024':'CITRA NASA / SIM');else{const p=navPosition();data.push(p&&(N.covers(cruiseAerial?.near,p.lat,p.lon,0)||N.covers(cruiseAerial?.wide,p.lat,p.lon,0))?'CITRA EOX 2024':'CITRA NASA / SIM')}
  $('flight-detail').textContent=data.join('\n');
 }

@@ -4,6 +4,8 @@
 (() => {
  const $=id=>document.getElementById(id), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const FIELDS='temperature_2m,is_day,weather_code,cloud_cover,precipitation,rain,showers,snowfall,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility';
+ const LEVELS=[1000,975,925,850,700,600,500,400,300,250,200,150,100];
+ const HOURLY=['cape','freezing_level_height',...LEVELS.flatMap(p=>['cloud_cover_'+p+'hPa','geopotential_height_'+p+'hPa'])].join(',');
  const NATIVE=location.hostname==='appassets.androidplatform.net';
  const CACHE=new Map(),METARS=new Map();
  const MOVE_KM=15,MIN_MS=12000,REFRESH_MS=300000;let callbacks=null,mode='live',current=null,sampleLoc=null,status='offline',requestId=0,controller=null,lastReq=-Infinity,lastLoc=null,pending=false,refreshTimer=0,backoffUntil=0,metarNext=0;
@@ -35,11 +37,74 @@
  }
  function precipitationKind(code){return code>=95?'storm':(code>=71&&code<=77||code===85||code===86)?'snow':(code>=51&&code<=67||code>=80&&code<=82)?'rain':'none'}
  function normalized(loc){if(!loc||!Number.isFinite(loc.lat)||!Number.isFinite(loc.lon)||Math.abs(loc.lat)>90||Math.abs(loc.lon)>180)return null;return {lat:Math.round(loc.lat*100)/100,lon:Math.round(loc.lon*100)/100,label:String(loc.label||'Lokasi rute').slice(0,80),icao:/^[A-Z]{4}$/.test(loc.icao||'')?loc.icao:'',key:loc.key||loc.label||'area',station:loc.station||null}}
+ // Gridded forecast columns, not a measured cloud radar volume. Heights are MSL.
+ function verticalData(payload,at){
+  const h=payload?.hourly;if(!Array.isArray(h?.time)||!h.time.length)return null;
+  let i=-1,gap=Infinity;h.time.forEach((t,j)=>{const d=Math.abs(t*1000-at);if(Number.isFinite(t)&&d<gap){i=j;gap=d}});
+  if(i<0||gap>90*60000)return null;
+  const ground=clamp(num(payload.elevation,0),-500,6000),rows=[];
+  for(const p of LEVELS){const z=h['geopotential_height_'+p+'hPa']?.[i],c=h['cloud_cover_'+p+'hPa']?.[i];if(Number.isFinite(z)&&Number.isFinite(c)&&z>=ground-50&&z<=22000)rows.push({z,c:clamp(c,0,100)})}
+  rows.sort((a,b)=>a.z-b.z);if(rows.length<3)return null;
+  const threshold=25,layers=[];let band=null;
+  function edge(a,b){return a.z+(b.z-a.z)*clamp((threshold-a.c)/(b.c-a.c||1),0,1)}
+  rows.forEach((r,j)=>{const prev=rows[j-1];if(r.c>=threshold){if(!band)band={base:Math.max(ground,prev?edge(prev,r):r.z-150),top:r.z,cover:r.c};band.top=r.z;band.cover=Math.max(band.cover,r.c)}
+   else if(band){band.top=edge(prev,r);layers.push(band);band=null}});
+  if(band){band.top=Math.max(band.base+100,band.top);band.open=true;layers.push(band)}
+  return {source:'MODEL',time:h.time[i]*1000,ground,layers:layers.map(l=>({...l,top:Math.max(l.base+80,l.top)})),cape:Number.isFinite(h.cape?.[i])?Math.max(0,h.cape[i]):null,freezing:Number.isFinite(h.freezing_level_height?.[i])?h.freezing_level_height[i]:null};
+ }
+ function observedLayers(m){
+  const cover={FEW:20,SCT:45,BKN:78,OVC:100};const out=[];
+  for(const c of Array.isArray(m.clouds)?m.clouds:[]){if(Number.isFinite(c.base)&&c.base>=0&&cover[c.cover])out.push({agl:c.base*.3048,cover:cover[c.cover],cb:/CB/.test(String(c.type||''))})}
+  // Some JSON responses omit cloud type; the METAR raw observation can include CB.
+  const raw=String(m.rawOb||'');for(const q of raw.matchAll(/\b(FEW|SCT|BKN|OVC)(\d{3})(CB|TCU)?\b/g)){
+   const agl=Number(q[2])*100*.3048,c=out.find(x=>Math.abs(x.agl-agl)<1);if(c)c.cb||=q[3]==='CB';else out.push({agl,cover:cover[q[1]],cb:q[3]==='CB'})}
+  return out.sort((a,b)=>a.agl-b.agl)
+ }
+ function resolveProfile(d,datum=0){
+  const v=d.vertical,ground=v?.ground??datum,model=!!v,wet=['rain','storm','snow'].includes(d.kind);
+  let layers=(v?.layers||[]).map(l=>({...l,source:'MODEL'}));
+  // Reported cloud bases are AGL; convert using the actual game airport datum,
+  // never treat an observed base as an observed cloud top.
+  for(const o of d.observed||[]){const base=(Number.isFinite(d.stationElevation)?d.stationElevation:datum)+o.agl;let match=layers.find(l=>base>=l.base-650&&base<=l.top+250);
+   if(match){match.base=base;match.top=Math.max(match.top,base+80);match.cover=Math.max(match.cover,o.cover);match.source='METAR BASE + MODEL';match.cb||=o.cb}
+   else layers.push({base,top:base+Math.max(200,Math.min(1100,o.cover*10)),cover:o.cover,cb:o.cb,source:'METAR BASE + EST'})}
+  // Unsupported/sparse columns retain clearly labelled illustrative clouds.
+  if(!layers.length&&(d.cloud>5||wet)){
+   if(wet)layers.push({base:ground+450,top:ground+Math.min(4500,900+Math.max(0,d.cloud)*26),cover:Math.max(55,d.cloud),source:'EST'});
+   else if(!model)layers.push({base:ground+900,top:ground+1800,cover:d.cloud,source:'EST'});
+  }
+  layers.sort((a,b)=>a.base-b.base);
+  const convective=d.kind==='storm'||layers.some(l=>l.cb);
+  let cb=null;
+  if(convective){
+   const seed=layers.find(l=>l.cb)||layers[0],base=seed?.base??ground+750;
+   // CAPE does not measure cloud diameter. It only drives an illustrative cell
+   // size; top uses a deep model column when available, otherwise an estimate.
+   const deep=layers.find(l=>l.top-l.base>=4500&&l.base<=base+1200);
+   const top=deep?Math.max(base+1000,deep.top):Math.min(18500,Math.max(base+5000,ground+10000+clamp(num(v?.cape,600),0,3500)*1.4));
+   cb={base,top,diameter:clamp((top-base)*.72+Math.sqrt(Math.max(0,num(v?.cape,600)))*48,2500,15000),cover:seed?.cover??65,source:deep?'MODEL + EST UKURAN':'EST',open:!!deep?.open};
+   if(seed)seed.cb=true;
+  }
+  let rainTop=null;
+  if(wet){const cloudTop=(d.kind==='storm'&&cb?cb.top:layers[0]?.top)??ground+2200;
+   // Freezing height is NOT a measured precipitation top. Below this visual
+   // limit use liquid rain; above it no liquid-rain streaks. Snow is separate.
+   rainTop=Math.max(ground,Math.min(cloudTop,d.kind==='snow'?cloudTop:Number.isFinite(v?.freezing)?v.freezing+200:ground+3500));
+  }
+  return {ground,layers,cb,rainTop,source:model?'MODEL':'EST',time:v?.time??null,freezing:v?.freezing??null}
+ }
+ function rainAt(profile,z){return Number.isFinite(profile?.rainTop)&&Number.isFinite(z)?clamp((profile.rainTop-z)/180,0,1):0}
+ function profileText(d,datum=0){
+  const p=resolveProfile(d,datum),ft=m=>Math.round(m*3.28084/100)*100+' ft';
+  const range=l=>ft(l.base)+'–'+(l.open?'≥':'')+ft(l.top);
+  const text=p.layers.slice(0,3).map(l=>range(l)+' ('+l.source+')');
+  return (text.length?'Awan MSL '+text.join(' · '):'Lapisan awan: belum terukur')+(p.cb?' • CB '+range(p.cb)+' · lebar ~'+(p.cb.diameter/1000).toFixed(1)+' km (EST)':'')+(p.rainTop!==null?' • '+(d.kind==='snow'?'Salju':'Hujan cair')+' ≤ '+ft(p.rainTop)+' (EST)':'')+' • '+(p.time?new Date(p.time).toISOString().slice(11,16)+' UTC model':'profil ilustratif')
+ }
  function modelData(payload,now=Date.now()){
   const d=payload&&payload.current;if(!d||!Number.isFinite(d.time)||!Number.isFinite(d.weather_code))throw Error('Data cuaca tidak lengkap');
   const age=now-d.time*1000;if(age< -15*60000||age>45*60000)throw Error('Data model kedaluwarsa');
   const code=clamp(Math.round(d.weather_code),0,99),kind=precipitationKind(code);
-  return {source:'model',time:d.time*1000,modelTime:d.time*1000,timezone:payload.timezone||'UTC',offset:num(payload.utc_offset_seconds),code,kind,cloud:clamp(num(d.cloud_cover,0),0,100),temp:Number.isFinite(d.temperature_2m)?d.temperature_2m:null,precip:Math.max(0,num(d.precipitation)),snow:Math.max(0,num(d.snowfall)),wind:clamp(num(d.wind_speed_10m),0,160),windDir:((num(d.wind_direction_10m)%360)+360)%360,gust:clamp(num(d.wind_gusts_10m,num(d.wind_speed_10m)),0,200),vis:clamp(num(d.visibility,15000),80,80000),day:d.is_day===1};
+  return {source:'model',vertical:verticalData(payload,d.time*1000),time:d.time*1000,modelTime:d.time*1000,timezone:payload.timezone||'UTC',offset:num(payload.utc_offset_seconds),code,kind,cloud:clamp(num(d.cloud_cover,0),0,100),temp:Number.isFinite(d.temperature_2m)?d.temperature_2m:null,precip:Math.max(0,num(d.precipitation)),snow:Math.max(0,num(d.snowfall)),wind:clamp(num(d.wind_speed_10m),0,160),windDir:((num(d.wind_direction_10m)%360)+360)%360,gust:clamp(num(d.wind_gusts_10m,num(d.wind_speed_10m)),0,200),vis:clamp(num(d.visibility,15000),80,80000),day:d.is_day===1};
  }
  function metarData(payload,loc,base,now=Date.now()){
   if(!Array.isArray(payload)||!loc.icao)return null;
@@ -54,9 +119,9 @@
   let vis=Number.isFinite(visNum)?visNum*1609.344:(base?base.vis:15000);
   if(typeof m.rawOb==='string'&&(/\bCAVOK\b|\b9999\b/.test(m.rawOb)))vis=Math.max(10000,vis);
   const wind=clamp(num(m.wspd,base?base.wind:0),0,160);
-  return {source:'METAR',icao:loc.icao,time:m.obsTime*1000,modelTime:base?base.modelTime:null,timezone:base?base.timezone:'UTC',offset:base?base.offset:0,code,kind,cloud,vis:clamp(vis,80,80000),temp:Number.isFinite(m.temp)?m.temp:base?base.temp:null,wind,windDir:typeof m.wdir==='number'?((m.wdir%360)+360)%360:base?base.windDir:0,gust:clamp(num(m.wgst,wind),0,200),precip:kind==='rain'||kind==='storm'?Math.max(.05,base?base.precip:0):0,snow:kind==='snow'?Math.max(.1,base?base.snow:0):0,day:base?base.day:sunPos(loc.lat,loc.lon,now).elevation>0};
+  return {source:'METAR',vertical:base?.vertical||null,observed:observedLayers(m),stationElevation:Number.isFinite(m.elev)?m.elev:null,icao:loc.icao,time:m.obsTime*1000,modelTime:base?base.modelTime:null,timezone:base?base.timezone:'UTC',offset:base?base.offset:0,code,kind,cloud,vis:clamp(vis,80,80000),temp:Number.isFinite(m.temp)?m.temp:base?base.temp:null,wind,windDir:typeof m.wdir==='number'?((m.wdir%360)+360)%360:base?base.windDir:0,gust:clamp(num(m.wgst,wind),0,200),precip:kind==='rain'||kind==='storm'?Math.max(.05,base?base.precip:0):0,snow:kind==='snow'?Math.max(.1,base?base.snow:0):0,day:base?base.day:sunPos(loc.lat,loc.lon,now).elevation>0};
  }
- function makeUrl(loc){const lat=loc.lat.toFixed(2),lon=loc.lon.toFixed(2);if(NATIVE)return '/flight/weather-live?lat='+lat+'&lon='+lon;const u=new URL('https://api.open-meteo.com/v1/forecast');for(const [k,v] of Object.entries({latitude:lat,longitude:lon,current:FIELDS,wind_speed_unit:'kn',timezone:'auto',timeformat:'unixtime',forecast_days:'1'}))u.searchParams.set(k,v);return u.href}
+ function makeUrl(loc){const lat=loc.lat.toFixed(2),lon=loc.lon.toFixed(2);if(NATIVE)return '/flight/weather-live?lat='+lat+'&lon='+lon;const u=new URL('https://api.open-meteo.com/v1/forecast');for(const [k,v] of Object.entries({latitude:lat,longitude:lon,current:FIELDS,hourly:HOURLY,wind_speed_unit:'kn',timezone:'auto',timeformat:'unixtime',forecast_days:'1'}))u.searchParams.set(k,v);return u.href}
  const cacheKey=l=>l.key+':'+l.lat.toFixed(1)+','+l.lon.toFixed(1);
  const fresh=(d,now=Date.now())=>!!d&&now-d.time<(d.source==='METAR'?90:45)*60000&&now>=d.time-15*60000;
  const coord=l=>l.lat.toFixed(2)+'°, '+l.lon.toFixed(2)+'°';
@@ -65,11 +130,12 @@
    const actual=normalized(callbacks?.location())||loc;L.textContent=actual?actual.label:'Lokasi latihan';
    $('weather-position').textContent=actual?'Posisi pesawat SIM: '+coord(actual):'';
    document.querySelectorAll('[data-weather]').forEach(b=>{const sel=b.dataset.weather===mode;b.classList.toggle('on',sel);b.setAttribute('aria-pressed',String(sel))});$('weather-live').setAttribute('aria-pressed',String(mode==='live'));
-   if(!d){$('weather').textContent='Cuaca: '+(st==='loading'?'memuat…':'offline');S.textContent=st==='loading'?'Mengambil kondisi area pesawat…':'Cuaca area ini tidak tersedia. Tampilan memakai simulasi offline.';P.textContent='Bukan data aktual. Coba Perbarui atau pilih kondisi manual.';return}
-   const title=mode==='live'?description(d.code):({clear:'Cerah',scattered:'Awan sebagian',cloud:'Berawan',rain:'Hujan',fog:'Kabut',evening:'Senja',night:'Malam'}[mode]||description(d.code));
+   if(!d){const V=$('weather-vertical');if(V)V.textContent='Profil vertikal tidak tersedia';$('weather').textContent='Cuaca: '+(st==='loading'?'memuat…':'offline');S.textContent=st==='loading'?'Mengambil kondisi area pesawat…':'Cuaca area ini tidak tersedia. Tampilan memakai simulasi offline.';P.textContent='Bukan data aktual. Coba Perbarui atau pilih kondisi manual.';return}
+   const title=mode==='live'?description(d.code):({clear:'Cerah',scattered:'Awan sebagian',cloud:'Berawan',rain:'Hujan',storm:'Badai petir',fog:'Kabut',evening:'Senja',night:'Malam'}[mode]||description(d.code));
    const gap=distance(actual,loc),old=mode==='live'&&(st==='cached'||st==='loading'||gap>=MOVE_KM||!fresh(d));
    $('weather').textContent='Cuaca: '+(mode==='live'?(old?'Terakhir • ':'')+title:'Manual '+title);
    S.textContent=title+' • '+(d.temp==null?'—':Math.round(d.temp)+'°C')+' • Awan '+Math.round(d.cloud)+'% • Angin '+Math.round(d.wind)+' kt '+Math.round(d.windDir)+'° • Jarak pandang '+(d.vis/1000).toFixed(1)+' km';
+   const V=$('weather-vertical');if(V)V.textContent=profileText(d,loc?.elevation||d.vertical?.ground||0);
    if(mode!=='live'){P.textContent='Cuaca simulasi manual. Bukan kondisi aktual.';return}
    let timestamp='';try{timestamp=new Intl.DateTimeFormat('id-ID',{timeZone:d.timezone,hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short',timeZoneName:'short'}).format(new Date(d.time))}catch(e){timestamp=new Date(d.time).toISOString().slice(0,16)+' UTC'}
    P.textContent=(st==='loading'?'Memuat area baru • ':old?'Data terakhir • ':'')+(d.source==='METAR'?'METAR '+d.icao+' (bandara)':'Open-Meteo (model permukaan)')+' • '+timestamp+' • Sampel '+coord(loc)+(gap>=2?' ('+Math.round(gap)+' km dari posisi SIM)':'')+' • bukan per detik';
@@ -111,7 +177,7 @@
  function manual(which){
   mode=which;requestId++;if(controller)controller.abort();pending=false;controller=null;
   const loc=normalized(callbacks.location())||{lat:-6.13,lon:106.65,label:'Latihan',key:'training'};
-  const d=fallback(loc),m={clear:[0,8,25000,0,1],scattered:[2,45,22000,0,1],cloud:[3,92,14000,0,1],rain:[63,100,3500,.9,1],fog:[45,100,700,0,1],evening:[1,35,20000,0,1],night:[0,20,18000,0,0]}[which]||[0,10,20000,0,1];
+  const d=fallback(loc),m={clear:[0,8,25000,0,1],scattered:[2,45,22000,0,1],cloud:[3,92,14000,0,1],rain:[63,100,3500,.9,1],storm:[95,100,2300,2.0,1],fog:[45,100,700,0,1],evening:[1,35,20000,0,1],night:[0,20,18000,0,0]}[which]||[0,10,20000,0,1];
   Object.assign(d,{code:m[0],cloud:m[1],vis:m[2],precip:m[3],day:!!m[4],kind:precipitationKind(m[0]),manual:which,wind:which==='rain'?14:which==='cloud'?10:which==='scattered'?8:which==='fog'?3:0,gust:which==='rain'?25:which==='cloud'?13:which==='scattered'?11:0,windDir:which==='rain'?260:230});apply(d,loc,'manual');
  }
  function live(){if(mode!=='live'){mode='live';current=null;sampleLoc=null;status='offline';lastLoc=null}request(callbacks.location(),true)}
@@ -123,5 +189,5 @@
   refreshTimer=setInterval(()=>{if(mode==='live'&&!document.hidden&&callbacks.started())request(callbacks.location())},4000);
  }
  function locationChanged(){if(mode==='live')request(callbacks.location())}
- window.SkyWeather={init,request,locationChanged,modelData,metarData,sunPos,description,makeUrl,locationFor,distance,shouldRequest,blend,get status(){return status},get sample(){return sampleLoc},get mode(){return mode},get current(){return current},manual,live};
+ window.SkyWeather={init,request,locationChanged,modelData,metarData,sunPos,description,makeUrl,locationFor,distance,shouldRequest,blend,get status(){return status},get sample(){return sampleLoc},get mode(){return mode},get current(){return current},manual,live,verticalData,observedLayers,resolveProfile,rainAt,profileText,HOURLY};
 })();

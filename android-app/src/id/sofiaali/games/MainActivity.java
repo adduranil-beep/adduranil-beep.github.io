@@ -188,6 +188,7 @@ public final class MainActivity extends Activity {
             new HashMap<String,String>(),new ByteArrayInputStream(new byte[0]));
     }
     private static final String WEATHER_FIELDS="temperature_2m,is_day,weather_code,cloud_cover,precipitation,rain,showers,snowfall,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility";
+    private static final String WEATHER_HOURLY="cape,freezing_level_height,cloud_cover_1000hPa,geopotential_height_1000hPa,cloud_cover_975hPa,geopotential_height_975hPa,cloud_cover_925hPa,geopotential_height_925hPa,cloud_cover_850hPa,geopotential_height_850hPa,cloud_cover_700hPa,geopotential_height_700hPa,cloud_cover_600hPa,geopotential_height_600hPa,cloud_cover_500hPa,geopotential_height_500hPa,cloud_cover_400hPa,geopotential_height_400hPa,cloud_cover_300hPa,geopotential_height_300hPa,cloud_cover_250hPa,geopotential_height_250hPa,cloud_cover_200hPa,geopotential_height_200hPa,cloud_cover_150hPa,geopotential_height_150hPa,cloud_cover_100hPa,geopotential_height_100hPa";
     /** Only two typed, fixed public weather APIs. No arbitrary URL or arbitrary query forwarding. */
     private static String weatherUrl(Uri uri) {
         if(!local(uri)||uri.getFragment()!=null)return null;
@@ -199,7 +200,7 @@ public final class MainActivity extends Activity {
                 if(a==null||b==null||!a.matches("-?[0-9]{1,3}\\.[0-9]{2}")||!b.matches("-?[0-9]{1,3}\\.[0-9]{2}"))return null;
                 double lat=Double.parseDouble(a),lon=Double.parseDouble(b);
                 if(lat < -90||lat > 90||lon < -180||lon > 180)return null;
-                return String.format(Locale.US,"https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=%s&wind_speed_unit=kn&timezone=auto&timeformat=unixtime&forecast_days=1",lat,lon,WEATHER_FIELDS);
+                return String.format(Locale.US,"https://api.open-meteo.com/v1/forecast?latitude=%.2f&longitude=%.2f&current=%s&hourly=%s&wind_speed_unit=kn&timezone=auto&timeformat=unixtime&forecast_days=1",lat,lon,WEATHER_FIELDS,WEATHER_HOURLY);
             }
             if("/flight/metar-live".equals(uri.getPath())){
                 if(uri.getQueryParameterNames().size()!=1||uri.getQueryParameters("icao").size()!=1)return null;

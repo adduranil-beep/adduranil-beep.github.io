@@ -93,3 +93,5 @@ Versi 3.5 (versionCode 28): antarmuka Skyways lebih rapi dengan kartu instrumen,
 - v4.13 (versionCode 46): perbaikan daftar rute WebView untuk dua skrip livery dan raster maskapai. Logo dalam APK dilayani dari file WebP lokal, bukan data URL; tidak ada izin atau akses jaringan baru.
 
 - v4.14 (versionCode 47): citra satelit dinamis di semua kamera, proyeksi geografis jelajah setara meter, DEM regional, warna geografis offline lebih dominan. Tetap menggunakan endpoint terbatas sebelumnya; bukan citra Google Earth.
+
+- v4.15 (versionCode 48): profil awan 13 tekanan, dasar METAR/CB bila dilaporkan, puncak model/estimasi dan batas hujan cair estimasi. Efek hujan/suara mengikuti tinggi SIM; query Android tetap terbatas ke Open-Meteo yang ada.
