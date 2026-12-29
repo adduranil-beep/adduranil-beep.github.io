@@ -4,7 +4,7 @@
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x)),lerp=(a,b,t)=>a+(b-a)*t;
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z),mix=(a,b,t)=>({x:lerp(a.x,b.x,t),z:lerp(a.z,b.z,t)});
  const smooth=t=>{t=clamp(t,0,1);return t*t*(3-2*t)},angle=(a,b)=>Math.atan2(Math.sin(b-a),Math.cos(b-a));
- function world(layout,x,z){return {x:layout.offset+layout.side*x,z:layout.side*z}}
+ function world(layout,x,z){if(layout.mapped)return SkyAirportDetail.toWorld(layout.mapped,x,z);return {x:layout.offset+layout.side*x,z:layout.side*z}}
  function forward(p,h,d){return {x:p.x+Math.sin(h)*d,z:p.z-Math.cos(h)*d}}
  function rounded(raw,radius=36){
   const p=raw.filter((q,i)=>!i||dist(q,raw[i-1])>.05),out=[p[0]];
@@ -18,10 +18,12 @@
  function measure(points){const lengths=[0];for(let i=1;i<points.length;i++)lengths.push(lengths[i-1]+dist(points[i],points[i-1]));return {points,lengths,length:lengths.at(-1)}}
  function exits(layout){return [-1340,-700,0,700,1340].map(z=>z*clamp(layout.length/3400,.35,1.6))}
  function paved(layout,p,pad=0){
+  if(layout.mapped)return layout.mapped.apron.some(a=>SkyAirportDetail.padded(p,a,pad))||layout.mapped.taxi.some(a=>SkyAirportDetail.padded(p,a,19+pad,false));
   const x=(p.x-layout.offset)*layout.side,z=p.z*layout.side,scale=clamp(layout.length/3400,.35,1.6);
   return (Math.abs(x-177)<=19+pad&&Math.abs(z)<=1600*scale+pad)||(x>=185-pad&&x<=515+pad&&z>=-690-pad&&z<=730+pad)||exits(layout).some(e=>x>=28-pad&&x<=196+pad&&Math.abs(z-e)<=17+pad)
  }
  function route(p,layout,h=0,nose=0){
+  if(layout.mapped){const m=layout.mapped,path=measure(rounded(SkyAirportDetail.chooseRoute(m,p,h,nose),20));return {...path,gate:m.gate,heading:m.h,nose}}
   const {offset,side}=layout,origin=forward(p,h,nose),end=world(layout,340+nose,100),gate=world(layout,340,100);
   const out=exits(layout).map(z=>side*z),dz=-Math.cos(h),ahead=out.filter(z=>(z-origin.z)*dz>=25),e=(ahead.length?ahead:out).reduce((a,b)=>Math.abs(a-origin.z)<Math.abs(b-origin.z)?a:b);
   const turn=world(layout,177,side*e),onPrimary=Math.abs(p.x)<100,outer=(p.x-offset)*side>410,bypass=side*(p.z*side>=0?840:-840);
@@ -41,7 +43,8 @@
   return {...forward(q,h,-path.nose),h}
  }
  function create(p,layout,nose=0){
-  const push=measure(rounded([[340,100],[270,100],[225,145],[225,185]].map(([x,z])=>world(layout,x,z)),30));
+  const reverse=layout.mapped?[layout.mapped.gate,...layout.mapped.stand.slice(0,-1).reverse()]:[[340,100],[270,100],[225,145],[225,185]].map(([x,z])=>world(layout,x,z));
+  const push=measure(rounded(reverse,layout.mapped?15:30));
   return {phase:'ready',path:route(p,layout,p.h,nose),push,layout,distance:0,v:0,bridge:0,tugTime:0,back:0}
  }
  function advance(a,dt){
@@ -64,7 +67,7 @@
   return {...a.path.gate,h:a.path.heading,v:a.v};
  }
  function tugPose(a,p,nose){
-  const stage=world(a.layout,383,128),hook=forward(p,p.h,nose),contact=forward(hook,p.h,7.4);
+  const stage=world(a.layout,a.layout.mapped?363:383,128),hook=forward(p,p.h,nose),contact=forward(hook,p.h,7.4);
   const linked=['couple','pushback'].includes(a.phase),leaving=['tug-away','released'].includes(a.phase);
   let pos=stage,h=a.path.heading+Math.PI/2,bar=0;
   if(a.phase==='tug-approach'){const t=smooth(a.tugTime),via=forward(contact,p.h,10);pos=mix(mix(stage,via,t),mix(via,contact,t),t);h+=angle(h,p.h)*t}
@@ -72,9 +75,9 @@
   else if(leaving){const t=smooth(a.tugTime),via=forward(contact,p.h,12),clear=forward(via,p.h+Math.PI/2,17);pos=mix(mix(contact,via,t),mix(via,clear,t),t);h=p.h+t*Math.PI/2}
   return {...pos,h,bar,hook,hitch:forward(pos,h,-3.2),moving:a.phase==='tug-approach'||a.phase==='pushback'||a.phase==='tug-away'}
  }
- function bridgeTargets(door,amount){
-  const t=clamp(amount,0,1),x=lerp(386,340+door.forward,t),z=lerp(89,100-door.side-.08,t),y=lerp(7.8,door.height,t);
-  return {base:{x:396,y:7.8,z:100},elbow:{x,y,z:lerp(89,84,t)},head:{x,y,z}};
+ function bridgeTargets(door,amount,anchor=null){
+  const t=clamp(amount,0,1),b=anchor||{x:396,y:7.8,z:100},x=lerp(b.x-10,340+door.forward,t),z=lerp(b.z-11,100-door.side-.08,t),y=lerp(b.y,door.height,t);
+  return {base:b,elbow:{x,y,z:lerp(b.z-11,84,t)},head:{x,y,z}};
  }
  const API={world,route,rounded,at,create,advance,bridgeTargets,paved,taxiPose,tugPose,exits};
  if(typeof module!=='undefined')module.exports=API;else window.SkyGround=API;
