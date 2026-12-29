@@ -105,3 +105,5 @@ Versi 3.5 (versionCode 28): antarmuka Skyways lebih rapi dengan kartu instrumen,
 - v4.19 (versionCode 52): NAV WX/Awan dengan area sel 3D lokal, panah pergeseran lima menit dan label waktu model/EST. Tidak ada izin, endpoint atau aset baru.
 
 - v4.20 (versionCode 53): fase kedatangan taxi otomatis ke G6, NAV jalur apron, garbarata berartikulasi, pelepasan garbarata dan pushback simulasi. Skrip ground.js disertakan dan diizinkan secara spesifik; izin Android tetap sama.
+
+- v4.21 (versionCode 54): taxi mengikuti roda hidung, permukaan taxiway dan marka, traktor pushback 3D dengan towbar, kurva mundur, dan traktor menyingkir setelah melepas. Tidak ada izin atau aset jaringan baru.
