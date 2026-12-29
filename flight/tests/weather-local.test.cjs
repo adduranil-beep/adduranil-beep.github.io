@@ -89,3 +89,24 @@ test('reported METAR station elevation takes priority over illustrative terrain 
  const {W}=setup(),p=W.resolveProfile({kind:'none',cloud:60,stationElevation:800,observed:[{agl:500,cover:78,cb:false}]},100);
  assert.equal(p.layers[0].base,1300);
 });
+test('pressure winds interpolate vectors through north without 180-degree direction error',()=>{
+ const {W}=setup(),a={source:'model',wind:10,windDir:350,vertical:{ground:0,winds:[{z:1000,east:1.73648,north:-9.84808},{z:2000,east:-1.73648,north:-9.84808}]}};
+ const mid=W.windAt(a,1500);assert.ok(mid.from<1||mid.from>359);assert.ok(mid.speed>9.8&&mid.speed<10);assert.equal(mid.source,'MODEL INTERP');
+ const x=W.localWind(W.windAt(a,1500),0);assert.ok(Math.abs(x.x)<.001&&x.z>5);const rotated=W.localWind(W.windAt(a,1500),90);assert.ok(rotated.x>5&&Math.abs(rotated.z)<.001);
+});
+test('higher layers use the pressure-level wind, not the airport surface wind',()=>{
+ const {W}=setup(),d={source:'METAR',wind:4,windDir:270,vertical:{ground:250,winds:[{z:1000,east:8,north:0},{z:6500,east:-30,north:0}]}};
+ assert.equal(W.windAt(d,255).source,'METAR');assert.equal(Math.round(W.windAt(d,6500).speed),30);assert.equal(Math.round(W.windAt(d,6500).from),90);
+ assert.equal(W.windAt(d,18000).source,'MODEL TERDEKAT');assert.equal(W.windAt({source:'manual',wind:4,windDir:90},5000).source,'SIM');
+});
+test('cloud diameter is estimated from thickness, coverage and bounded variation',()=>{
+ const {W}=setup(),thin={base:1000,top:1200,cover:20},deep={base:1000,top:2500,cover:85};
+ assert.ok(W.cloudWidth(thin)<W.cloudWidth(deep));assert.ok(W.cloudWidth(deep,.8)<W.cloudWidth(deep,1.2));assert.ok(W.cloudWidth({base:0,top:20000,cover:100})<=10500);
+});
+test('hourly pressure data interpolate cloud and wind components at current weather time',()=>{
+ const {W}=setup(),at=Date.UTC(2026,11,28,6,30),hourly={time:[at/1000-1800,at/1000+1800],cape:[100,200],freezing_level_height:[4000,4500]};
+ for(const [i,p] of [1000,975,925,850,700,600,500,400,300,250,200,150,100].entries()){
+  hourly['geopotential_height_'+p+'hPa']=[100+i*900,200+i*900];hourly['cloud_cover_'+p+'hPa']=[i===2?30:0,i===2?60:0];hourly['wind_speed_'+p+'hPa']=[10,10];hourly['wind_direction_'+p+'hPa']=[350,10]
+ }
+ const v=W.verticalData({hourly,elevation:0},at);assert.equal(v.time,at);assert.equal(v.winds.length,13);assert.equal(v.layers[0].cover,45);assert.equal(v.freezing,4250);assert.ok(Math.abs(v.winds[0].east)<.001);
+});

@@ -99,3 +99,5 @@ Versi 3.5 (versionCode 28): antarmuka Skyways lebih rapi dengan kartu instrumen,
 - v4.16 (versionCode 49): skenario insiden fiktif, turbulensi CB sesuai volume game, gangguan mesin/kendali/rem, evaluasi benturan dan runway excursion/overrun, efek non-grafis dan alarm game. Modul baru ditambahkan pada daftar aset WebView.
 
 - v4.17 (versionCode 50): efek insiden 3D berbeda (asap mesin/roda, debu dan percikan benturan, jejak selip, kilat CB dekoratif dan guncangan, indikator kokpit). Evaluasi muncul setelah animasi awal; dapat lihat ulang tanpa mengubah fisika. Tidak ada izin atau aset jaringan baru.
+
+- v4.18 (versionCode 51): angin per tekanan, interpolasi vektor, awan pada tinggi dan cakupan model, perubahan ukuran/gerak antar lapisan serta HUD angin DARI. Ukuran horizontal tetap estimasi grid. Batas query native dan izin tetap.
