@@ -97,3 +97,5 @@ Versi 3.5 (versionCode 28): antarmuka Skyways lebih rapi dengan kartu instrumen,
 - v4.15 (versionCode 48): profil awan 13 tekanan, dasar METAR/CB bila dilaporkan, puncak model/estimasi dan batas hujan cair estimasi. Efek hujan/suara mengikuti tinggi SIM; query Android tetap terbatas ke Open-Meteo yang ada.
 
 - v4.16 (versionCode 49): skenario insiden fiktif, turbulensi CB sesuai volume game, gangguan mesin/kendali/rem, evaluasi benturan dan runway excursion/overrun, efek non-grafis dan alarm game. Modul baru ditambahkan pada daftar aset WebView.
+
+- v4.17 (versionCode 50): efek insiden 3D berbeda (asap mesin/roda, debu dan percikan benturan, jejak selip, kilat CB dekoratif dan guncangan, indikator kokpit). Evaluasi muncul setelah animasi awal; dapat lihat ulang tanpa mengubah fisika. Tidak ada izin atau aset jaringan baru.

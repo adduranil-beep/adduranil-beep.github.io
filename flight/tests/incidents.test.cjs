@@ -31,3 +31,13 @@ test('production ground movement beyond runway end triggers overrun',()=>{
  const {ctx,stops}=actualSim({x:0,z:-509,y:3.31,v:40,vs:0,ground:true,gear:true,flaps:0,thr:.1,p:0,r:0,h:0,airTime:0,spoiler:0,stage:0});
  for(let i=0;i<10&&!ctx.state.done;i++)ctx.sim(1/60);assert.deepEqual(stops,['overrun']);
 });
+test('visual plans are distinct and never alter the incident state',()=>{
+ const cases=[['engine','engine'],['control','control'],['brake','brake']];
+ for(const [fault,mode] of cases){const s=I.create();s.fault=fault;const before=JSON.stringify(s),fx=I.visualPlan(s,{ground:true,brake:true,speed:45});assert.equal(fx.mode,mode);assert.equal(fx.engine,fault==='engine');assert.equal(fx.movingBrake,fault==='brake');assert.equal(JSON.stringify(s),before)}
+ const s=I.create();s.cb=true;s.shake=.7;assert.equal(I.visualPlan(s,{ground:false}).mode,'cb');assert.equal(I.visualPlan(s,{ground:true}).cb,false);
+});
+test('terminal effects differentiate dust, scrape, duration and reduced motion',()=>{
+ const s=I.create();I.finish(s,'overrun',{speed:45});const a=I.visualPlan(s,{age:.5});assert(a.dirt&&a.burst&&a.smoke&&!a.spark);assert(!I.visualPlan(s,{age:12.1}).smoke);
+ const crash=I.create();I.finish(crash,'gear-up',{speed:60});assert(I.visualPlan(crash,{age:.5}).spark);assert(!I.visualPlan(crash,{age:1.4}).spark);assert(!I.visualPlan(crash,{age:.3,reduce:true}).spark);assert.equal(I.visualPlan(crash,{age:.1,reduce:true}).shake,0);
+});
+test('successful landing and healthy flight do not emit terminal smoke or sparks',()=>{const s=I.create();assert.equal(I.visualPlan(s,{age:0}).mode,'normal');I.finish(s,'recovered',{score:91});const p=I.visualPlan(s,{age:0});assert(!p.ended&&!p.smoke&&!p.spark)});
