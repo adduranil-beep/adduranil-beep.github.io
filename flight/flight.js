@@ -1211,7 +1211,14 @@ function updateSky(t){
 function trueH(h){return wrap(h+rad(W.heading||0))}
 function navPosition(){if(routeSession&&routeSession.phase==='cruise')return {lat:routeSession.lat,lon:routeSession.lon};if(freeGeo)return freeGeo;return layout&&state?N.geo(layout,state.x,state.z):null}
 function routeGuide(p=navPosition()){return routePlan&&p?R.guide(routePlan,p):null}
-function navState(){const p=navPosition();return p?{...p,started,heading:deg(trueH(state.h)),speed:state.v,alt:state.y,airport,layout,route:routePlan,guide:routeGuide(p),trail}:null}
+function navCloudState(p){
+ const tracks=[];for(const s of clouds){const a=s.userData.skyArt,q=a.target;if(!a.active||!q)continue;
+  const c=N.cloudTrack(p,state,{x:a.x+(a.driftX||0)+(skyArt.travelX||0),z:a.z+(a.driftZ||0)+(skyArt.travelZ||0),vx:a.vx??q.vx,vz:a.vz??q.vz,w:s.scale.x,depth:a.volume.scale.z*2,base:s.position.y-s.scale.y/2+skyArt.datum,top:s.position.y+s.scale.y/2+skyArt.datum,cb:a.cb},W.heading||0);if(c)tracks.push(c)}
+ const st=WX.status,model=wxData?.modelTime,actual=WX.mode==='live'&&wxData?.source!=='manual'&&st!=='offline';
+ const label=actual?(st==='loading'||st==='cached'?'MODEL TERAKHIR':model?'MODEL':'METAR / EST')+(model?' '+new Date(model).toISOString().slice(11,16)+' UTC':''):'SIM '+(WX.mode==='live'?'OFFLINE':'MANUAL');
+ return {clouds:tracks,cloudWeather:label};
+}
+function navState(includeClouds=true){const p=navPosition();return p?{...p,started,heading:deg(trueH(state.h)),speed:state.v,alt:state.y,airport,layout,route:routePlan,guide:routeGuide(p),trail,...(started&&includeClouds?navCloudState(p):{})}:null}
 function discardRoot(root){
  if(!root)return;for(const t of root.userData.natural?.textures||[])t.dispose();const keep=new Set(Object.values(mats));for(const a of aircraftMaterials.values())for(const m of a)keep.add(m);const geos=new Set(),materials=new Set();
  root.traverse(o=>{if(o.geometry)geos.add(o.geometry);if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material])if(!keep.has(m))materials.add(m)}});
@@ -2065,7 +2072,7 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU();syncThrust();SkyPanelUI.u
  jet.visible=view!==0&&(!photoMode()||s.ground);if(jetShadow){const ground=terrainY(s.x,s.z),height=Math.max(0,s.y-ground-3.31);jetShadow.visible=view!==0&&!freeSector&&(!routeSession||routeSession.phase!=='cruise')&&height<190;jetShadow.position.set(s.x+Math.min(height*.19,35),ground+.25,s.z+Math.min(height*.24,35));jetShadow.rotation.z=-s.h;jetShadow.scale.setScalar(jet.userData.cameraDistance||1);jetShadow.material.opacity=clamp((.70-height*.0031)*(.35+.65*weatherSun),0,.75)}
  positionCamera(s,front,right);renderIncident(t,front,right);
  sky.position.copy(camera.position);updateLocalWeather(t);updateSky(t);water.material.uniforms.time.value=t*.001;if(airportRoot?.userData.natural){const u=airportRoot.userData.natural.uniforms;u.uTerrainTime.value=t*.001;u.uWorldReady.value=cruiseTex?.image?1:0;u.uIndoReady.value=indoTex?.image?1:0;}updateAirportLife(t);
- localDownImage();updateCruiseMap();refreshAlerts(t);renderer.render(scene,camera);weatherFX(t);paintCockpit();routeHud(t);updateTrail(t);N.tick(t);SkyRadar.tick(t,navState());const speed=Math.round(s.v*1.94384),alt=Math.max(0,Math.round((s.y-3.31)*3.28)),hdg=String(Math.round(deg(trueH(h)))%360).padStart(3,'0');
+ localDownImage();updateCruiseMap();refreshAlerts(t);renderer.render(scene,camera);weatherFX(t);paintCockpit();routeHud(t);updateTrail(t);N.tick(t);SkyRadar.tick(t,navState(false));const speed=Math.round(s.v*1.94384),alt=Math.max(0,Math.round((s.y-3.31)*3.28)),hdg=String(Math.round(deg(trueH(h)))%360).padStart(3,'0');
  SkyAudio.update({alertPlay:lastAlert?.play,active:started&&!paused&&(!s.done||!!incidentAt&&t-incidentAt<1200),thr:SkyPanels.effective(panelState),v:s.v,ground:s.ground,gear:s.gear,flaps:s.flaps,brake:s.brake,landing:s.lastLanding,done:s.done,automatic:!!s.ap||routeSession?.phase==='cruise',view,engines:jet.userData.engineCount,wind:skyArt.flightWind?.speed||0,cloud:skyArt.airInside||0,precip:(wxData?.precip||0)*skyArt.rainFactor,rain:skyArt.rainFactor>.01&&(wxData?.kind==='rain'||wxData?.kind==='storm'),storm:skyArt.rainFactor>.01&&wxData?.kind==='storm'});
  SkySystems.update({active:started&&!paused&&!s.done,mission,phase:routeSession?.phase,ground:s.ground,stage:s.stage});
  $('metric-speed').textContent=speed;$('metric-alt').textContent=alt.toLocaleString('id-ID');$('metric-hdg').textContent=hdg+'°';$('metric-vs').textContent=Math.round(s.vs*197).toLocaleString('id-ID');

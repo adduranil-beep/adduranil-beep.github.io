@@ -7,7 +7,7 @@
  const native=location.hostname==='appassets.androidplatform.net', spans=[.035,.06,.12,.24,.48,1.2,3,6];
  const imgCache=new Map(),pending=new Map(),failed=new Map(), localEarth=new Image(),indo=new Image();localEarth.src='earth.webp';indo.src='indonesia.webp';
  const MIN_RANGE=.015,MAX_RANGE=6,DEFAULT_RANGE=.06;
- let opts=null,mapRange=DEFAULT_RANGE,expanded=false,lastDraw=0,lastFetch=0,lastRequest=null,mapImage=null,seq=0,zoomAt=0,redrawPending=false;
+ let opts=null,mapRange=DEFAULT_RANGE,expanded=false,lastDraw=0,lastFetch=0,lastRequest=null,mapImage=null,seq=0,zoomAt=0,redrawPending=false,cloudOverlay=true;
  function zoomRange(range,factor){return Number.isFinite(factor)&&factor>0?clamp(range/factor,MIN_RANGE,MAX_RANGE):range}
  function scaleLabel(range){const km=range*111.195;return (km<10?km.toFixed(1):Math.round(km))+' km'}
  function wantedSpan(range,w,h){const needed=range*Math.max(1,w/Math.max(1,h))*1.25;return spans.find(x=>x>=needed)||spans[spans.length-1]}
@@ -82,6 +82,31 @@
   }
   return [x0+lo*dx,y0+lo*dy,x0+hi*dx,y0+hi*dy]
  }
+ // Convert the same 3D cloud cells to north-up geographic footprints. The
+ // nearest periodic copy is relative to the aircraft, not the camera.
+ function cloudTrack(origin,air,cell,heading,span=26000){
+  if(![origin.lat,origin.lon,air.x,air.z,cell.x,cell.z,cell.vx,cell.vz,cell.w,cell.depth,cell.base,cell.top,heading,span].every(Number.isFinite)||span<=0||cell.w<=0||cell.depth<=0)return null;
+  const wrap=n=>((n+span/2)%span+span)%span-span/2,frame={centerLat:origin.lat,centerLon:origin.lon,heading},x=wrap(cell.x-air.x),z=wrap(cell.z-air.z);
+  return {...cell,...geo(frame,x,z),future:geo(frame,x+cell.vx*300,z+cell.vz*300),heading,kt:Math.hypot(cell.vx,cell.vz)/.514444};
+ }
+ function drawClouds(g,s,X,Y,sy,w,h){
+  const tracks=s.clouds||[],unit=sy/metres;
+  g.save();
+  for(const c of tracks){
+   const x=X(c.lon),y=Y(c.lat),rx=Math.max(2,c.w*unit/2),ry=Math.max(2,c.depth*unit/2),r=Math.max(rx,ry);
+   if(x+r<0||x-r>w||y+r<0||y-r>h)continue;
+   const cb=c.cb,high=c.base>3000,color=cb?'#ffb15c':high?'#bba9ff':'#81e0f5';
+   g.fillStyle=cb?'#e6583749':high?'#a18aff35':'#9be9ff40';g.strokeStyle=color;g.lineWidth=1.2;
+   g.beginPath();g.ellipse(x,y,rx,ry,rad(c.heading),0,Math.PI*2);g.fill();g.stroke();
+   const fx=X(c.future.lon),fy=Y(c.future.lat),dx=fx-x,dy=fy-y,length=Math.hypot(dx,dy);
+   if(length>3&&Math.abs(dx)<w*4){
+    const q=clipSegment(x,y,fx,fy,w,h);if(q){g.setLineDash([4,3]);g.beginPath();g.moveTo(q[0],q[1]);g.lineTo(q[2],q[3]);g.stroke();g.setLineDash([]);
+     const a=Math.atan2(dy,dx),n=Math.min(7,length*.38);g.beginPath();g.moveTo(q[2]-n*Math.cos(a-.55),q[3]-n*Math.sin(a-.55));g.lineTo(q[2],q[3]);g.lineTo(q[2]-n*Math.cos(a+.55),q[3]-n*Math.sin(a+.55));g.stroke()}
+   }
+   if(expanded&&rx>29&&h>100){g.font='bold 10px sans-serif';g.fillStyle=color;g.strokeStyle='#102033';g.lineWidth=3;const label=(cb?'CB ':'')+Math.round(c.base*3.28084/100)*100+'–'+Math.round(c.top*3.28084/100)*100+' ft';g.strokeText(label,x-rx*.65,y-3);g.fillText(label,x-rx*.65,y-3)}
+  }
+  g.restore();
+ }
  function draw(s){
   const panel=$('nav-panel'),canvas=$('nav-canvas');if(!s||!opts||!s.started){panel.hidden=true;return}panel.hidden=false;
   const w=canvas.clientWidth,h=canvas.clientHeight;if(w<2||h<2)return;const d=Math.min(devicePixelRatio||1,1.5);if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)}
@@ -92,6 +117,9 @@
   if(using){const a=image.bounds;g.drawImage(image.image,X(a.west),Y(a.north),(a.east-a.west)*sx,(a.north-a.south)*sy)}
   g.lineCap='round';g.lineJoin='round';
   function line(points,color,width,dash=[]){g.save();g.setLineDash(dash);g.strokeStyle=color;g.lineWidth=width;g.beginPath();let prev=null,last=null;for(const p of points){const x=X(p.lon),y=Y(p.lat);const q=prev&&Math.abs(x-prev.x)<=180*sx?clipSegment(prev.x,prev.y,x,y,w,h):null;if(q){if(!last||Math.hypot(q[0]-last[0],q[1]-last[1])>.01)g.moveTo(q[0],q[1]);g.lineTo(q[2],q[3]);last=q.slice(2)}else last=null;prev={x,y}}g.stroke();g.restore()}
+  if(cloudOverlay)drawClouds(g,s,X,Y,sy,w,h);
+  const wx=$('nav-weather-info');if(wx){wx.hidden=!cloudOverlay;wx.textContent=(s.cloudWeather||'SIM OFFLINE')+' · '+(s.clouds?.length||0)+' sel lokal EST · panah +5 mnt';}
+  if(cloudOverlay&&h>=18){g.font='bold 9px sans-serif';g.textAlign='left';g.fillStyle='#0b1e30e8';g.fillRect(3,h>=48?33:2,55,14);g.fillStyle='#9fe8f8';g.fillText('WX EST',7,h>=48?43:12)}
   if(s.layout&&s.layout.actual){const lo=s.layout;const rws=[{x:0,z:0,length:lo.length,width:lo.width,angle:0},...lo.other];
    for(const r of rws){const a=r.angle||0,dx=-Math.sin(a)*r.length/2,dz=-Math.cos(a)*r.length/2,one=geo(lo,r.x+dx,r.z+dz),two=geo(lo,r.x-dx,r.z-dz);line([one,two],'#101a2d',Math.max(3,r.width/metres*sy+2));line([one,two],'#faf8e1',Math.max(1.5,r.width/metres*sy))}
    const x=X(lo.centerLon),y=Y(lo.centerLat);if(x>=0&&x<=w&&y>=0&&y<=h){g.font='bold 10px sans-serif';g.fillStyle='#fff';g.strokeStyle='#132133';g.lineWidth=3;g.strokeText(s.airport?.[0]||'RWY',x+5,y-5);g.fillText(s.airport?.[0]||'RWY',x+5,y-5)}
@@ -122,6 +150,7 @@
   const distance=()=>{const [a,b]=points.values();return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0};
   $('nav-plus').addEventListener('click',()=>zoomBy(1.5));$('nav-minus').addEventListener('click',()=>zoomBy(1/1.5));
   $('nav-reset').addEventListener('click',resetZoom);
+  $('nav-weather').addEventListener('click',()=>{cloudOverlay=!cloudOverlay;$('nav-weather').setAttribute('aria-pressed',String(cloudOverlay));requestDraw()});
   function toggle(){if(!opts.state()?.started)return;expanded=!expanded;panel.classList.toggle('expanded',expanded);$('nav-full').textContent=expanded?'Tutup':'Buka';$('nav-full').setAttribute('aria-expanded',String(expanded));$('nav-launch').setAttribute('aria-expanded',String(expanded));points.clear();requestDraw()}
   $('nav-full').addEventListener('click',toggle);$('nav-launch').addEventListener('click',toggle);
   canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||points.size>=2||!opts.state()?.started)return;e.preventDefault();points.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId)});
@@ -133,5 +162,5 @@
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&expanded&&!panel.hidden){e.preventDefault();e.stopImmediatePropagation();toggle()}},true);
   localEarth.onload=indo.onload=()=>requestDraw();window.addEventListener('resize',requestDraw);updateZoom();
  }
- window.SkyNav={init,tick,draw,local,geo,step,bounds,imageAt,setImage,covers,url,attribution,zoomRange,scaleLabel,wantedSpan,clipSegment,sceneExtent,scenerySpan};
+ window.SkyNav={init,tick,draw,local,geo,step,bounds,imageAt,setImage,covers,url,attribution,zoomRange,scaleLabel,wantedSpan,clipSegment,sceneExtent,scenerySpan,cloudTrack,drawClouds};
 })();

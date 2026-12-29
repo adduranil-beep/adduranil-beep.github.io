@@ -101,3 +101,5 @@ Versi 3.5 (versionCode 28): antarmuka Skyways lebih rapi dengan kartu instrumen,
 - v4.17 (versionCode 50): efek insiden 3D berbeda (asap mesin/roda, debu dan percikan benturan, jejak selip, kilat CB dekoratif dan guncangan, indikator kokpit). Evaluasi muncul setelah animasi awal; dapat lihat ulang tanpa mengubah fisika. Tidak ada izin atau aset jaringan baru.
 
 - v4.18 (versionCode 51): angin per tekanan, interpolasi vektor, awan pada tinggi dan cakupan model, perubahan ukuran/gerak antar lapisan serta HUD angin DARI. Ukuran horizontal tetap estimasi grid. Batas query native dan izin tetap.
+
+- v4.19 (versionCode 52): NAV WX/Awan dengan area sel 3D lokal, panah pergeseran lima menit dan label waktu model/EST. Tidak ada izin, endpoint atau aset baru.

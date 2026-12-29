@@ -48,3 +48,40 @@ test('moving satellite imagery also requests detail and regional rasters in cock
  assert.equal(requests[1].span,1.2);
  assert.ok(requests[0].span<requests[1].span);
 });
+
+test('cloud tracks use the weather cell motion vector in earth coordinates',()=>{
+ const origin={lat:-6.1,lon:106.7},air={x:100,z:200},cell={x:1100,z:200,vx:10,vz:0,w:2000,depth:1000,base:1200,top:2500};
+ const c=nav.cloudTrack(origin,air,cell,0);
+ assert.ok(c.lon>origin.lon);assert.ok(Math.abs(c.lat-origin.lat)<1e-8);
+ assert.ok(Math.abs(nav.local({centerLat:c.lat,centerLon:c.lon},c.future.lat,c.future.lon).x-3000)<.01);
+ assert.ok(Math.abs(c.kt-19.438)<.01);
+ const n=nav.cloudTrack(origin,air,{...cell,vx:-10},0);assert.ok(n.future.lon<n.lon);
+ const t=nav.cloudTrack(origin,air,cell,90);assert.ok(t.lat<origin.lat&&t.future.lat<t.lat);
+});
+test('periodic cells are aircraft-relative and move consistently after geographic recenter',()=>{
+ const o={lat:0,lon:179.999},a={x:12500,z:0},c={x:-12500,z:0,vx:0,vz:0,w:1000,depth:1000,base:10,top:600};
+ const before=nav.cloudTrack(o,a,c,0);
+ assert.ok(before.lon< -179.9);
+ const after=nav.cloudTrack(o,{x:0,z:0},{...c,x:1000},0);
+ assert.equal(before.lon,after.lon);assert.equal(before.lat,after.lat);
+ assert.equal(nav.cloudTrack(o,a,{...c,vx:NaN},0),null);
+});
+test('NAV cloud drawing renders cells, CB and the five-minute arrows without overwriting route geometry',()=>{
+ const drawn=[],g={save(){},restore(){},beginPath(){},ellipse(...x){drawn.push(['ellipse',this.fillStyle,...x])},fill(){},stroke(){},setLineDash(x){drawn.push(['dash',...x])},moveTo(){},lineTo(){}};
+ const o={lat:0,lon:0},a={x:0,z:0},c={x:1000,z:0,vx:10,vz:0,w:2000,depth:1000,base:1000,top:2200};
+ const clouds=[nav.cloudTrack(o,a,c,0),nav.cloudTrack(o,a,{...c,x:-1000,base:4000,top:6000},0),nav.cloudTrack(o,a,{...c,z:1000,cb:true},0)];
+ nav.drawClouds(g,{clouds},l=>200+l*5000,l=>150-l*5000,5000,400,300);
+ assert.equal(drawn.filter(x=>x[0]==='ellipse').length,3);
+ assert.equal(new Set(drawn.filter(x=>x[0]==='ellipse').map(x=>x[1])).size,3);
+ assert.equal(drawn.filter(x=>x[0]==='dash'&&x[1]===4).length,3);
+});
+test('NAV derives its local overlay from the active sky volumes, not new synthetic cells',()=>{
+ const src=fs.readFileSync(require.resolve('../flight.js'),'utf8');
+ const code=src.slice(src.indexOf('function navCloudState('),src.indexOf('function navState('));
+ const sprite={position:{y:1500},scale:{x:2000,y:1000},userData:{skyArt:{active:true,x:1000,z:0,vx:5,vz:0,volume:{scale:{z:500}},target:{}}}};
+ const ctx={N:nav,state:{x:0,z:0},W:{heading:0},clouds:[sprite,{userData:{skyArt:{active:false}}}],skyArt:{datum:100,travelX:0,travelZ:0},WX:{status:'live',mode:'live'},wxData:{source:'model',modelTime:Date.UTC(2026,11,29,3)}};
+ vm.runInNewContext(code+'\nresult=navCloudState({lat:0,lon:0})',ctx);
+ assert.equal(ctx.result.clouds.length,1);assert.equal(ctx.result.clouds[0].base,1100);assert.match(ctx.result.cloudWeather,/MODEL 03:00 UTC/);
+ ctx.WX.status='cached';vm.runInNewContext('result=navCloudState({lat:0,lon:0})',ctx);assert.match(ctx.result.cloudWeather,/TERAKHIR/);
+ ctx.WX.mode='storm';vm.runInNewContext('result=navCloudState({lat:0,lon:0})',ctx);assert.equal(ctx.result.cloudWeather,'SIM MANUAL');
+});

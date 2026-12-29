@@ -14,6 +14,15 @@ web.mkdir(parents=True,exist_ok=True)
 for name in ("index.html", "flight.js", "deck.js", "airlines.js", "brand-assets.js", "indonesia-livery.js", "panels.js", "panel-ui.js", "alerts.js", "incidents.js", "audio.js", "systems.js", "radar.js", "routes.js", "airports.js", "weather.js", "runways.js", "navigation.js", "elevation.js", "elevation-offline.js", "earth.webp", "indonesia.webp"):
     shutil.copy2(root/"flight"/name, web/"flight"/name)
 
+# Strip only standalone // comments from these two plain scripts in the APK.
+# No template literals occur in either; preserve line breaks and source assets.
+for name in ("navigation.js", "weather.js"):
+    path=web/"flight"/name
+    source=path.read_text(encoding="utf-8")
+    if "`" in source:
+        raise SystemExit("Review comment-only APK optimization: "+name)
+    path.write_text(re.sub(r"^[ \t]*//[^\n]*", "", source, flags=re.MULTILINE),encoding="utf-8")
+
 
 # Android WebView serves only exact allowlisted appassets routes. Unpack the
 # same local WebP payloads as files, instead of relying on data: interception.
