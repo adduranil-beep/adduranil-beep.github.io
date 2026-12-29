@@ -21,10 +21,10 @@ const SkyAlerts=(()=>{
   if(!s.active)return null;if(s.incidentEnd)return 'impact';if(s.cb)return 'cb';if(s.fault)return 'fault';if(s.stage===3)return 'landing';
   if(!s.ground&&s.altitude<55&&s.vs< -3&&!s.nearRunway)return 'ground';
   if(!s.ground&&s.altitude<125&&s.vs< -1.5&&!s.gear)return 'gear';
-  if(!s.ground&&s.speed<52-(s.flaps||0)*3)return 'speed';
+  if(!s.ground&&s.speed<(s.lowSpeed??52-(s.flaps||0)*3))return 'speed';
   if(!s.ground&&s.altitude<250&&s.vs< -8)return 'descent';
   if(s.ground&&!s.nearRunway&&s.speed>12)return 'runway';
-  if(!s.ground&&(s.gear&&s.speed>105||s.flaps>0&&s.speed>115))return 'config';
+  if(!s.ground&&(s.gear&&s.speed>(s.gearSpeed??105)||s.flaps>0&&s.speed>(s.flapSpeed??115)))return 'config';
   if(s.systemFaults>0)return 'system';
   if(!s.ground&&s.offRoute)return 'offRoute';
   return null

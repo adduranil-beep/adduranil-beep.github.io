@@ -17,16 +17,16 @@ const SkyIncidents=(()=>{
   if(!s.fault&&(s.selected==='engine'&&s.air>=9||s.selected==='control'&&s.air>=12||s.selected==='brake'&&p.ground&&p.brake&&s.ground>=3)){
    s.fault=s.selected;events.push(add(s,s.fault,labels[s.fault]+' • SIM'));
   }
-  if(!p.ground&&p.speed<42){s.lowSeconds+=dt;if(s.lowSeconds>1&&!s.lowLogged){s.lowLogged=true;events.push(add(s,'low-speed','Kehilangan kecepatan dan daya angkat • SIM'))}}else{s.lowSeconds=0;s.lowLogged=false}
+  if(!p.ground&&p.speed<(p.lowSpeed??42)){s.lowSeconds+=dt;if(s.lowSeconds>1&&!s.lowLogged){s.lowLogged=true;events.push(add(s,'low-speed','Kehilangan kecepatan dan daya angkat • SIM'))}}else{s.lowSeconds=0;s.lowLogged=false}
   const density=clamp(p.cbDensity||0,0,1);
   if(!p.ground&&density>.22){s.cbSeconds+=dt;s.clearSeconds=0;if(!s.cb&&s.cbSeconds>.45){s.cb=true;events.push(add(s,'cb','Turbulensi dalam awan CB • SIM'))}}
   else{if(density<.10||p.ground){s.clearSeconds+=dt;if(s.clearSeconds>.8&&s.cb){s.cb=false;events.push(add(s,'cb-clear','Keluar dari area CB • SIM'))}}s.cbSeconds=Math.max(0,s.cbSeconds-dt)}
   const desired=s.cb?Math.max(.20,density):0;s.shake+=(desired-s.shake)*Math.min(1,dt*4);
   return events;
  }
- function contact({onRunway,speed,vertical,bank,gear}){
+ function contact({onRunway,speed,vertical,bank,gear,safeSpeed=94}){
   // These are scoring thresholds for the existing arcade model, not real landing limits.
-  if(onRunway&&gear&&Math.abs(vertical)<5&&Math.abs(bank)<14&&speed<94)return 'safe';
+  if(onRunway&&gear&&Math.abs(vertical)<5&&Math.abs(bank)<14&&speed<safeSpeed)return 'safe';
   if(Math.abs(vertical)>9||Math.abs(bank)>32)return 'impact';
   if(!onRunway)return 'off-field';
   if(!gear)return 'gear-up';

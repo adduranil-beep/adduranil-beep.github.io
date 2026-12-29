@@ -13,12 +13,12 @@ test('runway departures distinguish longitudinal and lateral, including rotated 
 test('terminal report is idempotent and freezes later incident progression',()=>{const s=I.create('engine');const r=I.finish(s,'impact',{speed:50});assert.equal(r.score,0);assert.equal(I.finish(s,'overrun'),r);assert.equal(step(s,20).length,0);assert.equal(s.log.length,1);assert.equal(I.finish(I.create(),'recovered',{score:81}).score,81)});
 test('incident warning has priority and alarm throttle remains intact',()=>{const s={active:true,incidentEnd:true,cb:true,fault:true};assert.equal(A.classify(s),'impact');assert.equal(A.classify({...s,incidentEnd:false}),'cb');assert.equal(A.classify({...s,incidentEnd:false,cb:false}),'fault');const a=A.create();assert.equal(A.tick(a,s,0).play,'impact');assert.equal(A.tick(a,s,100).play,null)});
 test('sustained low speed is logged once per episode but not an automatic crash',()=>{const s=I.create();assert.equal(step(s,3,{...p,speed:35}).filter(e=>e.id==='low-speed').length,1);assert.equal(step(s,2,{...p,speed:35}).length,0);step(s,2);assert.equal(step(s,2,{...p,speed:35}).filter(e=>e.id==='low-speed').length,1);assert.equal(s.result,null)});
-const fs=require('node:fs'),vm=require('node:vm'),SkyPanels=require('../panels.js'),SkyDeck=require('../deck.js');
+const fs=require('node:fs'),vm=require('node:vm'),SkyPanels=require('../panels.js'),SkyDeck=require('../deck.js'),SkyPerformance=require('../performance.js');
 const source=fs.readFileSync(require.resolve('../flight.js'),'utf8');
 const simCode=source.slice(source.indexOf('function sim(dt){'),source.indexOf('const c=$(\'cockpit\');'));
 function actualSim(state){
  const r={x:0,z:0,length:1000,width:50,angle:0},stops=[],incident=I.create();incident.runway=r;
- const ctx={state,started:true,paused:false,groundArrival:null,incident,SkyIncidents:I,incidentTick(){},active:()=>false,SkyPanels,panelState:SkyPanels.create(SkyDeck.get('A320'),state.thr||0),
+ const ctx={state,started:true,paused:false,groundArrival:null,incident,SkyIncidents:I,SkyPerformance,variant:"A320",speedAltitude:s=>Math.max(0,s.y-3.31),speedIAS:s=>SkyPerformance.indicated(SkyPerformance.get("A320"),s.v,Math.max(0,s.y-3.31)),incidentTick(){},active:()=>false,SkyPanels,panelState:SkyPanels.create(SkyDeck.get('A320'),state.thr||0),
  routeSession:null,freeSector:false,mission:'free',pilotAxes:()=>({pitch:0,roll:0,yaw:0}),apControls:(s,a)=>a,terrainY:()=>0,runwayAt:(x,z)=>Math.abs(x)<=25&&Math.abs(z)<=500?r:null,
  rad:x=>x*Math.PI/180,deg:x=>x*180/Math.PI,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),mix:(a,b,t)=>a+(b-a)*t,wrap:x=>x,integrateAltitude:(s,dt)=>{s.y+=s.vs*dt},say(){},apOff(){},sync(){},updateFreeGeo(){},wxData:null,showMsg:0,stopIncident:(kind,s)=>{stops.push(kind);s.done=true},incidentReport(){}};
  vm.runInNewContext(simCode,ctx);return {ctx,stops};
