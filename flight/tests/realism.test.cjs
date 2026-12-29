@@ -21,3 +21,8 @@ test('exterior animation updates only visual rig, separate from control state',(
  const state={ground:true,gear:true,v:7,spoiler:2};c.update(state,1050);assert.ok(c.jet.userData.wheelSpin[0].spin.rotation.x<0);assert.equal(c.jet.userData.spoilers[0].rotation.x,-.78);assert.equal(state.v,7);assert.equal(state.spoiler,2);
  state.ground=false;c.update(state,1100);assert.ok(c.jet.userData.wingRig[0].rig.rotation.z>0);
 });
+test('all instance batches have initialized colors so shared WebGL material never reads null instanceColor',()=>{
+ const c={T};vm.runInNewContext(s.slice(s.indexOf('function instanced('),s.indexOf('// Representative passenger variants'))+'\nthis.make=instanced;',c);
+ const group=new T.Group(),m=c.make(group,new T.BoxGeometry(),new T.MeshStandardMaterial(),[[0,0,0,1,1,1],[1,1,1,1,1,1]]);
+ assert.equal(m.instanceColor.count,2);assert.ok(m.instanceColor.array.every(v=>v===1))
+});

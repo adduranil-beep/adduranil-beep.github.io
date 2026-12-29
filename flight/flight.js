@@ -68,7 +68,7 @@ function terrainWith(x,z,field,datum,lo=layout){
  return (Math.max(0,absoluteTerrain(x,z,field,lo))-datum)*clearance
 }
 function terrainY(x,z){if(freeSector)return 0;return terrainWith(x,z,terrainField,airportDatum)}
-function instanced(parent,geo,mat,items){if(!items.length)return;let m=new T.InstancedMesh(geo,mat,items.length), o=new T.Object3D();items.forEach((p,i)=>{o.position.set(p[0],p[1],p[2]);o.scale.set(p[3]||1,p[4]||1,p[5]||1);o.rotation.set(0,p[6]||0,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.instanceMatrix.needsUpdate=true;parent.add(m);return m}
+function instanced(parent,geo,mat,items){if(!items.length)return;let m=new T.InstancedMesh(geo,mat,items.length), o=new T.Object3D();items.forEach((p,i)=>{o.position.set(p[0],p[1],p[2]);o.scale.set(p[3]||1,p[4]||1,p[5]||1);o.rotation.set(0,p[6]||0,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.instanceMatrix.needsUpdate=true;for(let i=0;i<items.length;i++)m.setColorAt(i,new T.Color(0xffffff));m.instanceColor.needsUpdate=true;parent.add(m);return m}
 // Representative passenger variants, rounded public manufacturer length/span in metres.
 const aircraftReference={A220:[38.7,35.1,11.5],A320:[37.6,35.8,11.76],A321:[44.5,35.8,11.76],'B737-800':[39.5,35.8,12.5],'B737-MAX':[39.5,35.9,12.3],A330:[63.66,60.3,16.79],B787:[62.8,60.1,17],A350:[66.8,64.8,17.1],B777:[73.9,64.8,18.5],B747:[76.3,68.4,19.4],A380:[72.7,79.8,24.1]};
 function visualAircraftProfile(variant,base){
@@ -302,7 +302,7 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
   bladeGeo.setAttribute('position',new T.Float32BufferAttribute([-.055,.26,.01,.12,.30,.08,-.24,.70,.06,.05,.76,-.02,-.40,1.12,.10,-.12,1.14,-.10],3));
   bladeGeo.setIndex([0,1,2,1,3,2,2,3,4,3,5,4]);bladeGeo.computeVertexNormals();
   const bladeCount=F.eng>=1.4?22:24,blades=new T.InstancedMesh(bladeGeo,bladeMat,bladeCount),dummy=new T.Object3D();
-  for(let i=0;i<bladeCount;i++){dummy.rotation.set(0,0,i*Math.PI*2/bladeCount);dummy.updateMatrix();blades.setMatrixAt(i,dummy.matrix)}
+  for(let i=0;i<bladeCount;i++){dummy.rotation.set(0,0,i*Math.PI*2/bladeCount);dummy.updateMatrix();blades.setMatrixAt(i,dummy.matrix);blades.setColorAt(i,new T.Color(0xffffff))}blades.instanceColor.needsUpdate=true;
   rotor.add(blades);fans.push(rotor);if(isPlayer){const outlet=new T.Object3D();outlet.position.set(0,0,2.82);eg.add(outlet);exhausts.push(outlet)}
   const spinner=mesh(rotor,new T.SphereGeometry(.29,24,16),dark,0,0,-.20);spinner.scale.z=1.72;
   const spinnerTip=mesh(rotor,new T.SphereGeometry(.075,12,8),metal,0,0,-.66);
@@ -995,8 +995,8 @@ function buildMappedEnvironment(root,m,opt){
  }
  const tint=(mesh,arr)=>{if(mesh){arr.forEach((q,i)=>mesh.setColorAt(i,new T.Color(q[7])));mesh.instanceColor.needsUpdate=true}};
  // One low-poly rounded geometry per batch; all vehicles share it.
- const roundedCar=new T.SphereGeometry(1,12,8);tint(instanced(g,roundedCar,white,bodyCars),bodyCars);
- instanced(g,new T.SphereGeometry(1,12,8),glass,cabins);tint(instanced(g,new T.SphereGeometry(1,10,6),white,tops),tops);
+ const roundedCar=new T.SphereGeometry(1,12,8);tint(instanced(g,roundedCar,white.clone(),bodyCars),bodyCars);
+ instanced(g,new T.SphereGeometry(1,12,8),glass,cabins);tint(instanced(g,new T.SphereGeometry(1,10,6),white.clone(),tops),tops);
  const wheelGeo=new T.CylinderGeometry(1,1,1,10);wheelGeo.rotateZ(Math.PI/2);instanced(g,wheelGeo,black,tyres);
  instanced(g,new T.BoxGeometry(1,1,1),white,fronts);instanced(g,new T.BoxGeometry(1,1,1),material(0x842f27,.66),backs);
  instanced(g,new T.CylinderGeometry(.75,1,1,6),material(0x786747,.95),trees);
