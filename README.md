@@ -41,3 +41,5 @@ Skyways v4.30: cahaya malam geografis NASA Black Marble 2016, detail lampu kota/
 Skyways v4.31: titik cahaya berdasarkan VIIRS 2016 detail area (8 daerah offline), jalan terpetakan Jakarta/Surabaya/Makassar, tanpa grid jalan buatan; detail NASA dimuat saat malam.
 Skyways v4.32: ATC SIM respons situasional cuaca, posisi dan radar, TTS lokal dinamis, sumber/waktu laporan, ulang pesan sebelumnya.
 Skyways v4.33: profil kecepatan 17 model, IAS EST/TAS/GS/Mach, jelajah sesuai referensi publik, akselerasi dan konfigurasi game per tipe.
+
+Skyways v4.34: dialog pilot dan ATC SIM dinamis mengikuti rute, posisi, fase, progres, cuaca dan radar; laporan otomatis sepanjang perjalanan.

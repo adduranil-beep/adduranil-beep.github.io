@@ -3,14 +3,12 @@
 (() => {
  const $=id=>document.getElementById(id);
  const DEFAULT={nav:true,beacon:true,strobe:false,landing:true,taxi:true,panel:true};
- const lights={...DEFAULT};let auto=true,enabled=true;
- try{auto=localStorage.getItem('skyways-radio-auto')!=='off';enabled=localStorage.getItem('skyways-radio-enabled')!=='off'}catch{}
+ const lights={...DEFAULT};let auto=true,enabled=true,cabin=true;
+ try{auto=localStorage.getItem('skyways-radio-auto')!=='off';enabled=localStorage.getItem('skyways-radio-enabled')!=='off';cabin=localStorage.getItem('skyways-cabin-enabled')!=='off'}catch{}
  // Original pilot phrases; controller replies are generated from the current simulator snapshot.
  const pilots={
-  ready:'Siap berangkat.',climb:'Sudah mengudara dan menanjak.',cruise:'Sudah memasuki jelajah.',approach:'Mendekati tujuan.',landed:'Sudah berada di darat.',manual:'Mengambil kendali manual.',weather:'Meminta pembaruan cuaca.',free:'Terbang dalam mode bebas.',taxi:'Meminta informasi posisi darat.',parked:'Melaporkan posisi parkir.',traffic:'Meminta informasi lalu lintas.',incident:'Melaporkan gangguan dalam simulasi.'
+  progress:'Melaporkan posisi dan kemajuan penerbangan.',deviation:'Melaporkan perubahan jalur.',ready:'Siap berangkat.',climb:'Sudah mengudara dan menanjak.',cruise:'Sudah memasuki jelajah.',approach:'Mendekati tujuan.',landed:'Sudah berada di darat.',manual:'Mengambil kendali manual.',weather:'Meminta pembaruan cuaca.',free:'Terbang dalam mode bebas.',taxi:'Meminta informasi posisi darat.',parked:'Melaporkan posisi parkir.',traffic:'Meminta informasi lalu lintas.',incident:'Melaporkan gangguan dalam simulasi.'
  };
- const pilotSpeech={taxi:'Request ground position information.',parked:'Reporting parked position.',traffic:'Request traffic information.',incident:'Reporting a simulated incident.'};
- const staticPilot=new Set(['ready','climb','cruise','approach','landed','manual','weather','free']);
  const phase=s=>s.incident?'incident':s.groundPhase==='parked'?'parked':s.groundPhase&&s.groundPhase!=='ready'?'taxi':s.phase==='complete'||s.ground&&s.stage===2?'landed':s.phase==='arrival'||s.mission==='landing'?'approach':s.phase==='cruise'?'cruise':s.mission==='free'?'free':s.ground?'ready':'climb';
  const number=(v,lo,hi)=>typeof v==='number'&&Number.isFinite(v)&&v>=lo&&v<=hi?Math.round(v):null;
  const numText=(v,unit)=>v==null?'data tidak tersedia':v+' '+unit;
@@ -20,9 +18,13 @@
   if(manual==='night')return ['Malam cerah','clear night'];if(manual==='evening')return ['Senja','evening'];if(!Number.isFinite(code))return ['Cuaca tidak diketahui','weather unknown'];
   if(code>=95)return ['Badai petir','thunderstorms'];if(code>=71&&code<=77||code===85||code===86)return ['Salju','snow'];if(code>=51&&code<=82)return ['Hujan','rain'];if(code===45||code===48)return ['Kabut','fog'];if(code>=2)return ['Berawan','cloudy'];return ['Cerah','clear'];
  }
+ function currentWeather(s,now){
+  const w=s.weather||{},d=w.data;
+  return !!d&&w.mode==='live'&&['METAR','model'].includes(d.source)&&Number.isFinite(d.time)&&d.time<=now+15*60000&&now-d.time<=(d.source==='METAR'?90:45)*60000&&Number.isFinite(w.distance)&&w.distance<=15;
+ }
  function weatherReport(s,now=Date.now()){
-  const w=s.weather||{},d=w.data,loc=locationName(s),mode=w.mode,dist=Number.isFinite(w.distance)?w.distance:Infinity;
-  const valid=!!d&&Number.isFinite(d.time)&&d.time<=now+15*60000&&now-d.time<=(d.source==='METAR'?90:45)*60000&&dist<=15;
+  const w=s.weather||{},d=w.data,loc=locationName(s),mode=w.mode;
+  const valid=currentWeather(s,now);
   // Never promote the fallback/manual forecast, stale distant sample or loading state to live.
   if(mode==='live'&&(!valid||d.source==='manual'||!['METAR','model'].includes(d.source))){
    const detail=w.status==='loading'?'Sedang mengambil data area ini.':'Data terbaru area ini belum tersedia.';
@@ -43,8 +45,68 @@
   const label=t.sim?'RADAR SIM':'ADS-B snapshot '+utc(t.time),nearest=t.nearest==null?'':', terdekat '+t.nearest.toFixed(1)+' NM';
   return {id:label+' • '+t.count+' kontak dalam '+t.range+' NM'+nearest+'. Bukan jaminan area bebas pesawat.',en:(t.sim?'Simulated radar. ':'Traffic snapshot. ')+t.count+' contacts within '+t.range+' nautical miles'+(t.nearest==null?'':'. Nearest '+t.nearest.toFixed(1)+' nautical miles')+'. Not a traffic clearance.'};
  }
+ // Controller names are fictional service roles, not real frequencies or clearance.
+ const code=x=>typeof x==='string'&&/^[A-Z0-9]{3,4}$/.test(x)?x:null;
+ // Name is session-only, not part of weather, radar or multiplayer requests.
+ function cleanPilot(value){
+  const name=typeof value==='string'?value.normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/\s+/g,' ').trim():'';
+  return /^[A-Za-z][A-Za-z .'-]{0,31}$/.test(name)?name:null;
+ }
+ function captain(s){return cleanPilot(s.pilotName)||null}
+ function call(s,en=false){const name=captain(s);return (en?'Skyways two one':'Skyways 21')+(name?(en?', Captain ':', Kapten ')+name:'')}
+ function routeContext(s){
+  const r=s.route||{},from=code(r.from),to=code(r.to),ap=code(s.airport);
+  const p=phase(s),air=p==='cruise'||p==='free'||p==='climb'&&(!ap||s.altitude>2500);
+  const station=air?'EN ROUTE':p==='approach'?(to||ap||'AREA')+' APPROACH':p==='parked'||p==='taxi'||p==='ready'?(p==='ready'?from||ap||'AREA':ap||to||from||'AREA')+' GROUND':(ap||to||from||'AREA')+' TOWER';
+  const percent=Number.isFinite(r.progress)?number(r.progress*100,0,100):null,remaining=number(r.remainingKm,0,21000);
+  const pair=from&&to?from+' → '+to:null, pairEn=from&&to?from+' to '+to:null;
+  return {p,station,from,to,pair,pairEn,percent,remaining,offRoute:!!r.offRoute,manual:!!r.manual,lat:number(s.lat,-90,90),lon:number(s.lon,-180,180)};
+ }
+ function positionText(s,en=false){
+  if(!Number.isFinite(s.lat)||!Number.isFinite(s.lon)||Math.abs(s.lat)>90||Math.abs(s.lon)>180)return '';
+  return en?Math.abs(s.lat).toFixed(2)+' '+(s.lat<0?'south':'north')+', '+Math.abs(s.lon).toFixed(2)+' '+(s.lon<0?'west':'east'):s.lat.toFixed(2)+'°, '+s.lon.toFixed(2)+'°';
+ }
+ function pilotReport(key,s){
+  const r=routeContext(s),spd=number(s.speed,0,1000),alt=number(s.altitude,0,60000),hdg=number(s.heading,0,360),pos=positionText(s),posEn=positionText(s,true);
+  const actions={ready:'Ready for simulated departure.',climb:'Airborne.',cruise:'Established in cruise.',approach:'Approaching destination.',landed:'On the ground.',taxi:'Reporting ground movement.',parked:'Parked.',free:'Free flight.',manual:'Reporting manual control.',weather:'Request current area weather.',traffic:'Request traffic information.',incident:'Reporting a simulated incident.',progress:'Position report.',deviation:'Reporting route status.'};
+  const id=call(s)+' ke '+r.station+' SIM. '+pilots[key]+(r.pair?' Rute '+r.pair+'.':'')+(pos?' Posisi '+pos+'.':'')+(spd==null?'':' '+spd+' kt '+(s.speedKind||'')+'.')+(!s.ground&&alt!=null?' '+alt+' ft'+(hdg==null?'':', heading '+hdg+'°')+'.':'')+(r.remaining==null?'':' Sisa '+r.remaining+' km.');
+  const en=call(s,true)+' to '+r.station+'. '+actions[key]+(r.pairEn?' Route '+r.pairEn+'.':'')+(posEn?' Position '+posEn+'.':'')+(spd==null?'':' Speed '+spd+' knots.')+(!s.ground&&alt!=null?' Altitude '+alt+' feet'+(hdg==null?'':', heading '+hdg+' degrees')+'.':'')+(r.remaining==null?'':' '+r.remaining+' kilometers remaining.')+(r.offRoute?' Off simulated route.':'');
+  return {id,en};
+ }
+ function routeReply(key,s,now){
+  const r=routeContext(s),pos=positionText(s),posEn=positionText(s,true),w=s.weather||{},d=w.data;
+  let id=r.station+' SIM → '+call(s)+'. ',en=r.station+' simulator to '+call(s,true)+'. ';
+  if(r.pair){id+='Rute '+r.pair+(r.manual?' (panduan manual)':'')+'. ';en+='Route '+r.pairEn+(r.manual?', manual guidance':'')+'. '}
+  if(pos){id+='Posisi '+pos+'. ';en+='Position '+posEn+'. '}
+  if(r.percent!=null&&r.p==='cruise'){id+='Perjalanan '+r.percent+'%. ';en+=r.percent+' percent complete. '}
+  if(r.remaining!=null){id+='Sisa '+r.remaining+' km. ';en+=r.remaining+' kilometers remaining. '}
+  if(r.offRoute){id+='Keluar jalur SIM. Periksa garis rute pada NAV. ';en+='Off simulated route. Check the game navigation map. '}
+  else if(key==='deviation'&&r.pair){id+='Kembali ke jalur SIM. ';en+='Back on simulated route. '}
+  if(key==='weather'||key==='traffic')return {id,en};
+  if(currentWeather(s,now)){const [ci,ce]=condition(d.code),when=utc(d.time);id+='Cuaca '+ci+' ('+(d.source==='METAR'?'METAR':'MODEL')+' '+when+'). ';en+=ce+' weather, '+(d.source==='METAR'?'airport report':'model')+' at '+when.replace(':',' ')+'. '}
+  else if(w.mode==='live'){id+='Cuaca aktual area belum tersedia. ';en+='Current local weather unavailable. '}
+  else if(d){const [ci,ce]=condition(d.code,d.manual);id+='Cuaca SIM '+ci+'. ';en+='Simulator weather '+ce+'. '}
+  return {id,en};
+ }
+ function cabinReport(s){
+  const safe=x=>typeof x==='string'?x.normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9 .'-]/g,' ').replace(/ +/g,' ').trim().slice(0,48):'';
+  const r=routeContext(s),from=safe(s.route?.fromCity)||r.from||safe(s.airportCity)||code(s.airport),to=safe(s.route?.toCity)||r.to||safe(s.airportCity)||code(s.airport),dest=to?' '+to:' tujuan',destEn=to?' '+to:' our destination',airline=safe(s.airline)||'Skyways';
+  const choices={
+   ready:{id:'Selamat datang di penerbangan '+airline+'.'+(from&&r.to?' Perjalanan dari '+from+' menuju '+to+'.':'')+' Mohon kenakan sabuk pengaman.',en:'Welcome aboard '+airline+'.'+(from&&r.to?' From '+from+' to '+to+'.':'')+' Please fasten your seat belt.'},
+   cruise:{id:'Bapak dan Ibu, kita telah berada pada fase jelajah'+(r.to?' menuju '+to:'')+'. Terima kasih telah terbang bersama kami.',en:'Ladies and gentlemen, we are now cruising'+(r.to?' towards '+to:'')+'. Thank you for flying with us.'},
+   approach:{id:'Bapak dan Ibu, kita mendekati'+dest+'. Mohon kembali ke tempat duduk dan kenakan sabuk pengaman.',en:'Ladies and gentlemen, we are approaching'+destEn+'. Please return to your seat and fasten your seat belt.'},
+   landed:{id:'Selamat datang di'+dest+'. Mohon tetap duduk sampai pesawat berhenti sepenuhnya.',en:'Welcome to'+destEn+'. Please remain seated until the aircraft has come to a complete stop.'},
+   parked:{id:'Pesawat telah tiba di tempat parkir. Terima kasih telah terbang bersama '+airline+'.',en:'We have arrived at our parking stand. Thank you for flying with '+airline+'.'},
+   incident:{id:'Bapak dan Ibu, mohon tetap tenang dan kenakan sabuk pengaman.',en:'Ladies and gentlemen, please remain calm and fasten your seat belts.'}
+  };
+  const a=choices[r.p],name=captain(s);return a&&name?{id:'Kapten '+name+' menyampaikan: '+a.id,en:'Captain '+name+' speaking. '+a.en}:a||null;
+ }
+ function boundedSpeech(text){if(text.length<=420)return text.trim();const end=text.lastIndexOf('. ',418);return end>0?text.slice(0,end+1):text.slice(0,420).trim()}
+ function rShort(s){const r=routeContext(s);return r.station+' simulator to '+call(s,true)+'. '+(r.pairEn?'Route '+r.pairEn+'. ':'')}
  function reply(key,s,now=Date.now()){
-  if(key==='weather')return weatherReport(s,now);if(key==='traffic')return trafficReport(s);
+  const context=routeReply(key,s,now);
+  if(key==='weather'||key==='traffic'){const data=key==='weather'?weatherReport(s,now):trafficReport(s);return {id:context.id+data.id,en:(context.en+data.en).length<=420?context.en+data.en:boundedSpeech(rShort(s)+data.en)}};
+
   const p=phase(s),loc=locationName(s),speed=number(s.speed,0,1000),alt=number(s.altitude,0,60000),hdg=number(s.heading,0,360),rwy=/^[0-9]{2}[LCR]?\/[0-9]{2}[LCR]?$/.test(s.runway||'')?s.runway:'',auto=s.automatic?'AUTO':'MANUAL';
   const label={ready:'di darat, persiapan',climb:'mengudara',cruise:'jelajah',approach:'pendekatan',landed:'pendaratan selesai',free:'terbang bebas',taxi:'operasi darat',parked:'parkir',incident:'gangguan SIM'}[p];
   const eng={ready:'on ground, preparing',climb:'airborne',cruise:'cruising',approach:'on approach',landed:'landing completed',free:'free flight',taxi:'ground operations',parked:'parked',incident:'simulated incident'}[p];
@@ -54,38 +116,42 @@
   if(s.incident){id+=' Gangguan '+String(s.incident).slice(0,65)+'; pantau peringatan game.';en+=' Simulated malfunction. Check game alerts.'}
   else if(s.inCloud){id+=' Di dalam awan SIM.';en+=' Aircraft in simulated cloud.'}
   if(s.weather?.data&&s.weather.mode!=='live'&&['storm','rain'].includes(s.weather.data.kind)){id+=' Cuaca manual '+condition(s.weather.data.code)[0]+'.';en+=' Manual simulated '+condition(s.weather.data.code)[1]+'.'}
-  return {id,en:en.trim()};
+  return {id:context.id+id,en:(context.en+en).length<=420?(context.en+en).trim():boundedSpeech(rShort(s)+en)};
  }
  function flags(t,s){const cycle=((t%2100)+2100)%2100;return {nav:lights.nav,beacon:lights.beacon&&cycle<160,strobe:lights.strobe&&(cycle<65||(cycle>180&&cycle<245)),landing:lights.landing,taxi:lights.taxi&&!!s.gear,panel:lights.panel}}
  function paint(){
   for(const b of document.querySelectorAll('[data-light]')){const on=!!lights[b.dataset.light];b.setAttribute('aria-pressed',String(on));b.querySelector('small').textContent=on?'ON':'OFF'}
   const n=Object.values(lights).filter(Boolean).length;$('systems-count').textContent=n+' / 6';
-  for(const [id,on] of [['radio-auto',auto],['radio-enable',enabled]]){const b=$(id);b.setAttribute('aria-pressed',String(on));b.textContent=id==='radio-auto'?'AUTO '+(on?'ON':'OFF'):'RADIO '+(on?'ON':'OFF')}
+  for(const [id,on] of [['radio-auto',auto],['radio-enable',enabled],['cabin-enable',cabin]]){const b=$(id);b.setAttribute('aria-pressed',String(on));b.textContent=(id==='radio-auto'?'AUTO ':id==='cabin-enable'?'KABIN ':'RADIO ')+(on?'ON':'OFF')}
  }
  function setLight(k,on){if(!Object.prototype.hasOwnProperty.call(lights,k))return false;lights[k]=!!on;paint();return true}
- let phaseBefore=null,last=null,running=false,pending=null,epoch=0,heard=[],snap=null,nextAuto=0,voiceStatus='STANDBY',refreshWeather=null;
+ let phaseBefore=null,last=null,running=false,pending=null,epoch=0,heard=[],snap=null,nextAuto=0,voiceStatus='STANDBY',refreshWeather=null,lastAutoAt=0,lastBand=-1,lastOff=null,lastStation=null,cabinPending=null;
  function transcript(role,line){
-  const speaker=role==='p'?'PILOT':'ATC SIM',at=utc(Date.now());
+  const speaker=role==='p'?'PILOT':role==='id'?'KABIN · ID':role==='en'?'CABIN · EN':'ATC SIM',at=utc(Date.now());
   heard.unshift({speaker,line,at});if(heard.length>8)heard.pop();
   const row=document.createElement('div');row.className='radio-entry';const name=document.createElement('b');name.textContent=speaker+' · '+at;const message=document.createElement('span');message.textContent=line;row.append(name,message);$('radio-log').prepend(row);while($('radio-log').children.length>8)$('radio-log').lastChild.remove();
   $('radio-caption').textContent=speaker+' · '+line;$('radio-caption').hidden=false;
  }
  function setRadioStatus(x){voiceStatus=x;$('radio-state').textContent=x}
- function cancel(){epoch++;running=false;pending=null;SkyAudio.stopVoice();$('radio-caption').hidden=true;setRadioStatus(enabled?'STANDBY':'OFF')}
- function reset(keepHistory=false){cancel();phaseBefore=null;nextAuto=0;snap=null;if(!keepHistory){last=null;heard=[];$('radio-log').replaceChildren()}}
+ function cancel(){epoch++;running=false;pending=null;cabinPending=null;SkyAudio.stopVoice();$('radio-caption').hidden=true;setRadioStatus(enabled?'STANDBY':'OFF')}
+ function reset(keepHistory=false){cancel();phaseBefore=null;nextAuto=0;snap=null;lastAutoAt=0;lastBand=-1;lastOff=null;lastStation=null;cabinPending=null;if(!keepHistory){last=null;heard=[];$('radio-log').replaceChildren()}}
  async function dialogue(job){
   if(!enabled||!snap?.active||document.hidden)return false;
-  const key=job.key,repeat=key==='repeat';if(repeat&&!last||!repeat&&!pilots[key])return false;
+  const key=['ready','climb','cruise','approach','landed','free','taxi','parked','incident'].includes(job.key)?phase(snap):job.key,repeat=key==='repeat';if(repeat&&!last||!repeat&&!pilots[key])return false;
   if(running){pending=job;return false}
   running=true;const id=++epoch;setRadioStatus('TX / RX');
   const valid=()=>id===epoch&&enabled&&snap?.active&&!document.hidden;
+  const initial=phase(snap),station=routeContext(snap).station;
   let fresh=null;if(key==='weather'&&snap.weather?.mode==='live'&&refreshWeather){try{fresh=Promise.resolve(refreshWeather()).catch(()=>{})}catch{}}
   if(!repeat){
    if(key==='weather'&&fresh)setRadioStatus('MEMUAT CUACA');
-   transcript('p',pilots[key]);
-   if(staticPilot.has(key))await SkyAudio.voice('radio/'+key+'-p.mp3');else await SkyAudio.speak?.(pilotSpeech[key]);
+   const pilot=pilotReport(key,snap);transcript('p',pilot.id);await SkyAudio.speak?.(pilot.en);
    if(!valid())return false;
    if(fresh){await Promise.race([fresh,new Promise(r=>setTimeout(r,10000))]);if(!valid())return false}
+  }
+  // An old exchange must not announce a former phase as the aircraft crosses into the next.
+  if(!repeat&&key!=='weather'&&key!=='traffic'&&(phase(snap)!==initial||routeContext(snap).station!==station)){
+   running=false;nextAuto=0;if(!pending?.manual)pending={key:phase(snap),manual:false};setRadioStatus('STANDBY');return false;
   }
   // Capture data at RX, not the moment the pilot pressed PTT.
   const result=repeat?last:reply(key,snap);transcript('a',repeat?'ULANG • '+result.id:result.id);
@@ -94,11 +160,31 @@
   running=false;nextAuto=performance.now()+(pending?.manual?0:3500);const sound=SkyAudio.status();setRadioStatus(spoken===false&&sound.enabled&&sound.volume>0?'TEKS • SUARA TIDAK TERSEDIA':'STANDBY');
   setTimeout(()=>{if(id===epoch&&!running)$('radio-caption').hidden=true},4500);return true;
  }
+ async function announceCabin(){
+  const msg=cabinReport(snap);if(!msg||!cabin||!enabled||!snap?.active)return;
+  running=true;const id=++epoch;setRadioStatus('PA KABIN · ID / EN');SkyAudio.cabinChime?.();
+  const valid=()=>id===epoch&&enabled&&snap?.active&&!document.hidden;
+  transcript('id',msg.id);const spokenId=await SkyAudio.speak?.(msg.id,'id');if(!valid())return;
+  transcript('en',msg.en);const spokenEn=await SkyAudio.speak?.(msg.en,'en');if(!valid())return;
+  running=false;nextAuto=performance.now()+1200;
+  const sound=SkyAudio.status();setRadioStatus((spokenId===false||spokenEn===false)&&sound.enabled&&sound.volume>0?'TEKS • SUARA KABIN BELUM LENGKAP':'STANDBY');
+  setTimeout(()=>{if(id===epoch&&!running)$('radio-caption').hidden=true},4500);
+ }
  function update(s){
-  snap=s;if(!s.active||document.hidden){if(running||pending)cancel();return}
-  const p=phase(s);if(p!==phaseBefore){phaseBefore=p;if(auto&&enabled&&!pending?.manual)pending={key:p,manual:false}}
+  snap=s;if(!s.active||document.hidden){if(running||pending||cabinPending)cancel();return}
+  const p=phase(s),r=routeContext(s),now=performance.now(),band=r.percent==null?-1:Math.min(3,Math.floor(r.percent/25));
+  const changed=p!==phaseBefore||r.station!==lastStation,routeChanged=lastOff!==null&&lastOff!==r.offRoute;
+  if(changed){const phaseChanged=p!==phaseBefore;phaseBefore=p;lastStation=r.station;if(auto&&enabled&&!pending?.manual)pending={key:p,manual:false};if(phaseChanged)cabinPending=auto&&cabin&&enabled&&cabinReport(s)?p:null}
+  else if(auto&&enabled&&!pending?.manual&&!s.ground&&p!=='incident'){
+   if(routeChanged&&r.pair)pending={key:'deviation',manual:false};
+   else if(!pending&&(p==='cruise'&&band>lastBand||now-lastAutoAt>=45000))pending={key:'progress',manual:false};
+  }
+  lastBand=band;lastOff=r.offRoute;
   const sound=SkyAudio.status(),ready=!sound.enabled||sound.volume===0||sound.active&&sound.context==='running';
-  if(enabled&&!running&&pending&&(pending.manual||ready)&&performance.now()>=nextAuto){const want=pending;pending=null;dialogue(want)}
+  if(enabled&&!running&&now>=nextAuto){
+   if(cabinPending&&cabin&&ready&&(!pending||!pending.manual&&['progress','deviation'].includes(pending.key))){cabinPending=null;announceCabin()}
+   else if(pending&&(pending.manual||ready)){const want=pending;pending=null;lastAutoAt=now;dialogue(want)}
+  }
  }
  function notify(key){if(auto&&enabled&&snap?.active&&pilots[key]&&!pending?.manual){pending={key,manual:key==='manual'};nextAuto=0}}
  function request(key){if(enabled&&snap?.active&&(pilots[key]||key==='repeat'&&last)){pending={key,manual:true};nextAuto=0}}
@@ -113,11 +199,12 @@
   $('lights-default').addEventListener('click',()=>{Object.assign(lights,DEFAULT);paint()});
   for(const b of document.querySelectorAll('[data-sys-tab]'))b.addEventListener('click',()=>open(b.dataset.sysTab));
   $('radio-enable').addEventListener('click',()=>{enabled=!enabled;if(!enabled)cancel();else if(auto&&snap?.active)request(phase(snap));try{localStorage.setItem('skyways-radio-enabled',enabled?'on':'off')}catch{}paint()});
-  $('radio-auto').addEventListener('click',()=>{auto=!auto;if(!auto)pending=null;else if(snap?.active)pending={key:phase(snap),manual:false};try{localStorage.setItem('skyways-radio-auto',auto?'on':'off')}catch{}paint()});
+  $('radio-auto').addEventListener('click',()=>{auto=!auto;if(!auto){pending=null;cabinPending=null;}else if(snap?.active)pending={key:phase(snap),manual:false};try{localStorage.setItem('skyways-radio-auto',auto?'on':'off')}catch{}paint()});
+  $('cabin-enable').addEventListener('click',()=>{cabin=!cabin;if(!cabin)cabinPending=null;else if(auto&&snap?.active&&cabinReport(snap))cabinPending=phase(snap);try{localStorage.setItem('skyways-cabin-enabled',cabin?'on':'off')}catch{}paint()});
   $('radio-ptt').addEventListener('click',()=>request(snap?phase(snap):'ready'));$('radio-weather').addEventListener('click',()=>request('weather'));
   $('radio-repeat').addEventListener('click',()=>request('repeat'));$('radio-traffic').addEventListener('click',()=>request('traffic'));
   document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()});window.addEventListener('pagehide',cancel);
   paint();open('fcu');
  }
- window.SkySystems={init,configure,flags,lights,setLight,phase,reply,weatherReport,trafficReport,update,notify,reset,cancel,open,status:()=>({enabled,auto,running,pending:pending?.key||null,phase:phaseBefore,last,voiceStatus,heard:heard.slice()})};
+ window.SkySystems={init,configure,flags,lights,setLight,phase,reply,pilotReport,cabinReport,cleanPilot,routeContext,weatherReport,trafficReport,update,notify,reset,cancel,open,status:()=>({enabled,auto,cabin,running,pending:pending?.key||null,phase:phaseBefore,last,voiceStatus,heard:heard.slice()})};
 })();

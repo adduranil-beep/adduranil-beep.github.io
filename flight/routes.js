@@ -89,7 +89,7 @@
   function setFlight(r){active=r;refresh()}
   function setPair(a,b){active=null;$('origin-search').value='';$('dest-search').value='';populate($('origin'),'',a);populate($('destination'),'',b);change()}
   function init(options){
-    onStart=options.start;onOpen=options.open;onClose=options.close;$('route-free').addEventListener('click',()=>{const ap=byCode.get($('origin').value);if(!ap)return;$('route-panel').hidden=true;active=null;options.free(ap)});$('route-new').addEventListener('click',()=>{options.newRoute();active=null;open()}); $('route-skip').addEventListener('click',()=>{if(active&&active.phase==='cruise'){close();options.approach()}});
+    onStart=options.start;onOpen=options.open;onClose=options.close;$('route-free').addEventListener('click',()=>{const ap=byCode.get($('origin').value);if(!ap||options.beforeStart&&!options.beforeStart())return;$('route-panel').hidden=true;active=null;options.free(ap)});$('route-new').addEventListener('click',()=>{options.newRoute();active=null;open()}); $('route-skip').addEventListener('click',()=>{if(active&&active.phase==='cruise'){close();options.approach()}});
     setPair('CGK','DPS');
     $('airport-count').textContent=rows.length.toLocaleString('id-ID')+' bandara • '+rows.filter(x=>x[3]==='ID').length+' Indonesia';
     $('origin-search').addEventListener('input',()=>{populate($('origin'),$('origin-search').value,$('origin').value);change()});
@@ -104,7 +104,7 @@
     canvas.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const scale=fitScale*zoom;center.lon=normalLon(center.lon-(e.clientX-drag.x)/scale);center.lat=clamp(center.lat+(e.clientY-drag.y)/scale,-89,89);drag.x=e.clientX;drag.y=e.clientY;draw()});
     for(const e of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(e,()=>drag=null);
     canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*(e.deltaY<0?1.15:.87),.6,35);draw()},{passive:false});
-    $('route-start').addEventListener('click',()=>{const r=selected();if(!r)return;$('route-panel').hidden=true;setFlight(r);onStart(r)});
+    $('route-start').addEventListener('click',()=>{const r=selected();if(!r||options.beforeStart&&!options.beforeStart())return;$('route-panel').hidden=true;setFlight(r);onStart(r)});
     $('route-cancel').addEventListener('click',close);
     $('route-btn').addEventListener('click',open);$('route-menu').addEventListener('click',open);
     window.addEventListener('resize',()=>{if(!$('route-panel').hidden)fit()});
