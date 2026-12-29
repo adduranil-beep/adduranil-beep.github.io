@@ -77,6 +77,23 @@ function visualAircraftProfile(variant,base){
  const rise=F.prop?-.92:Math.max(0,3.04*(F.h-1));F.tail=(height-3.31-rise)/(7.4*F.h);
  return {...F,length,span,height};
 }
+// Forward-facing light fixtures: positions tied to the visual wing/body datum.
+// The luminous lens is in front of the housing, not buried in the airfoil.
+function addForwardLamp(parent,xyz,scale,kind,materials,nodes){
+ const [metal,dark,lensMat,glowMat,beamMat]=materials,[x,y,z]=xyz,[sx,sy,sz]=scale;
+ const fixture=new T.Group();fixture.name='forward '+kind+' fixture';fixture.position.set(x,y,z);fixture.scale.set(1/sx,1/sy,1/sz);parent.add(fixture);
+ const radius=kind==='landing'?.21:.17,base=cyl(fixture,0,0,.035,radius*1.24,radius*1.06,.16,metal,20);
+ base.rotation.x=Math.PI/2;
+ const glass=mesh(fixture,new T.SphereGeometry(radius,20,12),dark,0,0,-.085);glass.scale.z=.28;
+ const emit=new T.Group();emit.name=kind+' luminous lens';fixture.add(emit);
+ const lens=mesh(emit,new T.SphereGeometry(radius*.87,20,12),lensMat,0,0,-.15);lens.scale.z=.38;
+ const glare=new T.Sprite(glowMat);glare.name=kind+' light bloom';glare.position.set(0,0,-.23);
+ const glow=kind==='landing'?2.45:1.7;glare.scale.set(glow,glow,1);glare.renderOrder=6;emit.add(glare);
+ const length=kind==='landing'?21:12,cone=mesh(emit,new T.ConeGeometry(kind==='landing'?2.2:1.65,length,24,1,true),beamMat,0,-length*.04,-length*.50-.20);
+ cone.rotation.x=Math.PI/2-.08;cone.visible=false;cone.name=kind+' atmospheric beam';
+ nodes[kind].push(emit);nodes.forward.push({kind,fixture,emit,lens,glare,cone,glow});
+ return fixture
+}
 function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null){
  // Visual profiles inspired by civil types, not exact engineering replicas; all share
  // the game flight model and runway datum. The gear is independent of the body loft.
@@ -232,11 +249,19 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
    for(const [a,b,col] of [[.12,.49,accent],[.26,.55,'#e6f1ed']]){c.fillStyle=col;c.beginPath();c.moveTo(0,h*a);c.bezierCurveTo(w*.26,h*(a+.06),w*.59,h*(b+.13),w,h*(b+.15));c.lineTo(w,h*(b+.06));c.bezierCurveTo(w*.55,h*(b+.02),w*.21,h*(a-.08),0,h*(a-.06));c.fill()}
   });
   const finPaint=new T.MeshStandardMaterial({map:finMap,roughness:.39,metalness:.12,envMap:reflectionSky,envMapIntensity:.45});const bladeMat=metal.clone();bladeMat.side=T.DoubleSide;
-  const navL=new T.MeshBasicMaterial({color:0xff273e}),navR=new T.MeshBasicMaterial({color:0x31ec91}),beacon=new T.MeshBasicMaterial({color:0xff5c49}),whiteLight=new T.MeshBasicMaterial({color:0xf5f4dc});
-  const enginePaint=indo?material(indo.engine,.34,.12):shell;aircraftMaterials.set(key,[shell,trim,dark,rubber,metal,wingPaint,panel,skin,navL,navR,beacon,whiteLight,finPaint,bladeMat,enginePaint]);
+  const navL=new T.MeshBasicMaterial({color:0xff273e,toneMapped:false}),navR=new T.MeshBasicMaterial({color:0x31ec91,toneMapped:false}),beacon=new T.MeshBasicMaterial({color:0xff5c49,toneMapped:false}),whiteLight=new T.MeshBasicMaterial({color:0xf5f4dc,toneMapped:false});
+  const enginePaint=indo?material(indo.engine,.34,.12):shell,parts=[shell,trim,dark,rubber,metal,wingPaint,panel,skin,navL,navR,beacon,whiteLight,finPaint,bladeMat,enginePaint];
+  if(paint===0xe8ecee){
+   const lampLens=new T.MeshBasicMaterial({color:0xfff8e5,toneMapped:false,fog:false});
+   const lampGlow=tex(64,64,(c,w,h)=>{const r=w/2,g=c.createRadialGradient(r,r,0,r,r,r);g.addColorStop(0,'rgba(255,255,252,1)');g.addColorStop(.11,'rgba(255,252,239,.98)');g.addColorStop(.25,'rgba(255,243,207,.73)');g.addColorStop(.51,'rgba(255,228,168,.20)');g.addColorStop(1,'rgba(255,212,130,0)');c.fillStyle=g;c.fillRect(0,0,w,h)});
+   const lampFlare=new T.SpriteMaterial({map:lampGlow,transparent:true,opacity:.86,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,fog:false});
+   const lampBeam=new T.MeshBasicMaterial({color:0xfff0c8,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false,fog:false});
+   parts.push(lampLens,lampFlare,lampBeam)
+  }
+  aircraftMaterials.set(key,parts);
  }
- const [body,trim,dark,rubber,metal,wingPaint,panel,skin,navL,navR,beacon,whiteLight,finPaint,bladeMat,enginePaint]=aircraftMaterials.get(key);
- const fans=[],propellers=[],exhausts=[],movableFlaps=[],movableAilerons=[],movableSpoilers=[],wheelSpin=[],wingRig=[],lightNodes={nav:[],strobe:[],landing:[],taxi:[]};
+ const [body,trim,dark,rubber,metal,wingPaint,panel,skin,navL,navR,beacon,whiteLight,finPaint,bladeMat,enginePaint,lampLens,lampFlare,lampBeam]=aircraftMaterials.get(key);
+ const fans=[],propellers=[],exhausts=[],movableFlaps=[],movableAilerons=[],movableSpoilers=[],wheelSpin=[],wingRig=[],lightNodes={nav:[],strobe:[],landing:[],taxi:[],forward:[]};
  const isPlayer=paint===0xe8ecee;
  // Indexed, smoothly shaded cross-sections. Cockpit, constant-diameter cabin and upswept tail.
  function barrel(sections,n=40){
@@ -368,7 +393,9 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
   const light=mesh(airframe,new T.SphereGeometry(.14,10,6),side<0?navL:navR,side*(F.prop?18.55:18.27),F.prop?2.47:.96+flex,F.prop?-2.25:4.5+sw);light.scale.set(1,.95,1.65);lightNodes.nav.push(light);
   // Distinct white strobes and white landing-light lenses only on the player model.
   if(isPlayer){const st=mesh(airframe,new T.SphereGeometry(.19,10,6),whiteLight,side*(F.prop?18.55:18.37),F.prop?2.50:1.01+flex,F.prop?-1.6:5.05+sw);st.visible=false;lightNodes.strobe.push(st);
-   const landing=mesh(airframe,new T.SphereGeometry(.25,12,8),whiteLight,side*3.65,F.prop?2.10:-.74,F.prop?-4.0:-2.30);landing.scale.z=.60;lightNodes.landing.push(landing)}
+   // ATR: high wing leading edge; jets: low wing root. Forward faces stay
+   // outside the airfoil in all six turboprop and eleven jet profiles.
+   addForwardLamp(airframe,[side*3.65,F.prop?2.06:-.61,F.prop?-4.72:-5.12],[F.w,F.h,F.l],'landing',[metal,dark,lampLens,lampFlare,lampBeam],lightNodes)}
   if(isPlayer){const extras=airframe.children.slice(engineStart),rig=new T.Group();airframe.add(rig);for(const part of [...wingParts,...extras])rig.add(part);wingRig.push({rig,side,flex:F.flex?1.5:1})}
  }
  if(F.prop)for(const side of [-1,1]){
@@ -412,7 +439,7 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
 
   for(const side of [-1,1]){const door=box(wheels,x+side*.36,top-.13,z,.13,.44,.95,body);door.rotation.z=side*.40}
  }
- if(isPlayer){const taxiLamp=mesh(wheels,new T.SphereGeometry(.24,12,8),whiteLight,0,-2.05,-13*F.l-.32);taxiLamp.scale.z=.60;lightNodes.taxi.push(taxiLamp)}
+ if(isPlayer)for(const side of [-1,1])addForwardLamp(wheels,[side*.22,-2.0,-13*F.l-.49],[1,1,1],'taxi',[metal,dark,lampLens,lampFlare,lampBeam],lightNodes);
  g.userData.visualDimensions={length:F.length,span:F.span,height:F.height};g.userData.wingRig=wingRig;g.userData.spoilers=movableSpoilers;g.userData.wheelSpin=wheelSpin;g.userData.lightNodes=lightNodes;g.userData.wheels=wheels;g.userData.fans=fans;g.userData.propellers=propellers;g.userData.turboprop=!!F.prop;g.userData.propellerBlades=F.prop?(F.blades||6):0;g.userData.exhausts=exhausts;g.userData.flaps=movableFlaps;g.userData.ailerons=movableAilerons;g.userData.beaconTop=beaconTop;g.userData.beaconBottom=beaconBottom;g.userData.variant=variant;g.userData.operator=carrier?.id||'sky';g.userData.materialKey=key;g.userData.engineCount=F.four?4:2;
  // Camera position is relative to the aircraft origin, consistent with the existing view system.
  g.userData.cockpit={forward:14.4*F.l*scale,up:(rise+1.38*F.h+hump*.84)*scale};
@@ -2536,9 +2563,22 @@ function makeLightPools(){
  const map=tex(128,128,(c,w,h)=>{const gr=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);gr.addColorStop(0,'rgba(255,246,205,.88)');gr.addColorStop(.26,'rgba(255,244,202,.55)');gr.addColorStop(.65,'rgba(248,231,183,.13)');gr.addColorStop(1,'rgba(248,231,183,0)');c.fillStyle=gr;c.fillRect(0,0,w,h)});
  return [['landing',21,94],['taxi',11,41]].map(([kind,w,d])=>{const m=new T.MeshBasicMaterial({map,color:0xffe3af,transparent:true,opacity:0,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-3,blending:T.AdditiveBlending,toneMapped:false});const node=plane(scene,0,0,0,w,d,m);node.visible=false;node.renderOrder=3;return {kind,node,w,d}})
 }
+function updateForwardLampEffects(nodes,flags,weather){
+ const dark=clamp(1-weather.sun,0,1),mist=clamp(weather.mist||0,0,1),night=.45+.55*dark;
+ for(const lamp of nodes.forward||[]){
+  const on=!!flags[lamp.kind];
+  lamp.emit.visible=on;lamp.glare.material.opacity=clamp((.57+.39*dark)*(1-.32*mist),0,1);
+  const size=lamp.glow*(.70+.30*night);lamp.glare.scale.set(size,size,1);
+  // Beams are visible only in fog/rain/cloud, not painted opaque triangles in clear air.
+  lamp.cone.visible=on&&mist>.075;
+  lamp.cone.material.opacity=mist*(.025+.033*dark);
+ }
+}
 function updateAircraftLights(t,s,front){
  const f=SkySystems.flags(t,s),n=jet.userData.lightNodes;
  for(const k of ['nav','strobe','landing','taxi'])for(const l of n?.[k]||[])l.visible=f[k];
+ const vis=Number(wxData?.vis),fog=Number.isFinite(vis)&&vis>0?clamp(1-vis/6500,0,1):0;
+ updateForwardLampEffects(n,f,{sun:weatherSun,mist:Math.max(skyArt.airInside||0,skyArt.rainFactor*.6||0,fog*.75)});
  jet.userData.beaconTop.visible=jet.userData.beaconBottom.visible=f.beacon;
  if(!lightPools)lightPools=makeLightPools();
  const altitude=Math.max(0,s.y-terrainY(s.x,s.z)-3.31),dark=clamp(.90-weatherSun,.035,.79),near=!freeSector&&routeSession?.phase!=='cruise'&&!photoMode();

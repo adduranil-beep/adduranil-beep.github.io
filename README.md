@@ -36,3 +36,4 @@ Skyways v4.25: lingkungan CGK memakai tambahan bentuk bangunan, jalan, parkir, b
 Skyways v4.26: ukuran visual varian representatif, material pantulan, mekanik luar beranimasi, bayangan mengikuti matahari, kendaraan dan pepohonan lebih rinci.
 Skyways v4.27: enam ATR regional (42-300/500/600, 72-200/500/600), sayap tinggi, ekor-T, baling-baling empat atau enam bilah, suara turboprop dan pilihan operator regional.
 Skyways v4.28: identitas visual 33 pilihan maskapai, judul badan, logo referensi dan ekor regional, termasuk ATR Indonesia.
+Skyways v4.29: lampu depan landing dan taxi lebih terlihat pada seluruh 17 tipe pesawat, dengan efek cahaya malam dan kabut.
