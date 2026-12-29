@@ -380,7 +380,7 @@ function naturalMaterial(root,lo){
  };
  root.userData.natural={uniforms:u,textures:[],near:false,wide:false};
  const mat=new T.MeshStandardMaterial({color:0xffffff,roughness:.96,metalness:0});
- mat.customProgramCacheKey=()=>'skyways-natural-v31';
+ mat.customProgramCacheKey=()=>'skyways-natural-v414';
  mat.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,u);
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 terrainMeta;\nvarying vec3 vLandPos; varying vec3 vLandNormal; varying vec2 vLandMeta;')
@@ -424,7 +424,7 @@ function naturalMaterial(root,lo){
    float indonesia=step(90.,geo.x)*step(geo.x,150.)*step(-16.,geo.y)*step(geo.y,12.)*uIndoReady;
    vec3 localMap=linColor(texture2D(uIndoMap,clamp(vec2((geo.x-90.)/60.,(geo.y+16.)/28.),0.,1.)).rgb);
    globe=mix(globe,localMap,indonesia);
-   float globalWeight=uWorldReady*.24*(1.-airfield);
+   float globalWeight=uWorldReady*mix(.52,.72,smoothstep(2000.,13000.,length(p)))*(1.-airfield);
    natural=mix(natural,globe,globalWeight);
    // Sea level from DEM; in coarse mode require corroborating blue NASA pixels.
    float sea=(1.-smoothstep(-4.,.5,height))*(1.-airfield);
@@ -442,11 +442,11 @@ function naturalMaterial(root,lo){
    vec3 nearPhoto=linColor(texture2D(uNear,clamp(nearUV,0.,1.)).rgb);
    float grainWeight=clamp(.78+length(grain)*.55,.77,1.19);
    // Real color / coast / forest location; procedural microtexture is aesthetic only.
-   natural=mix(natural,widePhoto*mix(grainWeight,1.,uPhoto),wideW*mix(.91,1.,uPhoto));
-   natural=mix(natural,nearPhoto*mix(grainWeight,1.,uPhoto),nearW*mix(.94,1.,uPhoto));
+   natural=mix(natural,widePhoto*mix(mix(1.,grainWeight,.26),1.,uPhoto),wideW*mix(.97,1.,uPhoto));
+   natural=mix(natural,nearPhoto*mix(mix(1.,grainWeight,.18),1.,uPhoto),nearW);
    vec2 detailUV=imageUV(geo,uDetailBounds);float detailW=imageMask(detailUV)*uDetailReady;
    vec3 photoDetail=linColor(texture2D(uDetail,clamp(detailUV,0.,1.)).rgb);
-   natural=mix(natural,photoDetail*mix(grainWeight,1.,uPhoto),detailW*mix(.95,1.,uPhoto));
+   natural=mix(natural,photoDetail*mix(mix(1.,grainWeight,.15),1.,uPhoto),detailW);
    // Mown runway verges remain turf; the pavement and actual runway geometry are separate.
    float mow=.91+.09*sin(p.x*.095);
    natural=mix(natural,turf*mow,airfield*.78*(1.-uPhoto*max(max(wideW,nearW),detailW)));
@@ -1236,12 +1236,12 @@ function localDownImage(){
   for(const [o,visible] of root.userData.photoHidden)o.visible=visible;delete root.userData.photoHidden
  }
  if(group&&!clearView&&group.visible===false&&!root.userData.photoHidden)group.visible=true;
- if(!isPhoto||!started||!loc)return;
- const span=currentAerialSpan(),now=performance.now();
+ if(!started||!loc||freeSector||routeSession?.phase==='cruise')return;
+ const span=N.scenerySpan(Math.max(0,state.y-terrainY(state.x,state.z)),isPhoto?currentAerialSpan():null),now=performance.now();
  if(art.detail?.bounds.span===span&&N.covers(art.detail,loc.lat,loc.lon,.18))return;
  if(downPending||(downRequestAt&&now-downRequestAt<12000))return;
  downPending=true;downRequestAt=now;const seq=++downRequestSeq,lo=layout;
- N.imageAt(loc.lat,loc.lon,span).then(im=>{if(im&&seq===downRequestSeq&&root===airportRoot&&photoMode()){const p=navPosition();if(p&&N.covers(im,p.lat,p.lon,0))satelliteGround(im,root,lo,false,true)}}).finally(()=>{if(seq===downRequestSeq)downPending=false})
+ N.imageAt(loc.lat,loc.lon,span).then(im=>{if(im&&seq===downRequestSeq&&root===airportRoot&&!freeSector&&routeSession?.phase!=='cruise'){const p=navPosition();if(p&&N.covers(im,p.lat,p.lon,0))satelliteGround(im,root,lo,false,true)}}).finally(()=>{if(seq===downRequestSeq)downPending=false})
 }
 function rebuildAirport(ap,refresh=false){
  ap=ap||R.byCode.get('CGK');if(!ap)return;freeSector=false;
@@ -1324,7 +1324,7 @@ function updateTrail(t){if(!started||paused||t-lastTrailAt<1000)return;const p=n
 function makeCruiseSurface(){
  const blank=naturalBlank, u={uMovingNear:{value:blank},uMovingWide:{value:blank},uMovingNearBounds:{value:new T.Vector4(-180,-90,180,90)},uMovingWideBounds:{value:new T.Vector4(-180,-90,180,90)},uMovingNearReady:{value:0},uMovingWideReady:{value:0},uMovingGeo:{value:new T.Vector4(0,0,6,6)}};
  const mat=new T.MeshStandardMaterial({map:cruiseTex,color:0xffffff,roughness:1});
- mat.customProgramCacheKey=()=>'skyways-moving-satellite-v32';
+ mat.customProgramCacheKey=()=>'skyways-moving-satellite-v414';
  mat.onBeforeCompile=sh=>{
   Object.assign(sh.uniforms,u);
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vAerialUv;').replace('#include <begin_vertex>','#include <begin_vertex>\nvAerialUv=uv;');
@@ -1355,23 +1355,22 @@ function clearCruiseImages(){
 function updateCruiseImages(lat,lon,latSpan,lonSpan){
  const d=cruiseAerial;if(!d)return;const u=d.uniforms;
  u.uMovingGeo.value.set(lon,lat,lonSpan,latSpan);
- if(!photoMode()){u.uMovingNearReady.value=u.uMovingWideReady.value=0;$('geo-credit').hidden=true;return}
  u.uMovingNearReady.value=d.near?1:0;u.uMovingWideReady.value=d.wide?1:0;
- const now=performance.now(),span=currentAerialSpan(),seq=d.seq;
+ const now=performance.now(),span=N.scenerySpan(state.y,photoMode()?currentAerialSpan():null),seq=d.seq;
  for(const k of ['Near','Wide']){
-  const name=k.toLowerCase(),chosen=k==='Near'?span:.48,period=k==='Near'?12000:28000,pending='pending'+k;
+  const name=k.toLowerCase(),chosen=k==='Near'?span:1.2,period=k==='Near'?12000:28000,pending='pending'+k;
   if(d[name]?.bounds.span===chosen&&N.covers(d[name],lat,lon,.17))continue;
   if(d[pending]||(d[name+'At']&&now-d[name+'At']<period))continue;
   d[pending]=true;d[name+'At']=now;
   N.imageAt(lat,lon,chosen).then(im=>{
-   if(!im||seq!==d.seq||!cruisePlane.visible||!photoMode())return;
+   if(!im||seq!==d.seq||!cruisePlane.visible)return;
    const p=navPosition();if(!p||!N.covers(im,p.lat,p.lon,0))return;
    const tex=new T.Texture(im.image);tex.encoding=T.sRGBEncoding;tex.needsUpdate=true;tex.anisotropy=4;tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;
    const old=u['uMoving'+k].value;if(old&&old!==naturalBlank)old.dispose();u['uMoving'+k].value=tex;
    const b=im.bounds;u['uMoving'+k+'Bounds'].value.set(b.west,b.south,b.east,b.north);u['uMoving'+k+'Ready'].value=1;d[name]=im;
   }).finally(()=>{if(seq===d.seq)d[pending]=false})
  }
- $('geo-credit').hidden=!(N.covers(d.near,lat,lon,0)||N.covers(d.wide,lat,lon,0))
+ $('geo-credit').hidden=!(d.near||d.wide)
 }
 function initGeo(){
  airportObjects=airportRoot?[airportRoot]:[];
@@ -1420,21 +1419,22 @@ function cruiseSim(dt){
 }
 function updateCruiseMap(){
  const r=routeSession&&routeSession.phase==='cruise'?routeSession:freeSector?freeGeo:null;if(!r||!cruiseTex)return;
- const lat=clamp(r.lat,-82,82),aerial=photoMode(),latSpan=aerial?32000/111195:view===3?16:6,lonSpan=latSpan/Math.max(.2,Math.cos(rad(lat)));
+ const lat=clamp(r.lat,-84,84),aerial=photoMode(),{width,latSpan,lonSpan}=N.sceneExtent(lat,aerial);
  const now=performance.now(),k=latSpan+':'+(geoRelief?.source||'offline');
  if(!reliefKey||reliefKey!==k||now-reliefAt>1250){
   reliefKey=k;reliefAt=now;const g=cruisePlane.geometry,pa=g.attributes.position,uv=g.attributes.uv;
-  const height=geoRelief?.sample||E?.global||(()=>0),datum=aerial?Math.max(0,height(lat,r.lon)):0;
+  const height=geoRelief?.sample||E?.global||(()=>0),datum=Math.max(0,height(lat,r.lon));
   for(let i=0;i<pa.count;i++){const yy=lat+(uv.getY(i)-.5)*latSpan,xx=r.lon+(uv.getX(i)-.5)*lonSpan;
-   // Route scenery is horizontally compressed; vertical relief uses matching scale.
-   const y=(Math.max(0,height(yy,xx))-datum)*76000/(111195*latSpan)*(aerial?.38:1);pa.setZ(i,y)
+   // Keep geographic scale continuous between cockpit and exterior. The elevation
+   // mesh is visual only and centred on local terrain, not part of flight physics.
+   const y=(Math.max(0,height(yy,xx))-datum)*76000/width*(aerial?.60:1);pa.setZ(i,y)
   }pa.needsUpdate=true;g.computeVertexNormals();
  }
- if(E&&(latSpan===6||aerial)&&(!geoRelief||!geoRelief.contains(lat,r.lon)||(aerial&&geoRelief.span>1))&&(!reliefAsked||now-reliefAsked>45000)){
-  reliefAsked=now;const seq=++reliefReq;E.loadField(lat,r.lon,aerial?.52:9,aerial).then(f=>{const p=navPosition();if(f&&seq===reliefReq&&cruisePlane.visible&&p&&f.contains(p.lat,p.lon)){geoRelief=f;reliefKey=null}})
+ if(E&&(!geoRelief||!geoRelief.contains(lat,r.lon)||(aerial&&geoRelief.span>1))&&(!reliefAsked||now-reliefAsked>45000)){
+  reliefAsked=now;const seq=++reliefReq;E.loadField(lat,r.lon,aerial?.52:1.2,true).then(f=>{const p=navPosition();if(f&&seq===reliefReq&&cruisePlane.visible&&p&&f.contains(p.lat,p.lon)){geoRelief=f;reliefKey=null}})
  }
- // At map scale the texture is deliberately compressed into scenery; actual route position is geographic.
- cruisePlane.scale.setScalar(aerial?32000/76000:view===3?.14:1);cruisePlane.rotation.z=rad(W.heading||0);
+ // The actual view uses the same metre scale as the projected raster.
+ cruisePlane.scale.setScalar(width/76000);cruisePlane.rotation.z=rad(W.heading||0);
  const useIndo=indoTex&&indoTex.image&&r.lon-lonSpan/2>=90&&r.lon+lonSpan/2<=150&&lat-latSpan/2>=-16&&lat+latSpan/2<=12;
  const tex=useIndo?indoTex:cruiseTex;
  if(cruisePlane.material.map!==tex){cruisePlane.material.map=tex;cruisePlane.material.needsUpdate=true}
@@ -1917,12 +1917,12 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU();syncThrust();SkyPanelUI.u
  $('metric-speed').textContent=speed;$('metric-alt').textContent=alt.toLocaleString('id-ID');$('metric-hdg').textContent=hdg+'°';$('metric-vs').textContent=Math.round(s.vs*197).toLocaleString('id-ID');
  const inCloud=skyArt.airInside>.18;const status=$('flight-status');status.textContent=inCloud?'DALAM AWAN · SIM':s.ground?'DI DARAT':s.y>SIM_CEILING-125?'JELAJAH TINGGI · SIM':'MENGUDARA';status.classList.toggle('cloud',inCloud);
  $('reset').textContent=s.done&&s.stage===2?'LANJUT BEBAS':'ULANG';
- $('message').dataset.passive=String(started&&!paused&&showMsg<=0);$('message').textContent=paused&&started?'Penerbangan dijeda.':showMsg>0?msg:(routeSession?(routeSession.phase==='cruise'?'Jelajah satelit • NASA Blue Marble':((routeSession.phase==='departure'?routeSession.from:routeSession.to)[0]+' • '+(routeSession.phase==='departure'?routeSession.from:routeSession.to)[1])):(s.ground?('RWY '+W.le+'/'+W.he+' • '+airport[0]+(W.actual?'':' (latihan)')):('Terbang bebas • '+airport[0])));$('power').textContent=Math.round(s.thr*100)+'%';$('throttle').value=Math.round(s.thr*100);syncThrust();
+ $('message').dataset.passive=String(started&&!paused&&showMsg<=0);$('message').textContent=paused&&started?'Penerbangan dijeda.':showMsg>0?msg:(routeSession?(routeSession.phase==='cruise'?'Jelajah bumi • citra satelit / DEM':((routeSession.phase==='departure'?routeSession.from:routeSession.to)[0]+' • '+(routeSession.phase==='departure'?routeSession.from:routeSession.to)[1])):(s.ground?('RWY '+W.le+'/'+W.he+' • '+airport[0]+(W.actual?'':' (latihan)')):('Terbang bebas • '+airport[0])));$('power').textContent=Math.round(s.thr*100)+'%';$('throttle').value=Math.round(s.thr*100);syncThrust();
  const reliefSource=(freeSector||routeSession?.phase==='cruise')?(geoRelief?.source||'DEM offline kasar'):(terrainField?.source||'DEM tidak ada');
  const data=[SkyAirlines.nameFor(operator,variant)+' • '+SkyAirlines.names[variant]+' (SIM)'];if(airportLife&&!freeSector&&(!routeSession||routeSession.phase!=='cruise'))data.push('TRAFIK SIM');
  if(wxData)data.push((WX.mode==='live'?(WX.status==='offline'?'SIMULASI':WX.status==='loading'||WX.status==='cached'?'TERAKHIR':wxData.source==='METAR'?'METAR':'MODEL'):'MANUAL')+' · '+Math.round(wxData.wind)+' kt · VIS '+(wxData.vis/1000).toFixed(1)+' km');
  if(inCloud)data.push('VIS SIM '+(1.35/mix(skyArt.baseFog,Math.max(skyArt.baseFog,.0024),skyArt.airInside)/1000).toFixed(1)+' km');data.push(reliefSource);
- const art=airportRoot?.userData.natural;if(!freeSector&&routeSession?.phase!=='cruise'&&art)data.push(art.detail||art.near||art.wide?'CITRA EOX 2024':'CITRA NASA / SIM');else if(photoMode()){const p=navPosition();data.push(p&&(N.covers(cruiseAerial?.near,p.lat,p.lon,0)||N.covers(cruiseAerial?.wide,p.lat,p.lon,0))?'CITRA EOX 2024':'CITRA NASA / SIM')}
+ const art=airportRoot?.userData.natural;if(!freeSector&&routeSession?.phase!=='cruise'&&art)data.push(art.detail||art.near||art.wide?'CITRA EOX 2024':'CITRA NASA / SIM');else{const p=navPosition();data.push(p&&(N.covers(cruiseAerial?.near,p.lat,p.lon,0)||N.covers(cruiseAerial?.wide,p.lat,p.lon,0))?'CITRA EOX 2024':'CITRA NASA / SIM')}
  $('flight-detail').textContent=data.join('\n');
 }
 $('focus-toggle').addEventListener('click',()=>{const active=document.body.classList.toggle('focus-ui');$('focus-toggle').setAttribute('aria-pressed',String(active));$('focus-toggle').textContent=active?'HUD lengkap':'Fokus'});

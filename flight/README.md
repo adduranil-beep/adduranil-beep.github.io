@@ -163,3 +163,6 @@ Referensi: [Garuda/Citilink presentasi perusahaan 2024](https://www.garuda-indon
 
 ### v4.13 — perbaikan startup APK
 Versi 4.12 telah mengemas brand-assets.js dan indonesia-livery.js, tetapi adapter Android belum mengizinkan kedua rute itu. WebView mengembalikan 404, sehingga SkyIndoLivery tidak terdefinisi dan tampilan melaporkan error WebGL generik. Daftar rute ditambah secara spesifik; aset WebP diekstrak lokal saat build dan dilayani dari nama file yang diizinkan. Jika modul livery opsional tidak tersedia, model masih menggunakan cat dasar. Tidak mengubah kokpit, fisika, dan pilihan maskapai.
+
+### v4.14 — pemandangan bumi skala geografis
+Citra Sentinel-2 cloudless historis (EOX 2024) mengikuti posisi simulasi pada kamera kokpit, luar, dan bawah, dengan dua cakupan detail/regional yang dibaurkan ketika tersedia. Kontur jelajah memakai skala horizontal meter dan DEM regional alih-alih mengecilkan peta benua; pemandangan offline memakai citra NASA dan warna permukaan bertekstur. Citra bukan Google Earth dan tidak menjamin lokasi bangunan 3D persis; pemodelan bandara dan lingkungan dekat tetap ilustratif. Tidak menambah izin, layanan, atau mengubah fisika navigasi.
