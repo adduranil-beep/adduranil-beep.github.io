@@ -32,7 +32,7 @@ match=re.search(r"Object\.freeze\((\{.*\})\);",brand_source)
 if not match:
     raise SystemExit("Airline asset manifest missing or malformed")
 brands=json.loads(match.group(1))
-codes=set("ga qg jt id qz iu ip sq mh tg cx nh jl ke qf ql ek ey qr tk lh af ba kl dl".split())
+codes=set("ga qg jt id qz iu ip sq mh tg cx nh jl ke qf ql ek ey qr tk lh af ba kl dl iw il tn-atr nz pg fy 6e jc".split())
 if set(brands)!=codes:
     raise SystemExit("Airline asset names changed: review Android allowlist")
 brand_dir=web/"flight"/"brands"
