@@ -34,3 +34,4 @@ Skyways v4.23: CGK memakai bentuk terminal/apron dan jalur taxi berdasarkan Open
 Skyways v4.24: detail permukaan dekat kamera, perkerasan taxi yang kontinu, fasad, atap dan garbarata lebih rinci (visual simulasi).
 Skyways v4.25: lingkungan CGK memakai tambahan bentuk bangunan, jalan, parkir, badan air dan pohon dari peta publik; kendaraan dan parkir pesawat berupa aktivitas simulasi.
 Skyways v4.26: ukuran visual varian representatif, material pantulan, mekanik luar beranimasi, bayangan mengikuti matahari, kendaraan dan pepohonan lebih rinci.
+Skyways v4.27: enam ATR regional (42-300/500/600, 72-200/500/600), sayap tinggi, ekor-T, baling-baling empat atau enam bilah, suara turboprop dan pilihan operator regional.

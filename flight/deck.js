@@ -6,7 +6,14 @@ const SkyDeck=(()=>{
  // The four forward A220 displays pair with a lower display; 737 MAX/787 have large wide screens.
  const air={control:'sidestick',fc:'FCU',detents:true,engines:2,color:['#71828e','#405c6e','#213b4a','#13252f'],roof:'#455762',frame:'#83959c',pillars:[.68],hud:false,panel:.408};
  const boe={control:'yoke',fc:'MCP',detents:false,engines:2,color:['#9b8c78','#756655','#4d4238','#292623'],roof:'#544a41',frame:'#a29686',pillars:[.65],hud:false,panel:.415};
+ const prop={...boe,fc:'AP',detents:false,prop:true,color:['#838e93','#505d63','#2d383d','#192328'],roof:'#505d63',frame:'#8e9ba1',pillars:[.66],panel:.424};
  const profiles={
+ 'ATR42-300':{...prop,name:'ATR 42-300',pattern:'atr500',description:'Yoke • instrumen klasik • dua turboprop (empat bilah)'},
+ 'ATR72-200':{...prop,name:'ATR 72-200',pattern:'atr500',description:'Yoke • instrumen klasik • dua turboprop (empat bilah)'},
+ 'ATR42-500':{...prop,name:'ATR 42-500',pattern:'atr500',description:'Yoke • instrumen campuran klasik • dua turboprop'},
+ 'ATR42-600':{...prop,name:'ATR 42-600',pattern:'atr600',description:'Yoke • lima layar glass cockpit • dua turboprop'},
+ 'ATR72-500':{...prop,name:'ATR 72-500',pattern:'atr500',description:'Yoke • instrumen campuran klasik • dua turboprop'},
+ 'ATR72-600':{...prop,name:'ATR 72-600',pattern:'atr600',description:'Yoke • lima layar glass cockpit • dua turboprop'},
  A220:{...air,name:'A220',fc:'FGCP',detents:false,color:['#81898f','#515b63','#303b43','#20282e'],roof:'#515a61',frame:'#8e9ba1',pillars:[.64],hud:true,panel:.397,pattern:'a220',description:'Sidestick • empat layar depan lebar + display pedestal'},
  A320:{...air,name:'A320',pattern:'airclassic',description:'Sidestick • FCU • layar PFD/ND dan ECAM bertingkat'},
  A321:{...air,name:'A321',pattern:'airclassic',description:'Sidestick • FCU • keluarga kokpit A320'},
@@ -20,6 +27,8 @@ const SkyDeck=(()=>{
  B747:{...boe,name:'747',pattern:'747',engines:4,panel:.385,color:['#8a877e','#666259','#464742','#262a29'],roof:'#514f48',frame:'#898b82',pillars:[.65],description:'Yoke • MCP • empat throttle dan instrumen tengah EICAS'}
  };
  const specs={
+  atr500:{main:[['PFD',.85],['ND',.9],['STACK',.95],['ND',.9],['PFD',.85]],stack:['ENG/NAV','SYS']},
+  atr600:{main:[['PFD',1],['ND',1],['ENG/NAV',1.08],['ND',1],['PFD',1]]},
   a220:{main:[['PFD',1],['NAV/CAS',1.15],['NAV/CAS',1.15],['PFD',1]],center:'FMS',wide:true},
   airclassic:{main:[['PFD',1],['ND',1],['STACK',.95],['ND',1],['PFD',1]],stack:['ECAM','SYS']},
   airwide:{main:[['PFD',1],['ND',1.14],['STACK',1.05],['ND',1.14],['PFD',1]],stack:['ECAM','SYS']},
@@ -42,7 +51,7 @@ const SkyDeck=(()=>{
   const iy=panelY+(inline?6:mcpH+labelGap),margin=portrait?12:Math.max(20,w*.035),gap=9,
   available=inline?w*.58-margin-12:w-2*margin, mainHeight=wide?(portrait?Math.min(h*.10,86):Math.min(h*.13,65)):(portrait?Math.min(h*.125,110):Math.min(h*.26,112)),
   sh=Math.max(24,Math.min(mainHeight,controlsTop-iy-8));
-  const main=(portrait||wide)?[['PFD',1.08],['ND',1.04],[p.fc==='MCP'||p.name==='A220'?'EICAS':'ECAM',1]]:q.main;
+  const main=(portrait||wide)?[['PFD',1.08],['ND',1.04],[p.prop?'ENG/NAV':p.fc==='MCP'||p.name==='A220'?'EICAS':'ECAM',1]]:q.main;
   const weight=main.reduce((a,[_,weight])=>a+weight,0),total=available-gap*(main.length-1),screens=[];
   let x=margin;
   for(const [role,weight0] of main){const sw=total*weight0/weight;
