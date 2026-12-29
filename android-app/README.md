@@ -107,3 +107,6 @@ Versi 3.5 (versionCode 28): antarmuka Skyways lebih rapi dengan kartu instrumen,
 - v4.20 (versionCode 53): fase kedatangan taxi otomatis ke G6, NAV jalur apron, garbarata berartikulasi, pelepasan garbarata dan pushback simulasi. Skrip ground.js disertakan dan diizinkan secara spesifik; izin Android tetap sama.
 
 - v4.21 (versionCode 54): taxi mengikuti roda hidung, permukaan taxiway dan marka, traktor pushback 3D dengan towbar, kurva mundur, dan traktor menyingkir setelah melepas. Tidak ada izin atau aset jaringan baru.
+
+- v4.22 (versionCode 55): peta tutupan lahan historis 37 bandara offline, penempatan 3D mengikuti kelas lahan; bandara lain memakai estimasi citra EOX jika tersedia. Tidak ada izin jaringan baru.
+  Audio sumber tetap utuh dan tidak diubah; hanya encoding salinan APK disesuaikan agar unduhan di bawah 5 MiB.

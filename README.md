@@ -27,3 +27,5 @@ Tidak ada proses build dan tidak ada paket yang perlu dipasang.
 Panduan teknis lengkap ada di [AGENTS.md](AGENTS.md). Minta asisten membacanya sebelum mengubah apa pun.
 
 Skyways memakai Three.js dan aset lokal tanpa akun; cuaca aktual dan citra satelit lokal detail opsional memakai layanan publik via HTTPS, permainan tetap bisa berjalan offline. Peta dan koordinat berdasarkan data geografis; bandara 3D, pesawat dan instrumen disederhanakan untuk game, bukan instruksi penerbangan atau replika bersertifikasi. Lihat [kredit dan batas simulasi](flight/README.md).
+
+Skyways v4.22: lingkungan lokal 3D mengikuti grid tutupan lahan ESA WorldCover 2021 pada 37 bandara; citra EOX historis dapat membantu bandara lain. Bentuk gedung tidak disurvei.

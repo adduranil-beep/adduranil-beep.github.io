@@ -11,7 +11,7 @@ web.mkdir(parents=True,exist_ok=True)
 (web/"legenda").mkdir(exist_ok=True)
 (web/"alb").mkdir(exist_ok=True)
 (web/"flight").mkdir(exist_ok=True)
-for name in ("index.html", "flight.js", "ground.js", "deck.js", "airlines.js", "brand-assets.js", "indonesia-livery.js", "panels.js", "panel-ui.js", "alerts.js", "incidents.js", "audio.js", "systems.js", "radar.js", "routes.js", "airports.js", "weather.js", "runways.js", "navigation.js", "elevation.js", "elevation-offline.js", "earth.webp", "indonesia.webp"):
+for name in ("index.html", "flight.js", "ground.js", "landcover.js", "landcover-data.js", "deck.js", "airlines.js", "brand-assets.js", "indonesia-livery.js", "panels.js", "panel-ui.js", "alerts.js", "incidents.js", "audio.js", "systems.js", "radar.js", "routes.js", "airports.js", "weather.js", "runways.js", "navigation.js", "elevation.js", "elevation-offline.js", "earth.webp", "indonesia.webp"):
     shutil.copy2(root/"flight"/name, web/"flight"/name)
 
 # Strip only standalone // comments from these two plain scripts in the APK.
@@ -104,6 +104,6 @@ for n in range(1,18):
     name=f"n{n:02}.webp"
     shutil.copy2(root/"alb"/name,web/"alb"/name)
 # Compress the existing user-provided audio only in the APK edition; unchanged web source.
-# Keep the complete track, with 48 kbps joint stereo to fit mobile downloads.
-subprocess.run(["ffmpeg","-nostdin","-v","error","-y","-i",str(root/"tumbuhlah.mp3"),"-map","0:a:0","-map_metadata","-1","-c:a","libmp3lame","-b:a","48k","-ar","44100",str(web/"tumbuhlah.mp3")],check=True)
+# Keep the complete track, with 42 kbps ABR target joint stereo to fit mobile downloads.
+subprocess.run(["ffmpeg","-nostdin","-v","error","-y","-i",str(root/"tumbuhlah.mp3"),"-map","0:a:0","-map_metadata","-1","-c:a","libmp3lame","-abr","1","-b:a","42k","-ar","44100",str(web/"tumbuhlah.mp3")],check=True)
 print("Prepared local HTML and",len(list(web.rglob("*.*"))),"files")
