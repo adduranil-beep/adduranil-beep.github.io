@@ -6,8 +6,8 @@
  function mix(s={}){
   const thrust=clamp(s.thr),speed=clamp(s.v/145),wind=clamp((s.wind||0)/35),cloud=clamp(s.cloud),rain=!!s.rain,storm=!!s.storm;
   const exterior=s.view===0?.48:s.view===1?1:s.view===2?.9:.65, rumble=s.ground?clamp(s.v/75):0;
-  return {jet:(.11+.23*thrust)*exterior,fan:(.025+.04*thrust)*exterior*(s.engines===4?1.14:1),
-   pitch:31+thrust*91+(s.engines===4?-6:8),engineCut:250+thrust*1050,
+  return {jet:(s.turboprop?.055+.12*thrust:.11+.23*thrust)*exterior,fan:(s.turboprop?.085+.13*thrust:.025+.04*thrust)*exterior*(s.engines===4?1.14:1),
+   pitch:s.turboprop?66+thrust*45:31+thrust*91+(s.engines===4?-6:8),engineCut:s.turboprop?150+thrust*650:250+thrust*1050,
    wind:(.014+speed*speed*.24+wind*.065+cloud*.035)*(s.view===0?.48:1),
    roll:rumble*(.13+(s.brake?.045:0)),gear:!s.ground&&s.gear?speed*.065:0,
    rain:rain?(.035+clamp(s.precip/5)*.065)*(s.view===0?.64:1):0,

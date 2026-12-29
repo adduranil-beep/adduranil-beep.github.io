@@ -1,8 +1,8 @@
 const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),T=require('../../legenda/three.min.js');
 const s=fs.readFileSync(__dirname+'/../flight.js','utf8');
-test('manufacturer reference dimensions are mapped to all 11 original visual profiles',()=>{
+test('manufacturer reference dimensions are mapped to all 17 original visual profiles',()=>{
  const c={Math};vm.runInNewContext(s.slice(s.indexOf('const aircraftReference='),s.indexOf('function buildAircraft('))+'\nthis.refs=aircraftReference;this.profile=visualAircraftProfile;',c);
- assert.equal(Object.keys(c.refs).length,11);
+ assert.equal(Object.keys(c.refs).length,17);
  for(const [name,[l,w,h]] of Object.entries(c.refs)){
   const p=c.profile(name,{l:1,w:1,h:1.4,tail:1,tip:'curved'});assert.ok(Math.abs(p.l*38-l)<1e-9);assert.ok(Math.abs(p.w*37.34-w)<1e-9);assert.ok(Math.abs(3.31+3.04*.4+7.4*1.4*p.tail-h)<1e-9)
  }
@@ -26,3 +26,5 @@ test('all instance batches have initialized colors so shared WebGL material neve
  const group=new T.Group(),m=c.make(group,new T.BoxGeometry(),new T.MeshStandardMaterial(),[[0,0,0,1,1,1],[1,1,1,1,1,1]]);
  assert.equal(m.instanceColor.count,2);assert.ok(m.instanceColor.array.every(v=>v===1))
 });
+
+test('ATR references have compact span, length and high tail, propeller specific rig',()=>{const c={Math};vm.runInNewContext(s.slice(s.indexOf('const aircraftReference='),s.indexOf('function buildAircraft('))+'\nthis.profile=visualAircraftProfile;',c);for(const id of ['ATR42-500','ATR42-600','ATR72-500','ATR72-600']){const p=c.profile(id,{h:.68,tip:'plain',prop:true});assert.ok(p.span>24&&p.span<28&&p.length<28);assert.ok(Math.abs(3.31-.92+7.4*.68*p.tail-p.height)<1e-9)}assert.match(s,/propellers.push\(rotor\)/);assert.match(s,/const nBlades=F.blades\|\|6/);});
