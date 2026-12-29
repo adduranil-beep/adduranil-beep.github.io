@@ -43,3 +43,49 @@ test('late response from previous area cannot overwrite the new weather',async()
 test('rate limit blocks repeated requests until backoff expires',async()=>{
  const x=setup();x.setResponse(async()=>({ok:false,status:429,headers:{get:()=> '60'}}));await x.request();x.move({lat:-6.1,lon:108,key:'area'},13000);await x.request();assert.equal(x.calls.length,1);x.move({lat:-6.1,lon:109,key:'area'},61000);await x.request();assert.equal(x.calls.length,2);
 });
+
+function column(W,cover,{ground=0,freezing=4500,cape=1500,at=Date.UTC(2026,11,28,6)}={}){
+ const levels=[1000,975,925,850,700,600,500,400,300,250,200,150,100],heights=[100,350,800,1500,3000,4200,5600,7400,9500,11000,12500,14500,16800];
+ const hourly={time:[at/1000],cape:[cape],freezing_level_height:[freezing]};
+ levels.forEach((p,i)=>{hourly['geopotential_height_'+p+'hPa']=[heights[i]];hourly['cloud_cover_'+p+'hPa']=[cover[i]??0]});
+ return W.verticalData({elevation:ground,hourly},at)
+}
+test('pressure-level model produces separated MSL layers, interpolated boundaries and no false continuous cloud',()=>{
+ const {W}=setup(),v=column(W,[0,0,40,80,0,0,0,60,70,0,0,0,0]);
+ assert.equal(v.layers.length,2);assert.ok(v.layers[0].base>350&&v.layers[0].base<800);
+ assert.ok(v.layers[0].top>1500&&v.layers[0].top<3000);
+ assert.ok(v.layers[1].base>5600&&v.layers[1].top<11000);
+});
+test('METAR CB base is converted from AGL and not described as measured top or diameter',()=>{
+ const {W}=setup(),m={rawOb:'WIII 280600Z 09005KT 3000 TSRA BKN012CB',clouds:[{cover:'BKN',base:1200}]},obs=W.observedLayers(m);
+ assert.equal(obs[0].cb,true);assert.ok(Math.abs(obs[0].agl-365.76)<.001);
+ const p=W.resolveProfile({kind:'storm',cloud:90,observed:obs},1000);
+ assert.ok(Math.abs(p.cb.base-1365.76)<.001);assert.ok(p.cb.top>p.cb.base);
+ assert.equal(p.cb.source,'EST');assert.ok(p.cb.diameter>=2500&&p.cb.diameter<=15000);
+ assert.match(W.profileText({kind:'storm',cloud:90,observed:obs},1000),/EST/);
+});
+test('model CB vertical estimate and liquid-rain visual cutoff use different boundaries',()=>{
+ const {W}=setup(),v=column(W,[0,60,85,90,90,85,80,75,70,0,0,0,0],{freezing:4400,cape:2400});
+ const p=W.resolveProfile({kind:'storm',cloud:100,vertical:v});
+ assert.ok(p.cb.top>9000);assert.equal(p.rainTop,4600);assert.ok(W.rainAt(p,1000)>.9);assert.equal(W.rainAt(p,4700),0);assert.equal(W.rainAt(p,13000),0);
+});
+test('convective clouds do not imply liquid rain when observation reports none',()=>{
+ const {W}=setup(),p=W.resolveProfile({kind:'none',cloud:60,observed:[{agl:900,cover:78,cb:true}]},100);
+ assert.ok(p.cb);assert.equal(p.rainTop,null);assert.equal(W.rainAt(p,200),0);
+});
+test('missing and stale profile remains explicitly illustrative, not current vertical observations',()=>{
+ const {W}=setup(),p=W.resolveProfile({kind:'rain',cloud:100});
+ assert.equal(W.verticalData({},Date.now()),null);assert.equal(W.verticalData({hourly:{time:[1]}},Date.now()),null);
+ assert.equal(p.source,'EST');assert.match(W.profileText({kind:'rain',cloud:100}),/profil ilustratif/);
+ assert.ok(p.rainTop>0&&W.rainAt(p,p.rainTop+500)===0);
+});
+test('Java bounded API query includes exact same fixed pressure parameters as web',()=>{
+ const {W}=setup(),java=fs.readFileSync(require('node:path').join(__dirname,'../../android-app/src/id/sofiaali/games/MainActivity.java'),'utf8');
+ assert.equal(java.match(/WEATHER_HOURLY="([^"]+)"/)[1],W.HOURLY);
+ assert.match(java,/current=%s&hourly=%s&wind_speed_unit=kn/);
+ assert.ok(W.HOURLY.includes('cloud_cover_100hPa')&&W.HOURLY.includes('geopotential_height_100hPa'));
+});
+test('reported METAR station elevation takes priority over illustrative terrain datum',()=>{
+ const {W}=setup(),p=W.resolveProfile({kind:'none',cloud:60,stationElevation:800,observed:[{agl:500,cover:78,cb:false}]},100);
+ assert.equal(p.layers[0].base,1300);
+});
