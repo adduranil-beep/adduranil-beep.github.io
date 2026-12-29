@@ -23,5 +23,8 @@
  }
  function contains(p,poly){let inside=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.z>p.z)!==(b.z>p.z)&&p.x<(b.x-a.x)*(p.z-a.z)/(b.z-a.z)+a.x)inside=!inside}return inside}
  function padded(p,poly,pad=0,closed=true){if(closed&&contains(p,poly))return true;if(!pad)return false;for(let i=1;i<poly.length;i++){const a=poly[i-1],b=poly[i],dx=b.x-a.x,dz=b.z-a.z,f=Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.z-a.z)*dz)/Math.max(.01,dx*dx+dz*dz)));if(Math.hypot(p.x-a.x-dx*f,p.z-a.z-dz*f)<=pad)return true}return false}
- const api={project,toWorld,toLocal,chooseRoute,contains,padded};if(typeof module!=='undefined')module.exports=api;else root.SkyAirportDetail=api;
+ function airsideBounds(m){const p=[...m.taxi.flat(),...m.apron.flat(),...m.terminal.flatMap(b=>b.points)];return {x0:Math.min(...p.map(q=>q.x)),x1:Math.max(...p.map(q=>q.x)),z0:Math.min(...p.map(q=>q.z)),z1:Math.max(...p.map(q=>q.z))}}
+ function inBounds(b,x,z,pad=0){return x>=b.x0-pad&&x<=b.x1+pad&&z>=b.z0-pad&&z<=b.z1+pad}
+ function apronCovers(m,p,nx,nz,w){return [-w,0,w].every(d=>m.apron.some(a=>contains({x:p.x+nx*d,z:p.z+nz*d},a)))}
+ const api={project,toWorld,toLocal,chooseRoute,contains,padded,airsideBounds,inBounds,apronCovers};if(typeof module!=='undefined')module.exports=api;else root.SkyAirportDetail=api;
 })(typeof window!=='undefined'?window:globalThis);

@@ -47,3 +47,22 @@ test('actual Three.js terminal scene geometry is finite with articulated mapped 
  let meshes=0,verts=0; c.root.traverse(o=>{if(o.geometry){meshes++;const pa=o.geometry.attributes.position;verts+=pa.count;assert.ok(pa.array.every(Number.isFinite));}if(o.isInstancedMesh)assert.ok(o.instanceMatrix.array.every(Number.isFinite))});
  assert.ok(meshes>40&&verts>10000);console.log('actual mapped geometry',meshes,'meshes',verts,'vertices');
 });
+test('flatten bounds contain mapped pavement, and apron test rejects partly uncovered taxi corridor',()=>{
+ const b=A.airsideBounds(m);assert.ok(m.taxi.flat().every(p=>A.inBounds(b,p.x,p.z)));
+ assert.equal(A.inBounds(b,b.x0-500,b.z0),false);
+ const square={apron:[[{x:0,z:0},{x:100,z:0},{x:100,z:100},{x:0,z:100},{x:0,z:0}]]};
+ assert.equal(A.apronCovers(square,{x:50,z:50},1,0,17),true);
+ assert.equal(A.apronCovers(square,{x:8,z:50},1,0,17),false);
+});
+test('mapped arrival ribbon uses actual rendered ground and guarantees continuous paved geometry outside apron',()=>{
+ const T=require('../../legenda/three.min.js'),src=fs.readFileSync(__dirname+'/../flight.js','utf8');
+ const root=new T.Group(),ctx={T,SkyGround:G,SkyAirportDetail:A,airportRoot:root,taxiRibbon:null,gateScene:{mapped:{apron:[]},taxiMat:new T.MeshStandardMaterial()},terrainY:()=>-99,runwayAt:()=>false,
+ material:color=>new T.MeshStandardMaterial({color}),mesh(parent,geo,mat){const o=new T.Mesh(geo,mat);parent.add(o);return o}};
+ root.userData.groundAt=()=>2;
+ const path={points:[{x:0,z:0},{x:0,z:-100}],lengths:[0,100],length:100,nose:0};
+ vm.runInNewContext(src.slice(src.indexOf('function arrivalRibbon('),src.indexOf('function readyArrival('))+'\narrivalRibbon(path)',{...ctx,path});
+ const [road,paint]=root.children[0].children;
+ assert.equal(road.geometry.attributes.position.count,150);
+ assert.ok(road.geometry.attributes.position.array.every((n,i)=>i%3!==1||Math.abs(n-2.37)<1e-5));
+ assert.ok(paint.geometry.attributes.position.array.every((n,i)=>i%3!==1||n>2.4));
+});
