@@ -11,6 +11,17 @@
  function zoomRange(range,factor){return Number.isFinite(factor)&&factor>0?clamp(range/factor,MIN_RANGE,MAX_RANGE):range}
  function scaleLabel(range){const km=range*111.195;return (km<10?km.toFixed(1):Math.round(km))+' km'}
  function wantedSpan(range,w,h){const needed=range*Math.max(1,w/Math.max(1,h))*1.25;return spans.find(x=>x>=needed)||spans[spans.length-1]}
+ // The rendered terrain uses geographic metres, not a compressed continental map.
+ function sceneExtent(lat,photo=false){
+  const width=photo?32000:76000,latSpan=width/metres;
+  return {width,latSpan,lonSpan:latSpan/Math.max(.12,Math.cos(rad(clamp(lat,-84,84))))};
+ }
+ function scenerySpan(altitude,photoSpan=null){
+  if(photoSpan!==null)return spans.find(s=>s>=photoSpan)||.24;
+  // Near imagery follows the aircraft; regional coverage stays independent.
+  const target=clamp((Math.max(0,altitude)*2.8+3400)/metres,.035,.48);
+  return spans.find(s=>s>=target)||.48;
+ }
  function requestDraw(){if(redrawPending)return;redrawPending=true;requestAnimationFrame(()=>{redrawPending=false;draw(opts?.state())})}
  function updateZoom(){ $('nav-scale').textContent=scaleLabel(mapRange);$('nav-zoom-value').textContent=scaleLabel(mapRange);$('nav-minus').disabled=mapRange>=MAX_RANGE; $('nav-plus').disabled=mapRange<=MIN_RANGE; }
  function zoomBy(factor){const next=zoomRange(mapRange,factor);if(next===mapRange)return;mapRange=next;zoomAt=Date.now();updateZoom();requestDraw()}
@@ -122,5 +133,5 @@
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&expanded&&!panel.hidden){e.preventDefault();e.stopImmediatePropagation();toggle()}},true);
   localEarth.onload=indo.onload=()=>requestDraw();window.addEventListener('resize',requestDraw);updateZoom();
  }
- window.SkyNav={init,tick,draw,local,geo,step,bounds,imageAt,setImage,covers,url,attribution,zoomRange,scaleLabel,wantedSpan,clipSegment};
+ window.SkyNav={init,tick,draw,local,geo,step,bounds,imageAt,setImage,covers,url,attribution,zoomRange,scaleLabel,wantedSpan,clipSegment,sceneExtent,scenerySpan};
 })();
