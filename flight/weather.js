@@ -5,7 +5,7 @@
  const $=id=>document.getElementById(id), clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  const FIELDS='temperature_2m,is_day,weather_code,cloud_cover,precipitation,rain,showers,snowfall,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility';
  const LEVELS=[1000,975,925,850,700,600,500,400,300,250,200,150,100];
- const HOURLY=['cape','freezing_level_height',...LEVELS.flatMap(p=>['cloud_cover_'+p+'hPa','geopotential_height_'+p+'hPa'])].join(',');
+ const HOURLY=['cape','freezing_level_height',...LEVELS.flatMap(p=>['cloud_cover_'+p+'hPa','geopotential_height_'+p+'hPa','wind_speed_'+p+'hPa','wind_direction_'+p+'hPa'])].join(',');
  const NATIVE=location.hostname==='appassets.androidplatform.net';
  const CACHE=new Map(),METARS=new Map();
  const MOVE_KM=15,MIN_MS=12000,REFRESH_MS=300000;let callbacks=null,mode='live',current=null,sampleLoc=null,status='offline',requestId=0,controller=null,lastReq=-Infinity,lastLoc=null,pending=false,refreshTimer=0,backoffUntil=0,metarNext=0;
@@ -37,20 +37,47 @@
  }
  function precipitationKind(code){return code>=95?'storm':(code>=71&&code<=77||code===85||code===86)?'snow':(code>=51&&code<=67||code>=80&&code<=82)?'rain':'none'}
  function normalized(loc){if(!loc||!Number.isFinite(loc.lat)||!Number.isFinite(loc.lon)||Math.abs(loc.lat)>90||Math.abs(loc.lon)>180)return null;return {lat:Math.round(loc.lat*100)/100,lon:Math.round(loc.lon*100)/100,label:String(loc.label||'Lokasi rute').slice(0,80),icao:/^[A-Z]{4}$/.test(loc.icao||'')?loc.icao:'',key:loc.key||loc.label||'area',station:loc.station||null}}
+ // Knots and meteorological FROM direction; interpolate vectors (not angles).
+ function vectorWind(speed,from){
+  const r=rad(num(from)),v=clamp(num(speed),0,230);return {east:-v*Math.sin(r),north:-v*Math.cos(r)}
+ }
+ function windResult(east,north,source){const speed=Math.hypot(east,north);return {east,north,speed,from:speed<.05?0:(deg(Math.atan2(-east,-north))+360)%360,source}}
+ function windAt(d,z){
+  const surface=vectorWind(d?.wind,d?.windDir),v=d?.vertical,ground=v?.ground??0,rows=v?.winds||[];
+  if(!rows.length||!Number.isFinite(z))return windResult(surface.east,surface.north,d?.source==='manual'?'SIM':'EST PERMUKAAN');
+  if(z<=ground+10)return windResult(surface.east,surface.north,d.source==='METAR'?'METAR':'MODEL PERMUKAAN');
+  const points=[{z:ground+10,...surface},...rows.filter(r=>r.z>ground+10)];
+  for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i];if(z<=b.z){const t=clamp((z-a.z)/(b.z-a.z||1),0,1);return windResult(a.east+(b.east-a.east)*t,a.north+(b.north-a.north)*t,'MODEL INTERP')}}
+  const last=points[points.length-1];return windResult(last.east,last.north,'MODEL TERDEKAT')
+ }
+ // Geographic wind TO components, rotated into the game's runway axes.
+ function localWind(w,heading=0){const h=rad(heading),e=w.east*.514444,n=w.north*.514444;return {x:e*Math.cos(h)-n*Math.sin(h),z:-e*Math.sin(h)-n*Math.cos(h)}}
+ function cloudWidth(layer,variation=1){const thick=Math.max(80,layer.top-layer.base),cover=clamp(layer.cover/100,0,1);return clamp(thick*(2.1+cover*2.6)*clamp(variation,.65,1.45),350,10500)}
  // Gridded forecast columns, not a measured cloud radar volume. Heights are MSL.
  function verticalData(payload,at){
   const h=payload?.hourly;if(!Array.isArray(h?.time)||!h.time.length)return null;
-  let i=-1,gap=Infinity;h.time.forEach((t,j)=>{const d=Math.abs(t*1000-at);if(Number.isFinite(t)&&d<gap){i=j;gap=d}});
+  let i=-1,gap=Infinity,lo=-1,hi=-1;
+  h.time.forEach((t,j)=>{if(!Number.isFinite(t))return;const ms=t*1000,d=Math.abs(ms-at);if(d<gap){i=j;gap=d}if(ms<=at&&(lo<0||t>h.time[lo]))lo=j;if(ms>=at&&(hi<0||t<h.time[hi]))hi=j});
   if(i<0||gap>90*60000)return null;
-  const ground=clamp(num(payload.elevation,0),-500,6000),rows=[];
-  for(const p of LEVELS){const z=h['geopotential_height_'+p+'hPa']?.[i],c=h['cloud_cover_'+p+'hPa']?.[i];if(Number.isFinite(z)&&Number.isFinite(c)&&z>=ground-50&&z<=22000)rows.push({z,c:clamp(c,0,100)})}
-  rows.sort((a,b)=>a.z-b.z);if(rows.length<3)return null;
-  const threshold=25,layers=[];let band=null;
+  if(lo<0||hi<0||h.time[hi]-h.time[lo]>7200)lo=hi=i;
+  const frac=lo===hi?0:clamp((at/1000-h.time[lo])/(h.time[hi]-h.time[lo]),0,1);
+  const value=k=>{const a=h[k]?.[lo],b=h[k]?.[hi];return Number.isFinite(a)&&Number.isFinite(b)?a+(b-a)*frac:Number.isFinite(h[k]?.[i])?h[k][i]:null};
+  const ground=clamp(num(payload.elevation,0),-500,6000),rows=[],winds=[];
+  for(const p of LEVELS){
+   const z=value('geopotential_height_'+p+'hPa'),c=value('cloud_cover_'+p+'hPa');if(!Number.isFinite(z)||z<ground-50||z>22000)continue;
+   if(Number.isFinite(c))rows.push({z,c:clamp(c,0,100)});
+   const sk='wind_speed_'+p+'hPa',dk='wind_direction_'+p+'hPa',sa=h[sk]?.[lo],da=h[dk]?.[lo],sb=h[sk]?.[hi],db=h[dk]?.[hi];
+   if([sa,da,sb,db].every(Number.isFinite)){const a=vectorWind(sa,da),b=vectorWind(sb,db);winds.push({z,east:a.east+(b.east-a.east)*frac,north:a.north+(b.north-a.north)*frac})}
+   else if(Number.isFinite(h[sk]?.[i])&&Number.isFinite(h[dk]?.[i]))winds.push({z,...vectorWind(h[sk][i],h[dk][i])})
+  }
+  rows.sort((a,b)=>a.z-b.z);winds.sort((a,b)=>a.z-b.z);if(rows.length<3&&!winds.length)return null;
+  // Include thin/scattered layers instead of dropping model cloud fractions of 15–25%.
+  const threshold=15,layers=[];let band=null;
   function edge(a,b){return a.z+(b.z-a.z)*clamp((threshold-a.c)/(b.c-a.c||1),0,1)}
   rows.forEach((r,j)=>{const prev=rows[j-1];if(r.c>=threshold){if(!band)band={base:Math.max(ground,prev?edge(prev,r):r.z-150),top:r.z,cover:r.c};band.top=r.z;band.cover=Math.max(band.cover,r.c)}
    else if(band){band.top=edge(prev,r);layers.push(band);band=null}});
   if(band){band.top=Math.max(band.base+100,band.top);band.open=true;layers.push(band)}
-  return {source:'MODEL',time:h.time[i]*1000,ground,layers:layers.map(l=>({...l,top:Math.max(l.base+80,l.top)})),cape:Number.isFinite(h.cape?.[i])?Math.max(0,h.cape[i]):null,freezing:Number.isFinite(h.freezing_level_height?.[i])?h.freezing_level_height[i]:null};
+  return {source:'MODEL',time:lo===hi?h.time[i]*1000:at,validFrom:h.time[lo]*1000,validTo:h.time[hi]*1000,ground,layers:layers.map(l=>({...l,top:Math.max(l.base+80,l.top)})),winds,cape:value('cape'),freezing:value('freezing_level_height')};
  }
  function observedLayers(m){
   const cover={FEW:20,SCT:45,BKN:78,OVC:100};const out=[];
@@ -97,7 +124,7 @@
  function profileText(d,datum=0){
   const p=resolveProfile(d,datum),ft=m=>Math.round(m*3.28084/100)*100+' ft';
   const range=l=>ft(l.base)+'–'+(l.open?'≥':'')+ft(l.top);
-  const text=p.layers.slice(0,3).map(l=>range(l)+' ('+l.source+')');
+  const text=p.layers.slice(0,3).map(l=>range(l)+' ('+l.source+') Ø~'+(cloudWidth(l)/1000).toFixed(1)+' km EST');
   return (text.length?'Awan MSL '+text.join(' · '):'Lapisan awan: belum terukur')+(p.cb?' • CB '+range(p.cb)+' · lebar ~'+(p.cb.diameter/1000).toFixed(1)+' km (EST)':'')+(p.rainTop!==null?' • '+(d.kind==='snow'?'Salju':'Hujan cair')+' ≤ '+ft(p.rainTop)+' (EST)':'')+' • '+(p.time?new Date(p.time).toISOString().slice(11,16)+' UTC model':'profil ilustratif')
  }
  function modelData(payload,now=Date.now()){
@@ -121,7 +148,7 @@
   const wind=clamp(num(m.wspd,base?base.wind:0),0,160);
   return {source:'METAR',vertical:base?.vertical||null,observed:observedLayers(m),stationElevation:Number.isFinite(m.elev)?m.elev:null,icao:loc.icao,time:m.obsTime*1000,modelTime:base?base.modelTime:null,timezone:base?base.timezone:'UTC',offset:base?base.offset:0,code,kind,cloud,vis:clamp(vis,80,80000),temp:Number.isFinite(m.temp)?m.temp:base?base.temp:null,wind,windDir:typeof m.wdir==='number'?((m.wdir%360)+360)%360:base?base.windDir:0,gust:clamp(num(m.wgst,wind),0,200),precip:kind==='rain'||kind==='storm'?Math.max(.05,base?base.precip:0):0,snow:kind==='snow'?Math.max(.1,base?base.snow:0):0,day:base?base.day:sunPos(loc.lat,loc.lon,now).elevation>0};
  }
- function makeUrl(loc){const lat=loc.lat.toFixed(2),lon=loc.lon.toFixed(2);if(NATIVE)return '/flight/weather-live?lat='+lat+'&lon='+lon;const u=new URL('https://api.open-meteo.com/v1/forecast');for(const [k,v] of Object.entries({latitude:lat,longitude:lon,current:FIELDS,hourly:HOURLY,wind_speed_unit:'kn',timezone:'auto',timeformat:'unixtime',forecast_days:'1'}))u.searchParams.set(k,v);return u.href}
+ function makeUrl(loc){const lat=loc.lat.toFixed(2),lon=loc.lon.toFixed(2);if(NATIVE)return '/flight/weather-live?lat='+lat+'&lon='+lon;const u=new URL('https://api.open-meteo.com/v1/forecast');for(const [k,v] of Object.entries({latitude:lat,longitude:lon,current:FIELDS,hourly:HOURLY,wind_speed_unit:'kn',timezone:'auto',timeformat:'unixtime',forecast_hours:'3',past_hours:'1'}))u.searchParams.set(k,v);return u.href}
  const cacheKey=l=>l.key+':'+l.lat.toFixed(1)+','+l.lon.toFixed(1);
  const fresh=(d,now=Date.now())=>!!d&&now-d.time<(d.source==='METAR'?90:45)*60000&&now>=d.time-15*60000;
  const coord=l=>l.lat.toFixed(2)+'°, '+l.lon.toFixed(2)+'°';
@@ -130,15 +157,15 @@
    const actual=normalized(callbacks?.location())||loc;L.textContent=actual?actual.label:'Lokasi latihan';
    $('weather-position').textContent=actual?'Posisi pesawat SIM: '+coord(actual):'';
    document.querySelectorAll('[data-weather]').forEach(b=>{const sel=b.dataset.weather===mode;b.classList.toggle('on',sel);b.setAttribute('aria-pressed',String(sel))});$('weather-live').setAttribute('aria-pressed',String(mode==='live'));
-   if(!d){const V=$('weather-vertical');if(V)V.textContent='Profil vertikal tidak tersedia';$('weather').textContent='Cuaca: '+(st==='loading'?'memuat…':'offline');S.textContent=st==='loading'?'Mengambil kondisi area pesawat…':'Cuaca area ini tidak tersedia. Tampilan memakai simulasi offline.';P.textContent='Bukan data aktual. Coba Perbarui atau pilih kondisi manual.';return}
+   if(!d){const A=$('weather-wind');if(A)A.textContent='Angin vertikal belum tersedia';const V=$('weather-vertical');if(V)V.textContent='Profil vertikal tidak tersedia';$('weather').textContent='Cuaca: '+(st==='loading'?'memuat…':'offline');S.textContent=st==='loading'?'Mengambil kondisi area pesawat…':'Cuaca area ini tidak tersedia. Tampilan memakai simulasi offline.';P.textContent='Bukan data aktual. Coba Perbarui atau pilih kondisi manual.';return}
    const title=mode==='live'?description(d.code):({clear:'Cerah',scattered:'Awan sebagian',cloud:'Berawan',rain:'Hujan',storm:'Badai petir',fog:'Kabut',evening:'Senja',night:'Malam'}[mode]||description(d.code));
    const gap=distance(actual,loc),old=mode==='live'&&(st==='cached'||st==='loading'||gap>=MOVE_KM||!fresh(d));
    $('weather').textContent='Cuaca: '+(mode==='live'?(old?'Terakhir • ':'')+title:'Manual '+title);
    S.textContent=title+' • '+(d.temp==null?'—':Math.round(d.temp)+'°C')+' • Awan '+Math.round(d.cloud)+'% • Angin '+Math.round(d.wind)+' kt '+Math.round(d.windDir)+'° • Jarak pandang '+(d.vis/1000).toFixed(1)+' km';
-   const V=$('weather-vertical');if(V)V.textContent=profileText(d,loc?.elevation||d.vertical?.ground||0);
+   const V=$('weather-vertical');if(V)V.textContent=profileText(d,loc?.elevation||d.vertical?.ground||0);const A=$('weather-wind');if(A){const z=callbacks?.altitude?.()??d.vertical?.ground??0,w=windAt(d,z);A.textContent='Angin pada tinggi pesawat: '+(w.speed<.05?'TENANG':Math.round(w.from)+'° DARI • '+Math.round(w.speed)+' kt')+' ('+w.source+')'}
    if(mode!=='live'){P.textContent='Cuaca simulasi manual. Bukan kondisi aktual.';return}
    let timestamp='';try{timestamp=new Intl.DateTimeFormat('id-ID',{timeZone:d.timezone,hour:'2-digit',minute:'2-digit',day:'2-digit',month:'short',timeZoneName:'short'}).format(new Date(d.time))}catch(e){timestamp=new Date(d.time).toISOString().slice(0,16)+' UTC'}
-   P.textContent=(st==='loading'?'Memuat area baru • ':old?'Data terakhir • ':'')+(d.source==='METAR'?'METAR '+d.icao+' (bandara)':'Open-Meteo (model permukaan)')+' • '+timestamp+' • Sampel '+coord(loc)+(gap>=2?' ('+Math.round(gap)+' km dari posisi SIM)':'')+' • bukan per detik';
+   P.textContent=(st==='loading'?'Memuat area baru • ':old?'Data terakhir • ':'')+(d.source==='METAR'?'METAR '+d.icao+' (bandara)':'Open-Meteo (model permukaan / vertikal)')+' • '+timestamp+' • Sampel '+coord(loc)+(gap>=2?' ('+Math.round(gap)+' km dari posisi SIM)':'')+' • bukan per detik';
  }
  function fallback(loc){return {source:'manual',time:Date.now(),timezone:'UTC',code:0,kind:'none',cloud:15,vis:20000,temp:null,wind:0,windDir:0,gust:0,precip:0,snow:0,day:sunPos(loc.lat,loc.lon).elevation>0}}
  function apply(d,loc,st){current=d;sampleLoc=loc;status=st;callbacks.apply(d,loc,st);info(d,loc,st)}
@@ -189,5 +216,5 @@
   refreshTimer=setInterval(()=>{if(mode==='live'&&!document.hidden&&callbacks.started())request(callbacks.location())},4000);
  }
  function locationChanged(){if(mode==='live')request(callbacks.location())}
- window.SkyWeather={init,request,locationChanged,modelData,metarData,sunPos,description,makeUrl,locationFor,distance,shouldRequest,blend,get status(){return status},get sample(){return sampleLoc},get mode(){return mode},get current(){return current},manual,live,verticalData,observedLayers,resolveProfile,rainAt,profileText,HOURLY};
+ window.SkyWeather={init,request,locationChanged,modelData,metarData,sunPos,description,makeUrl,locationFor,distance,shouldRequest,blend,get status(){return status},get sample(){return sampleLoc},get mode(){return mode},get current(){return current},manual,live,verticalData,observedLayers,resolveProfile,rainAt,profileText,windAt,localWind,cloudWidth,HOURLY};
 })();
