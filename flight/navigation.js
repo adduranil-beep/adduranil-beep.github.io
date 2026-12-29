@@ -117,6 +117,13 @@
   if(using){const a=image.bounds;g.drawImage(image.image,X(a.west),Y(a.north),(a.east-a.west)*sx,(a.north-a.south)*sy)}
   g.lineCap='round';g.lineJoin='round';
   function line(points,color,width,dash=[]){g.save();g.setLineDash(dash);g.strokeStyle=color;g.lineWidth=width;g.beginPath();let prev=null,last=null;for(const p of points){const x=X(p.lon),y=Y(p.lat);const q=prev&&Math.abs(x-prev.x)<=180*sx?clipSegment(prev.x,prev.y,x,y,w,h):null;if(q){if(!last||Math.hypot(q[0]-last[0],q[1]-last[1])>.01)g.moveTo(q[0],q[1]);g.lineTo(q[2],q[3]);last=q.slice(2)}else last=null;prev={x,y}}g.stroke();g.restore()}
+  if(s.airportMap&&mapRange<=.24){
+   const fill=(poly,c,stroke)=>{if(poly.length<3)return;g.beginPath();for(const [i,p] of poly.entries()){const x=X(p.lon),y=Y(p.lat);if(i)g.lineTo(x,y);else g.moveTo(x,y)}g.closePath();g.fillStyle=c;g.fill();g.strokeStyle=stroke;g.lineWidth=1;g.stroke()};
+   for(const a of s.airportMap.apron)fill(a,'#7d858477','#c9d0c088');
+   for(const a of s.airportMap.taxi){line(a,'#303939a8',Math.max(1.3,27/metres*sy));line(a,'#f5cf69a8',Math.max(1,.45/metres*sy))}
+   for(const a of s.airportMap.terminal)fill(a,'#6e899ee8','#d5e3e8');
+   const x=X(s.airportMap.gate.lon),y=Y(s.airportMap.gate.lat);if(x>=0&&x<=w&&y>=0&&y<=h){g.fillStyle='#ffdf8b';g.strokeStyle='#152435';g.lineWidth=2;g.beginPath();g.arc(x,y,4,0,2*Math.PI);g.fill();g.stroke();g.font='bold 11px sans-serif';g.strokeText('T3 SIM',x+7,y-7);g.fillText('T3 SIM',x+7,y-7)}
+  }
   if(cloudOverlay)drawClouds(g,s,X,Y,sy,w,h);
   const wx=$('nav-weather-info');if(wx){wx.hidden=!cloudOverlay;wx.textContent=(s.cloudWeather||'SIM OFFLINE')+' · '+(s.clouds?.length||0)+' sel lokal EST · panah +5 mnt';}
   if(cloudOverlay&&h>=18){g.font='bold 9px sans-serif';g.textAlign='left';g.fillStyle='#0b1e30e8';g.fillRect(3,h>=48?33:2,55,14);g.fillStyle='#9fe8f8';g.fillText('WX EST',7,h>=48?43:12)}
@@ -143,7 +150,7 @@
   if(h>=100&&w>=150){const km=mapRange*111.195,raw=km*w/h*.20,mag=Math.pow(10,Math.floor(Math.log10(raw))),nice=[1,2,5].map(n=>n*mag).filter(n=>n<=raw).pop()||mag/2;const px=nice/km*h;g.fillStyle='#102136e0';g.fillRect(w-px-16,h-28,px+12,24);g.strokeStyle='#e1f6ee';g.lineWidth=2;g.beginPath();g.moveTo(w-px-10,h-11);g.lineTo(w-px-10,h-7);g.lineTo(w-10,h-7);g.lineTo(w-10,h-11);g.stroke();g.fillStyle='#e1f6ee';g.textAlign='center';g.font='10px sans-serif';g.fillText(nice<1?Math.round(nice*1000)+' m':nice+' km',w-px/2-10,h-15);g.textAlign='left';}
   else if(h>=18){g.fillStyle='#102136e0';g.fillRect(w-52,2,50,14);g.fillStyle='#e1f6ee';g.textAlign='right';g.font='bold 9px sans-serif';g.fillText(scaleLabel(mapRange),w-5,12);g.textAlign='left'}
   $('nav-readout').textContent=String(Math.round(s.heading)%360).padStart(3,'0')+'° T  |  '+s.lat.toFixed(3)+', '+s.lon.toFixed(3);
-  updateZoom();$('nav-rwy').textContent=s.layout?(s.airport?.[0]+' • '+(s.layout.actual?(s.layout.other.length+1)+' runway data':'layout latihan')):'';$('nav-source').textContent=using?'EOX 2024':'NASA offline';
+  updateZoom();$('nav-rwy').textContent=s.layout?(s.airport?.[0]+' • '+(s.layout.actual?(s.layout.other.length+1)+' runway data':'layout latihan')+(s.airportMap?' • © OpenStreetMap contributors':'') ):'';$('nav-source').textContent=using?'EOX 2024':'NASA offline';
   $('nav-credit').hidden=!using;fitMapImage(s,w,h);
  }
  function tick(t){if(!opts||t-lastDraw<300)return;lastDraw=t;draw(opts.state())}

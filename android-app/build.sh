@@ -28,9 +28,9 @@ with zipfile.ZipFile(w/"unsigned.apk","a",compression=zipfile.ZIP_DEFLATED) as a
         archive.write(p,p.name)
 PY
 "$ANDROID_BUILD_TOOLS/zipalign" -f -p 4 "$WORK/unsigned.apk" "$WORK/aligned.apk"
-"$ANDROID_BUILD_TOOLS/apksigner" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks "$SOFIA_SIGNING_KEY" --ks-key-alias sofia-ali --ks-pass "file:$SOFIA_KEYSTORE_PASSWORD_FILE" --out "$OUT/Sofia-Ali-v4.22.apk" "$WORK/aligned.apk"
-"$ANDROID_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$OUT/Sofia-Ali-v4.22.apk"
-"$ANDROID_BUILD_TOOLS/zipalign" -c -v 4 "$OUT/Sofia-Ali-v4.22.apk" | tail -n 1
+"$ANDROID_BUILD_TOOLS/apksigner" sign --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled true --ks "$SOFIA_SIGNING_KEY" --ks-key-alias sofia-ali --ks-pass "file:$SOFIA_KEYSTORE_PASSWORD_FILE" --out "$OUT/Sofia-Ali-v4.23.apk" "$WORK/aligned.apk"
+"$ANDROID_BUILD_TOOLS/apksigner" verify --verbose --print-certs "$OUT/Sofia-Ali-v4.23.apk"
+"$ANDROID_BUILD_TOOLS/zipalign" -c -v 4 "$OUT/Sofia-Ali-v4.23.apk" | tail -n 1
 
 # Do not publish an APK with packaged assets that Android WebView would reject.
-python3 "$DIR/test_asset_routes.py" "$OUT/Sofia-Ali-v4.22.apk"
+python3 "$DIR/test_asset_routes.py" "$OUT/Sofia-Ali-v4.23.apk"

@@ -110,3 +110,5 @@ Versi 3.5 (versionCode 28): antarmuka Skyways lebih rapi dengan kartu instrumen,
 
 - v4.22 (versionCode 55): peta tutupan lahan historis 37 bandara offline, penempatan 3D mengikuti kelas lahan; bandara lain memakai estimasi citra EOX jika tersedia. Tidak ada izin jaringan baru.
   Audio sumber tetap utuh dan tidak diubah; hanya encoding salinan APK disesuaikan agar unduhan di bawah 5 MiB.
+
+- v4.23 (versionCode 56): CGK memiliki apron, terminal dan jalur taxi berdasarkan peta OpenStreetMap, docking T3 SIM dan lapisan NAV; runway lebih kontras pada semua bandara. Tidak ada izin baru atau perubahan package/signing.
