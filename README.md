@@ -38,3 +38,4 @@ Skyways v4.27: enam ATR regional (42-300/500/600, 72-200/500/600), sayap tinggi,
 Skyways v4.28: identitas visual 33 pilihan maskapai, judul badan, logo referensi dan ekor regional, termasuk ATR Indonesia.
 Skyways v4.29: lampu depan landing dan taxi lebih terlihat pada seluruh 17 tipe pesawat, dengan efek cahaya malam dan kabut.
 Skyways v4.30: cahaya malam geografis NASA Black Marble 2016, detail lampu kota/jalan simulasi, jendela dan lampu jalan CGK, transisi siang–malam.
+Skyways v4.31: titik cahaya berdasarkan VIIRS 2016 detail area (8 daerah offline), jalan terpetakan Jakarta/Surabaya/Makassar, tanpa grid jalan buatan; detail NASA dimuat saat malam.

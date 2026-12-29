@@ -488,58 +488,93 @@ function surfaceAtlas(){
  });
  seed=savedSeed;naturalAtlas.anisotropy=4;naturalAtlas.generateMipmaps=true;return naturalAtlas
 }
-// NASA Black Marble 2016 composite (not a live map), with an Indonesia crop.
- // Shared uniforms keep local terrain and moving geographic scenery in sync.
-let cityUniforms=null;
+// NASA Black Marble 2016: actual radiance rasters and a compact offline regional atlas.
+const nightRegions=[[106.40,-6.46,106.94,-5.94,'Jakarta',1],[112.47,-7.56,112.99,-7.04,'Surabaya',1],[114.94,-8.94,115.46,-8.42,'Denpasar',0],[98.50,3.36,99.02,3.88,'Medan',0],[119.25,-5.39,119.77,-4.87,'Makassar',1],[116.65,-1.49,117.17,-.97,'Balikpapan',0],[107.30,-7.15,107.82,-6.63,'Bandung',0],[110.12,-7.24,110.64,-6.72,'Semarang',0]];
+let cityUniforms=null,cityRegion=-1,cityDetail=null,cityPending=false,cityRequestAt=-Infinity;
 function cityLighting(){
  if(cityUniforms)return cityUniforms;
- const u=cityUniforms={uCityMap:{value:naturalBlank},uCityReady:{value:0},uCityNight:{value:cityNight(weatherSun)}};
- const t=new T.TextureLoader().load('night-lights.webp',()=>{u.uCityMap.value=t;u.uCityReady.value=1},undefined,()=>{t.dispose()});
- t.generateMipmaps=false;t.minFilter=T.LinearFilter;t.magFilter=T.LinearFilter;
+ const u=cityUniforms={uCityMap:{value:naturalBlank},uCityReady:{value:0},uCityNight:{value:cityNight(weatherSun)},uRegionMap:{value:naturalBlank},uRegionReady:{value:0},uRegionBounds:{value:new T.Vector4(0,0,0,0)},uRegionOffset:{value:new T.Vector2(0,0)},uRegionRoad:{value:0},uNightDetail:{value:naturalBlank},uNightDetailBounds:{value:new T.Vector4(-180,-90,180,90)},uNightDetailReady:{value:0}};
+ const load=(path,map,flag)=>{const t=new T.TextureLoader().load(path,()=>{u[map].value=t;u[flag].value=1},undefined,()=>t.dispose());t.generateMipmaps=false;t.minFilter=T.LinearFilter;t.magFilter=T.LinearFilter;return t};
+ load('night-lights.webp','uCityMap','uCityReady');
+ // All eight region images are local; geometry and actual flight controls remain unchanged.
+ load('night-regions.webp','uRegionMap','uRegionReady');
  return u
 }
 function cityNight(day){const x=clamp((.72-day)/.66,0,1);return x*x*(3-2*x)}
+function nightBounds(lat,lon){
+ if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>84||Math.abs(lon)>180)return null;
+ lat=Math.round(lat*10000)/10000;lon=Math.round(lon*10000)/10000;
+ const dx=.4/Math.max(.12,Math.cos(rad(lat))),cx=clamp(lon,-180+dx,180-dx);
+ return {lat,lon,west:cx-dx,south:lat-.4,east:cx+dx,north:lat+.4}
+}
+function nightContains(b,p,margin=0){
+ if(!b||!p)return false;const dx=(b.east-b.west)*margin,dy=(b.north-b.south)*margin;
+ return p.lon>=b.west+dx&&p.lon<=b.east-dx&&p.lat>=b.south+dy&&p.lat<=b.north-dy
+}
+function nightMapUrl(b,native=location.hostname==='appassets.androidplatform.net'){
+ if(native)return '/flight/night-live?lat='+b.lat.toFixed(4)+'&lon='+b.lon.toFixed(4);
+ return 'https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=VIIRS_Night_Lights&STYLES=&SRS=EPSG:4326&BBOX='+[b.west,b.south,b.east,b.north].map(x=>x.toFixed(6)).join(',')+'&WIDTH=384&HEIGHT=384&FORMAT=image/png&TIME=2016-01-01'
+}
+function selectNightRegion(p){return p?nightRegions.findIndex(([w,s,e,n])=>p.lon>=w&&p.lon<=e&&p.lat>=s&&p.lat<=n):-1}
+function updateCityMaps(t){
+ if(!cityUniforms||!started||cityUniforms.uCityNight.value<.015)return;
+ const p=navPosition();if(!p)return;
+ const u=cityUniforms,j=selectNightRegion(p);
+ if(j!==cityRegion){cityRegion=j;u.uRegionRoad.value=j<0?0:nightRegions[j][5];if(j>=0){u.uRegionBounds.value.set(...nightRegions[j].slice(0,4));u.uRegionOffset.value.set(j%4*.25, .75-Math.floor(j/4)*.25)}else u.uRegionBounds.value.set(0,0,0,0)}
+ if(cityDetail&&nightContains(cityDetail,p,.16)||cityPending||t-cityRequestAt<45000)return;
+ const b=nightBounds(p.lat,p.lon);if(!b)return;cityPending=true;cityRequestAt=t;
+ (async()=>{let timer,objectUrl;try{
+  const ctrl=new AbortController();timer=setTimeout(()=>ctrl.abort(),12000);
+  const res=await fetch(nightMapUrl(b),{credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal});
+  if(!res.ok||!String(res.headers.get('content-type')).includes('image/png'))return;
+  const blob=await res.blob();if(blob.size<100||blob.size>600000)return;
+  objectUrl=URL.createObjectURL(blob);const im=new Image();await new Promise((resolve,reject)=>{im.onload=resolve;im.onerror=reject;im.src=objectUrl});
+  if(im.naturalWidth!==384||im.naturalHeight!==384||!nightContains(b,navPosition()))return;
+  const tex=new T.Texture(im);tex.generateMipmaps=false;tex.minFilter=T.LinearFilter;tex.needsUpdate=true;
+  if(u.uNightDetail.value!==naturalBlank)u.uNightDetail.value.dispose();
+  u.uNightDetail.value=tex;u.uNightDetailBounds.value.set(b.west,b.south,b.east,b.north);u.uNightDetailReady.value=1;cityDetail=b;
+ }catch(e){}finally{if(timer)clearTimeout(timer);if(objectUrl)URL.revokeObjectURL(objectUrl);cityPending=false}})()
+}
 const cityShader=`
- uniform sampler2D uCityMap;uniform float uCityReady,uCityNight;
+ uniform sampler2D uCityMap,uRegionMap,uNightDetail;uniform float uCityReady,uCityNight,uRegionReady,uRegionRoad,uNightDetailReady;
+ uniform vec4 uRegionBounds,uNightDetailBounds;uniform vec2 uRegionOffset;
  float cityHash(vec2 a){vec3 p=fract(vec3(a.xyx)*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
- float cityNoise(vec2 p){
-  vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-  return mix(mix(cityHash(i),cityHash(i+vec2(1.,0.)),f.x),mix(cityHash(i+vec2(0.,1.)),cityHash(i+1.),f.x),f.y);
- }
+ vec2 nightUV(vec2 geo,vec4 b){return (geo-b.xy)/max(b.zw-b.xy,vec2(.000001));}
+ float nightMask(vec2 uv){vec2 d=min(uv,1.-uv);return smoothstep(0.,.035,min(d.x,d.y));}
+ vec2 regionPixel(vec2 uv){return uRegionOffset+vec2(.0008)+clamp(uv,0.,1.)*.2484;}
  float nightDensity(vec2 geo){
   vec2 uv=vec2((geo.x+180.)/360.,(geo.y+90.)/180.);
   float global=texture2D(uCityMap,vec2(uv.x,.5005+.499*uv.y)).r;
   vec2 inUV=(geo-vec2(90.,-16.))/vec2(60.,28.);
-  vec2 edge=min(inUV,1.-inUV);
-  float blend=smoothstep(0.,.025,min(edge.x,edge.y));
   float local=texture2D(uCityMap,vec2(clamp(inUV.x,0.,1.),.0005+.499*clamp(inUV.y,0.,1.))).r;
-  return smoothstep(.035,.77,mix(global,local,blend))*uCityReady;
+  float d=mix(global,local,nightMask(inUV))*uCityReady;
+  vec2 r=nightUV(geo,uRegionBounds);
+  d=mix(d,texture2D(uRegionMap,regionPixel(r)).r,nightMask(r)*uRegionReady*step(.01,uRegionBounds.z-uRegionBounds.x));
+  vec2 v=nightUV(geo,uNightDetailBounds);
+  d=mix(d,texture2D(uNightDetail,clamp(v,0.,1.)).r,nightMask(v)*uNightDetailReady);
+  return smoothstep(.045,.95,d);
  }
- // Stable, decorative lamps and street ribbons; no light is positioned as a surveyed fixture.
+ float mappedStreet(vec2 geo){
+  vec2 r=nightUV(geo,uRegionBounds);
+  return texture2D(uRegionMap,regionPixel(r)-vec2(0.,.5)).r*nightMask(r)*uRegionReady*uRegionRoad;
+ }
+ // Subpixel lamps are illustrative only inside measured bright cells. No generated road grid.
  vec3 cityEmission(vec2 geo,float density,float waterMask,float airfield,float surfaceWet){
   float d=density*(1.-waterMask);if(d<.002||uCityNight<.001)return vec3(0.);
-  vec2 p=geo*vec2(1450.,1450.);p+=vec2(sin(p.y*.031),sin(p.x*.024))*2.4;
-  float neighbourhood=cityNoise(p*.023)*.63+cityNoise(p*.081)*.37;
-  d*=mix(.20,1.,smoothstep(.22,.75,neighbourhood));
-  vec2 block=floor(p/7.),cell=floor(p);
-  float k=cityHash(cell),district=cityHash(block);
+  vec2 p=geo*vec2(1450.,1450.),cell=floor(p);
+  float k=cityHash(cell),bright=cityHash(cell+vec2(4.,9.));
   vec2 jitter=vec2(cityHash(cell+2.1),cityHash(cell+9.7))*.60+.20;
-  float distanceToLamp=length(fract(p)-jitter);
-  float aa=clamp(length(fwidth(p))*.4,.025,.32);
-  float core=1.-smoothstep(.055,.085+aa,distanceToLamp);
-  float halo=exp(-distanceToLamp*distanceToLamp*25.)*.15;
-  float occupancy=step(1.-(.025+.46*d),k);
-  vec2 road=mat2(.94,-.34,.34,.94)*p/vec2(8.4,12.3)+vec2(sin(p.y*.009),sin(p.x*.011))*.62;
-  vec2 rd=abs(fract(road)-.5);
-  float line=1.-smoothstep(.010,.034+aa*.13,min(rd.x,rd.y));
-  float lanes=line*smoothstep(.18,.70,neighbourhood)*smoothstep(.035,.39,d);
-  float traffic=.55+.45*cityHash(floor(p*.40)+2.);
-  vec3 amber=vec3(1.,.47,.13),white=vec3(.72,.84,1.);
-  vec3 lamp=mix(amber,white,step(.64,k));
-  float distant=smoothstep(.30,1.25,length(fwidth(p)));
-  vec3 detail=lamp*(core*.84+halo*.65)*occupancy+amber*lanes*traffic*.72;
-  vec3 spread=vec3(.17,.081,.025)*d*(.50+.50*district);
-  return uCityNight*(mix(detail,spread,distant)*(1.-airfield)+amber*d*.018)*(1.+surfaceWet*.13);
+  float distanceToLamp=length(fract(p)-jitter),aa=clamp(length(fwidth(p))*.4,.025,.25);
+  float core=1.-smoothstep(.065,.135+aa,distanceToLamp);
+  float halo=exp(-distanceToLamp*distanceToLamp*28.)*.10;
+  float occupied=step(1.-d*d*.53,k);
+  vec3 amber=vec3(1.,.44,.13),white=vec3(.73,.84,1.),lamp=mix(amber,white,step(.62,bright));
+  float distant=smoothstep(.65,2.1,length(fwidth(p)));
+  // Road glow follows only OSM raster centre-lines and is gated by satellite radiance.
+  float road=smoothstep(.12,.68,mappedStreet(geo))*smoothstep(.04,.52,d);
+  vec3 detail=lamp*(core*.98+halo)*occupied*d;
+  vec3 radiance=mix(vec3(.020,.008,.003),vec3(.045,.022,.006),d)*d*d;
+  return uCityNight*((mix(detail,radiance*.55,distant)+amber*road*(.075+(core*.70+halo)*step(.28,k)))*(1.-airfield)+radiance*.42)*(1.+surfaceWet*.13);
  }
  `;
 function naturalMaterial(root,lo){
@@ -555,7 +590,7 @@ function naturalMaterial(root,lo){
  if(cover?.rgba){const [s,w,n,e]=cover.bounds,t=new T.DataTexture(cover.rgba(),SkyCover.N,SkyCover.N);t.flipY=true;t.needsUpdate=true;u.uCover.value=t;u.uCoverBounds.value.set(w,s,e,n);u.uCoverReady.value=1}
  root.userData.natural={uniforms:u,textures:cover?.rgba?[u.uCover.value]:[],near:false,wide:false};
  const mat=new T.MeshStandardMaterial({color:0xffffff,roughness:.96,metalness:0});
- mat.customProgramCacheKey=()=>'skyways-natural-v430';
+ mat.customProgramCacheKey=()=>'skyways-natural-v431';
  mat.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,u);
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 terrainMeta;\nvarying vec3 vLandPos; varying vec3 vLandNormal; varying vec2 vLandMeta;')
@@ -661,7 +696,7 @@ function naturalMaterial(root,lo){
      texture2D(uCover,clamp((cell+vec2(1.5,1.5))/32.,0.,1.)).r)*255.;
     vec4 urbanCells=1.-step(vec4(.25),abs(labels-5.));
     float urban=mapW*mix(mix(urbanCells.x,urbanCells.y,f.x),mix(urbanCells.z,urbanCells.w,f.x),f.y);
-    float density=max(nightDensity(geo)*(1.-mapW*.62),urban*.92);
+    float observed=nightDensity(geo);float density=observed*mix(.77,1.,urban);
     totalEmissiveRadiance+=cityEmission(geo,density,blocked,airfield,uWet);
    }
   `);
@@ -1913,7 +1948,7 @@ function updateTrail(t){if(!started||paused||t-lastTrailAt<1000)return;const p=n
 function makeCruiseSurface(){
  const blank=naturalBlank, u={uMovingNear:{value:blank},uMovingWide:{value:blank},uMovingNearBounds:{value:new T.Vector4(-180,-90,180,90)},uMovingWideBounds:{value:new T.Vector4(-180,-90,180,90)},uMovingNearReady:{value:0},uMovingWideReady:{value:0},uMovingGeo:{value:new T.Vector4(0,0,6,6)},...cityLighting()};
  const mat=new T.MeshStandardMaterial({map:cruiseTex,color:0xffffff,roughness:1});
- mat.customProgramCacheKey=()=>'skyways-moving-satellite-v430';
+ mat.customProgramCacheKey=()=>'skyways-moving-satellite-v431';
  mat.onBeforeCompile=sh=>{
   Object.assign(sh.uniforms,u);
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vAerialUv;').replace('#include <begin_vertex>','#include <begin_vertex>\nvAerialUv=uv;');
@@ -2679,7 +2714,7 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU();syncThrust();SkyPanelUI.u
  jet.visible=view!==0&&(!photoMode()||s.ground);if(jetShadow){const ground=terrainY(s.x,s.z),height=Math.max(0,s.y-ground-3.31);jetShadow.visible=view!==0&&!freeSector&&(!routeSession||routeSession.phase!=='cruise')&&height<190;const d=sky.material.uniforms.sunDir.value,e=Math.max(.25,d.y),shift=Math.min(130,height/e);jetShadow.position.set(s.x-d.x*shift,ground+.50,s.z-d.z*shift);jetShadow.rotation.z=-s.h;jetShadow.scale.set(1+height*.0015,1+height*.002,1);jetShadow.material.opacity=clamp((.66-height*.0031)*(.25+.75*weatherSun)*(1-skyArt.coverage*.47),0,.70)}
  positionCamera(s,front,right);renderIncident(t,front,right);
  sky.position.copy(camera.position);updateLocalWeather(t);updateSky(t);water.material.uniforms.time.value=t*.001;if(airportRoot?.userData.natural){const u=airportRoot.userData.natural.uniforms;u.uTerrainTime.value=t*.001;u.uWorldReady.value=cruiseTex?.image?1:0;u.uIndoReady.value=indoTex?.image?1:0;}updateAirportLife(t);updateMappedEnvironment(t);
- localDownImage();updateCruiseMap();refreshAlerts(t);renderer.render(scene,camera);weatherFX(t);paintCockpit();routeHud(t);updateTrail(t);N.tick(t);SkyRadar.tick(t,navState(false));const speed=Math.round(s.v*1.94384),alt=Math.max(0,Math.round((s.y-3.31)*3.28)),hdg=String(Math.round(deg(trueH(h)))%360).padStart(3,'0');
+ localDownImage();updateCruiseMap();updateCityMaps(t);refreshAlerts(t);renderer.render(scene,camera);weatherFX(t);paintCockpit();routeHud(t);updateTrail(t);N.tick(t);SkyRadar.tick(t,navState(false));const speed=Math.round(s.v*1.94384),alt=Math.max(0,Math.round((s.y-3.31)*3.28)),hdg=String(Math.round(deg(trueH(h)))%360).padStart(3,'0');
  SkyAudio.update({alertPlay:lastAlert?.play,active:started&&!paused&&(!s.done||!!incidentAt&&t-incidentAt<1200),thr:SkyPanels.effective(panelState),v:s.v,ground:s.ground,gear:s.gear,flaps:s.flaps,brake:s.brake,landing:s.lastLanding,done:s.done,automatic:!!s.ap||routeSession?.phase==='cruise',view,engines:jet.userData.engineCount,turboprop:jet.userData.turboprop,wind:skyArt.flightWind?.speed||0,cloud:skyArt.airInside||0,precip:(wxData?.precip||0)*skyArt.rainFactor,rain:skyArt.rainFactor>.01&&(wxData?.kind==='rain'||wxData?.kind==='storm'),storm:skyArt.rainFactor>.01&&wxData?.kind==='storm'});
  SkySystems.update({active:started&&!paused&&!s.done,mission,phase:routeSession?.phase,ground:s.ground,stage:s.stage});
  $('metric-speed').textContent=speed;$('metric-alt').textContent=alt.toLocaleString('id-ID');$('metric-hdg').textContent=hdg+'°';$('metric-vs').textContent=Math.round(s.vs*197).toLocaleString('id-ID');
@@ -2692,7 +2727,7 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU();syncThrust();SkyPanelUI.u
  if(inCloud)data.push('VIS SIM '+(1.35/mix(skyArt.baseFog,Math.max(skyArt.baseFog,.0024),skyArt.airInside)/1000).toFixed(1)+' km');data.push(reliefSource);if(wxData&&skyArt.profile){const p=skyArt.profile;const ft=m=>Math.round(m*3.28084/100)*100+' ft';if(p.cb)data.push('CB SIM '+ft(p.cb.base)+'–'+ft(p.cb.top)+' • Ø ~'+(p.cb.diameter/1000).toFixed(1)+' km (EST)');if(p.rainTop!==null)data.push('BATAS HUJAN/SALJU SIM '+ft(p.rainTop)+' MSL (EST)')}
  const art=airportRoot?.userData.natural;if(!freeSector&&routeSession?.phase!=='cruise'&&art)data.push(art.detail||art.near||art.wide?'CITRA EOX 2024':'CITRA NASA / SIM');else{const p=navPosition();data.push(p&&(N.covers(cruiseAerial?.near,p.lat,p.lon,0)||N.covers(cruiseAerial?.wide,p.lat,p.lon,0))?'CITRA EOX 2024':'CITRA NASA / SIM')}
  if(!freeSector&&routeSession?.phase!=='cruise'&&airportRoot?.userData.landscape)data.push(airportRoot.userData.landscape.source);if(!freeSector&&airportRoot?.userData.airportDetail)data.push('© OpenStreetMap contributors • visual terminal SIM');
- if(cityNight(weatherSun)>.05)data.push('LAMPU MALAM • NASA Black Marble 2016 + detail SIM');
+ if(cityNight(weatherSun)>.05){const p=navPosition(),j=selectNightRegion(p);data.push('LAMPU MALAM • NASA Black Marble 2016 '+(cityDetail&&nightContains(cityDetail,p)?'DETAIL GIBS':j>=0?'OFFLINE '+nightRegions[j][4]:'PETA GLOBAL')+' • visual SIM');if(j>=0&&nightRegions[j][5])data.push('JALAN UTAMA © OpenStreetMap contributors • lampu EST');}
  if(incident.log.length)data.push('INSIDEN SIM: '+incident.log.slice(-3).map(e=>e.text).join(' · '));$('flight-detail').textContent=data.join('\n');
 }
 $('focus-toggle').addEventListener('click',()=>{const active=document.body.classList.toggle('focus-ui');$('focus-toggle').setAttribute('aria-pressed',String(active));$('focus-toggle').textContent=active?'HUD lengkap':'Fokus'});

@@ -1,0 +1,109 @@
+{
+  "regions": [
+    [
+      "JKT",
+      -6.46,
+      106.4,
+      -5.94,
+      106.94
+    ],
+    [
+      "SUB",
+      -7.56,
+      112.47,
+      -7.04,
+      112.99
+    ],
+    [
+      "DPS",
+      -8.94,
+      114.94,
+      -8.42,
+      115.46
+    ],
+    [
+      "KNO",
+      3.36,
+      98.5,
+      3.88,
+      99.02
+    ],
+    [
+      "UPG",
+      -5.39,
+      119.25,
+      -4.87,
+      119.77
+    ],
+    [
+      "BPN",
+      -1.49,
+      116.65,
+      -0.97,
+      117.17
+    ],
+    [
+      "BDO",
+      -7.15,
+      107.3,
+      -6.63,
+      107.82
+    ],
+    [
+      "SRG",
+      -7.24,
+      110.12,
+      -6.72,
+      110.64
+    ]
+  ],
+  "roadWayCounts": [
+    9187,
+    2800,
+    0,
+    0,
+    547,
+    0,
+    0,
+    0
+  ],
+  "date": "2016-01-01",
+  "source": "NASA GIBS VIIRS_Night_Lights; OpenStreetMap Overpass",
+  "roadQueryBboxes": {
+    "JKT": [
+      -6.46,
+      106.4,
+      -5.94,
+      106.94
+    ],
+    "SUB": [
+      -7.56,
+      112.47,
+      -7.04,
+      112.99
+    ],
+    "UPG": [
+      -5.27,
+      119.33,
+      -5.02,
+      119.64
+    ]
+  },
+  "roadClasses": [
+    "motorway",
+    "trunk",
+    "primary"
+  ],
+  "rasterWidth": 160,
+  "sourceImageSHA256": {
+    "JKT": "62c6399d514e9a2ea6beda41aa6e350eabdcaae3232c725abbb92e1ef18cc5b1",
+    "SUB": "6489dfe906b16df679b714f4cdc0d5e99ba8101987f5e8f66e287481ecfca679",
+    "DPS": "ab281d91aba75d9c369602cfb5f1d8c1bee1856aa0ba3d32564cc5924130686a",
+    "KNO": "ec6419b03e7cc7711b6b542e794b49204d052ee7b84cdeacbbbf2bc844a6db99",
+    "UPG": "7a1a861bf389910db3b66f3aa4d5a02597f0c47013b23b5cc3ee1fd8a3dd89a9",
+    "BPN": "48c682ae6a6ad9102a30ab4c4c8e1080db2bbaae5a90a4f16bae5465e76765e0",
+    "BDO": "b7d80aef5aa944c768cf1b489bb540fe33d445181898450342f3807f4f6c5ae6",
+    "SRG": "6eef0f33b458aabb04b79b95a9570430d9bd4aac28c0840c8b330ccf6a924c83"
+  },
+  "atlasSHA256": "5f715a090bf434ee308ebc742b884881a0bc7a73876181d034bdaf8d11248d02"
+}

@@ -167,7 +167,7 @@ public final class MainActivity extends Activity {
         if(path.equals("/flight")||path.equals("/flight/")) return "web/flight/index.html";
         if(path.equals("/mine")||path.equals("/mine/")) return "web/mine/index.html";
         if(path.equals("/mine/index.html")||path.equals("/mine/world.js")||path.equals("/mine/mine.js"))return "web"+path;
-        if(path.equals("/flight/index.html")||path.equals("/flight/flight.js") || path.equals("/flight/ground.js")||path.equals("/flight/airport-detail.js")||path.equals("/flight/airport-detail-data.js")||path.equals("/flight/landcover.js")||path.equals("/flight/landcover-data.js")||path.equals("/flight/deck.js")||path.equals("/flight/airlines.js")||path.equals("/flight/brand-assets.js")||path.equals("/flight/indonesia-livery.js")||path.equals("/flight/panels.js")||path.equals("/flight/panel-ui.js")||path.equals("/flight/alerts.js")||path.equals("/flight/incidents.js")||path.equals("/flight/audio.js")||path.equals("/flight/systems.js")||path.equals("/flight/radar.js")||path.equals("/flight/weather.js")||path.equals("/flight/runways.js")||path.equals("/flight/navigation.js")||path.equals("/flight/elevation.js")||path.equals("/flight/elevation-offline.js")||path.equals("/flight/routes.js")||path.equals("/flight/airports.js")||path.equals("/flight/earth.webp")||path.equals("/flight/indonesia.webp")||path.equals("/flight/night-lights.webp")) return "web"+path;
+        if(path.equals("/flight/index.html")||path.equals("/flight/flight.js") || path.equals("/flight/ground.js")||path.equals("/flight/airport-detail.js")||path.equals("/flight/airport-detail-data.js")||path.equals("/flight/landcover.js")||path.equals("/flight/landcover-data.js")||path.equals("/flight/deck.js")||path.equals("/flight/airlines.js")||path.equals("/flight/brand-assets.js")||path.equals("/flight/indonesia-livery.js")||path.equals("/flight/panels.js")||path.equals("/flight/panel-ui.js")||path.equals("/flight/alerts.js")||path.equals("/flight/incidents.js")||path.equals("/flight/audio.js")||path.equals("/flight/systems.js")||path.equals("/flight/radar.js")||path.equals("/flight/weather.js")||path.equals("/flight/runways.js")||path.equals("/flight/navigation.js")||path.equals("/flight/elevation.js")||path.equals("/flight/elevation-offline.js")||path.equals("/flight/routes.js")||path.equals("/flight/airports.js")||path.equals("/flight/earth.webp")||path.equals("/flight/indonesia.webp")||path.equals("/flight/night-lights.webp")||path.equals("/flight/night-regions.webp")) return "web"+path;
         if (path.equals("/index.html") || path.equals("/legenda/index.html") ||
             path.equals("/legenda/three.min.js") || path.equals("/tumbuhlah.mp3")) return "web"+path;
         // Exact, local raster asset names only; no arbitrary file path or network URL.
@@ -253,19 +253,32 @@ public final class MainActivity extends Activity {
             return String.format(Locale.US,"https://tiles.maps.eox.at/wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=s2cloudless-2024&STYLES=&SRS=EPSG:4326&BBOX=%.6f,%.6f,%.6f,%.6f&WIDTH=768&HEIGHT=768&FORMAT=image/jpeg",cx-dx,lat-dy,cx+dx,lat+dy);
         }catch(RuntimeException ignored){return null;}
     }
+    /** NASA GIBS historical 2016 night radiance, game coordinates only. */
+    static String nightMapUrl(Uri uri){
+        if(!local(uri)||uri.getFragment()!=null||!"/flight/night-live".equals(uri.getPath()))return null;
+        try{
+            if(uri.getQueryParameterNames().size()!=2||uri.getQueryParameters("lat").size()!=1||uri.getQueryParameters("lon").size()!=1)return null;
+            String a=uri.getQueryParameter("lat"),b=uri.getQueryParameter("lon");
+            if(a==null||b==null||!a.matches("-?[0-9]{1,3}\\.[0-9]{4}")||!b.matches("-?[0-9]{1,3}\\.[0-9]{4}"))return null;
+            double lat=Double.parseDouble(a),lon=Double.parseDouble(b);
+            if(lat < -84||lat > 84||lon < -180||lon > 180)return null;
+            double dx=.4/Math.max(.12,Math.cos(Math.toRadians(lat))),cx=Math.max(-180+dx,Math.min(180-dx,lon));
+            return String.format(Locale.US,"https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=VIIRS_Night_Lights&STYLES=&SRS=EPSG:4326&BBOX=%.6f,%.6f,%.6f,%.6f&WIDTH=384&HEIGHT=384&FORMAT=image/png&TIME=2016-01-01",cx-dx,lat-.4,cx+dx,lat+.4);
+        }catch(RuntimeException ignored){return null;}
+    }
     private WebResourceResponse satelliteRequest(WebResourceRequest req){
         String active=current;if(active==null||!active.startsWith(ORIGIN+"/flight/")||req.isForMainFrame()||!"GET".equals(req.getMethod()))return failure(403,"Forbidden");
-        String target=satelliteUrl(req.getUrl());if(target==null)return failure(400,"Bad Request");
+        boolean night="/flight/night-live".equals(req.getUrl().getPath());String target=night?nightMapUrl(req.getUrl()):satelliteUrl(req.getUrl());if(target==null)return failure(400,"Bad Request");String kind=night?"image/png":"image/jpeg";int max=night?600000:1600000;
         HttpsURLConnection c=null;
         try{
             c=(HttpsURLConnection)new URL(target).openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(9000);c.setReadTimeout(9000);c.setUseCaches(false);
-            c.setRequestMethod("GET");c.setRequestProperty("Accept","image/jpeg");c.setRequestProperty("User-Agent","SkywaysGame/2.5 (Civil flight game; non-commercial)");
-            if(c.getResponseCode()!=200||c.getContentType()==null||!c.getContentType().startsWith("image/jpeg")||c.getContentLength()>1600000)return failure(503,"Service Unavailable");
+            c.setRequestMethod("GET");c.setRequestProperty("Accept",kind);c.setRequestProperty("User-Agent","SkywaysGame/2.5 (Civil flight game; non-commercial)");
+            if(c.getResponseCode()!=200||c.getContentType()==null||!c.getContentType().startsWith(kind)||c.getContentLength()>max)return failure(503,"Service Unavailable");
             ByteArrayOutputStream out=new ByteArrayOutputStream();
-            try(InputStream in=c.getInputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>1600000)return failure(502,"Bad Gateway");out.write(buf,0,n);}}
-            byte[] bytes=out.toByteArray();if(bytes.length<4||(bytes[0]&255)!=255||(bytes[1]&255)!=216)return failure(502,"Bad Gateway");
+            try(InputStream in=c.getInputStream()){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1){if(out.size()+n>max)return failure(502,"Bad Gateway");out.write(buf,0,n);}}
+            byte[] bytes=out.toByteArray();if(bytes.length<8||(night?((bytes[0]&255)!=137||bytes[1]!=80||bytes[2]!=78||bytes[3]!=71):((bytes[0]&255)!=255||(bytes[1]&255)!=216)))return failure(502,"Bad Gateway");
             Map<String,String> hdr=new HashMap<>();hdr.put("Cache-Control","no-store");hdr.put("X-Content-Type-Options","nosniff");
-            return new WebResourceResponse("image/jpeg",null,200,"OK",hdr,new ByteArrayInputStream(bytes));
+            return new WebResourceResponse(kind,null,200,"OK",hdr,new ByteArrayInputStream(bytes));
         }catch(IOException|RuntimeException e){return failure(503,"Service Unavailable");}finally{if(c!=null)c.disconnect();}
     }
     /** Elevation tile source is fixed; only bounded zooms and integer tile IDs. */
@@ -339,7 +352,7 @@ public final class MainActivity extends Activity {
         Uri uri=request.getUrl();
         if(local(uri)&&"/flight/traffic-live".equals(uri.getPath()))return trafficRequest(request);
         if(local(uri)&&"/flight/elevation-live".equals(uri.getPath()))return elevationRequest(request);
-        if(local(uri)&&"/flight/satellite-live".equals(uri.getPath()))return satelliteRequest(request);
+        if(local(uri)&&("/flight/satellite-live".equals(uri.getPath())||"/flight/night-live".equals(uri.getPath())))return satelliteRequest(request);
         if(local(uri)&&("/flight/weather-live".equals(uri.getPath())||"/flight/metar-live".equals(uri.getPath())))return weatherRequest(request);
         String path=assetPath(uri);
         if(path==null)return failure(404,"Not Found");
