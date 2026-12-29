@@ -55,13 +55,14 @@
  }
  // Speak the generated controller reply. Android synthesizes with an installed offline
  // voice; browser fallback uses a local voice only. Never substitute a stale canned reply.
- async function speak(text){
+ async function speak(text,lang='en'){
+  if(!['id','en'].includes(lang))return false;
   if(typeof text!=='string'||!text.trim()||text.length>420||!ctx||!active||!opts||volume===0||document.hidden)return false;
   stopVoice();const token=voiceEpoch;speechActive=true;
   const valid=()=>token===voiceEpoch&&active&&opts&&volume>0&&!document.hidden;
   if(location.hostname==='appassets.androidplatform.net'){
    try{
-    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),14500);let res;try{res=await fetch('/flight/radio-speech?text='+encodeURIComponent(text),{cache:'no-store',signal:ctrl.signal})}finally{clearTimeout(timer)}
+    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),14500);let res;try{res=await fetch('/flight/radio-speech?lang='+lang+'&text='+encodeURIComponent(text),{cache:'no-store',signal:ctrl.signal})}finally{clearTimeout(timer)}
     if(!res.ok||!String(res.headers.get('content-type')).includes('audio/wav'))throw Error('voice unavailable');
     const bytes=await res.arrayBuffer();if(bytes.byteLength>2200000)throw Error('voice size');
     const buffer=await ctx.decodeAudioData(bytes);if(!valid())return false;
@@ -70,7 +71,7 @@
    }catch{if(token===voiceEpoch)speechActive=false;return false}
   }
   try{
-   const synth=window.speechSynthesis,C=window.SpeechSynthesisUtterance,voice=synth?.getVoices().find(v=>v.localService&&/^en(?:-|_)/i.test(v.lang));
+   const synth=window.speechSynthesis,C=window.SpeechSynthesisUtterance,voice=synth?.getVoices().find(v=>v.localService&&new RegExp(lang==='id'?'^(id|in)(?:[-_]|$)':'^en(?:[-_]|$)','i').test(v.lang));
    if(!voice||!C||!valid()){if(token===voiceEpoch)speechActive=false;return false}
    return await new Promise(resolve=>{
     const q=new C(text);q.voice=voice;q.lang=voice.lang;q.rate=.95;q.volume=volume;speech=q;voiceResolve=resolve;

@@ -50,8 +50,25 @@ cases.extend((u,"null") for u in [
     host+"/flight/brands/unknown-logo.webp",host+"/flight/brands/ga-logo.js",host+"/flight/brands/../brand-assets.js",
     host+"/private.txt",host+"/flight/brands/%2e%2e/private.webp","https://user@appassets.androidplatform.net/flight/brand-assets.js",
     "data:image/webp;base64,AAAA"])
+radio=java[java.index("    static String radioText(Uri uri)"):java.index("    private WebResourceResponse radioSpeechRequest")]
+from urllib.parse import quote
+radio_url=host+"/flight/radio-speech?"
+speech_cases=[
+    (radio_url+"text=Skyways%20two%20one", "Skyways two one"),
+    (radio_url+"lang=id&text="+quote("Selamat datang di Denpasar."), "Selamat datang di Denpasar."),
+    (radio_url+"lang=en&text="+quote("Welcome aboard."), "Welcome aboard."),
+]
+speech_cases.extend((u,"null") for u in [
+    radio_url+"lang=fr&text=Hello",radio_url+"lang=id&lang=en&text=Hello",
+    radio_url+"lang=id&text=hello&text=bye",radio_url+"other=one&text=Hello",
+    radio_url+"lang=en&text=",radio_url+"lang=en&text=Hi%0Aworld",
+    radio_url+"lang=en&text="+"a"*421,radio_url+"lang=en&text=Hello#fragment",
+    "https://other.example/flight/radio-speech?lang=id&text=Hello",
+    host+"/flight/other?lang=id&text=Hello",
+])
 harness="""import java.io.*;
 import java.net.*;
+import java.util.*;
 public class RouteHarness {
  static final String HOST="appassets.androidplatform.net";
  static class Uri {
@@ -59,15 +76,27 @@ public class RouteHarness {
   String getScheme(){return u.getScheme();} String getHost(){return u.getHost();}
   int getPort(){return u.getPort();} String getUserInfo(){return u.getUserInfo();}
   String getPath(){return u.getPath();}
+  String getFragment(){return u.getFragment();}
+  Map<String,List<String>> query(){
+   Map<String,List<String>> m=new HashMap<>();
+   if(u.getRawQuery()!=null) for(String part:u.getRawQuery().split("&")){
+    String[] q=part.split("=",2);
+    try{String k=URLDecoder.decode(q[0],"UTF-8"),v=q.length==2?URLDecoder.decode(q[1],"UTF-8"):"";m.computeIfAbsent(k,x->new ArrayList<>()).add(v);}catch(Exception e){throw new IllegalArgumentException(e);}
+   }
+   return m;
+  }
+  Set<String> getQueryParameterNames(){return query().keySet();}
+  List<String> getQueryParameters(String key){return query().getOrDefault(key,Collections.emptyList());}
+  String getQueryParameter(String key){List<String> a=getQueryParameters(key);return a.isEmpty()?null:a.get(0);}
  }
-"""+methods+"""
+"""+methods+radio+"""
  public static void main(String[] args) throws Exception {
   BufferedReader input=new BufferedReader(new InputStreamReader(System.in)); String line; int n=0;
   while((line=input.readLine())!=null){
-   String[] row=line.split("\\t",2);String actual=String.valueOf(assetPath(new Uri(row[0])));
-   if(!actual.equals(row[1]))throw new AssertionError(row[0]+" expected "+row[1]+" got "+actual);n++;
+   String[] row=line.split("\\t",3);String actual=String.valueOf(row[0].equals("radio")?radioText(new Uri(row[1])):assetPath(new Uri(row[1])));
+   if(!actual.equals(row[2]))throw new AssertionError(row[1]+" expected "+row[2]+" got "+actual);n++;
   }
-  System.out.println(n+" actual Java route checks passed");
+  System.out.println(n+" actual Java asset and speech route checks passed");
  }
 }
 """
@@ -78,5 +107,5 @@ with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["javac","-d",tmp,str(src)],check=True)
     else:
         subprocess.run(["java","-jar",os.environ["ECJ_JAR"],"-source","1.8","-target","1.8","-proc:none","-d",tmp,str(src)],check=True)
-    subprocess.run(["java","-cp",tmp,"RouteHarness"],input="".join(a+"\t"+b+"\n" for a,b in cases),text=True,check=True)
+    subprocess.run(["java","-cp",tmp,"RouteHarness"],input="".join(kind+"\t"+a+"\t"+b+"\n" for kind,rows in [("asset",cases),("radio",speech_cases)] for a,b in rows),text=True,check=True)
 print(f"{count} reference images byte-identical to source, all packaged files and scripts reachable")
