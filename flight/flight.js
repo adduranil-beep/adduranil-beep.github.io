@@ -380,16 +380,20 @@ function naturalMaterial(root,lo){
   uGeo:{value:new T.Vector4(lo.centerLat,lo.centerLon,rad(lo.heading||0),Math.max(.02,Math.cos(rad(lo.centerLat))))},
   uCoarse:{value:terrainField?.source==='DEM offline kasar'?1:0},uWet:{value:weatherWet},uTerrainTime:{value:0}
  };
- root.userData.natural={uniforms:u,textures:[],near:false,wide:false};
+ const cover=root.userData.cover;
+ u.uCover={value:naturalBlank};u.uCoverBounds={value:new T.Vector4(-180,-90,180,90)};u.uCoverReady={value:0};
+ if(cover?.rgba){const [s,w,n,e]=cover.bounds,t=new T.DataTexture(cover.rgba(),SkyCover.N,SkyCover.N);t.flipY=true;t.needsUpdate=true;u.uCover.value=t;u.uCoverBounds.value.set(w,s,e,n);u.uCoverReady.value=1}
+ root.userData.natural={uniforms:u,textures:cover?.rgba?[u.uCover.value]:[],near:false,wide:false};
  const mat=new T.MeshStandardMaterial({color:0xffffff,roughness:.96,metalness:0});
- mat.customProgramCacheKey=()=>'skyways-natural-v414';
+ mat.customProgramCacheKey=()=>'skyways-natural-v422';
  mat.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,u);
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 terrainMeta;\nvarying vec3 vLandPos; varying vec3 vLandNormal; varying vec2 vLandMeta;')
    .replace('#include <begin_vertex>','#include <begin_vertex>\nvLandPos=position; vLandNormal=normal; vLandMeta=terrainMeta;');
   shader.fragmentShader=shader.fragmentShader.replace('#include <common>',`#include <common>
  varying vec3 vLandPos; varying vec3 vLandNormal; varying vec2 vLandMeta;
- uniform sampler2D uSurface,uWorldMap,uIndoMap,uNear,uWide,uDetail;
+ uniform sampler2D uSurface,uWorldMap,uIndoMap,uNear,uWide,uDetail,uCover;
+ uniform vec4 uCoverBounds;uniform float uCoverReady;
  uniform vec4 uNearBounds,uWideBounds,uDetailBounds,uGeo;
  uniform float uDetailReady,uPhoto,uNearReady,uWideReady,uWorldReady,uIndoReady,uWet,uTerrainTime,uCoarse;
  vec3 linColor(vec3 c){return pow(max(c,vec3(.0001)),vec3(2.2));}
@@ -437,6 +441,19 @@ function naturalMaterial(root,lo){
    float waves=.92+.12*sin(p.x*.12+p.y*.09+uTerrainTime*.7)+.045*sin(p.y*.31-uTerrainTime*.49);
    vec3 waterColor=mix(deep,shallow,littoral)*waves;
    natural=mix(natural,waterColor,sea);
+   vec2 coverUV=imageUV(geo,uCoverBounds);
+   float cc=floor(texture2D(uCover,clamp(coverUV,0.,1.)).r*255.+.5);
+   float mapW=imageMask(coverUV)*uCoverReady*step(.5,cc)*(1.-airfield);
+   vec3 coverLand=turf;
+   if(cc==1.||cc==10.)coverLand=canopy;
+   if(cc==2.)coverLand=mix(turf,canopy,.42);
+   if(cc==4.)coverLand=mix(irrigation,field,boundary);
+   if(cc==5.)coverLand=mix(grain,stone,.53)*.87;
+   if(cc==6.)coverLand=stone;
+   if(cc==7.)coverLand=vec3(.71,.78,.82)*(.8+.2*detail);
+   if(cc==8.)coverLand=waterColor;
+   if(cc==9.)coverLand=mix(turf,shallow,.60);
+   natural=mix(natural,coverLand*(.88+.18*detail),mapW*.94);
    // Sentinel-2 historical color is the dominant material wherever it is available.
    vec2 nearUV=imageUV(geo,uNearBounds),wideUV=imageUV(geo,uWideBounds);
    float wideW=imageMask(wideUV)*uWideReady,nearW=imageMask(nearUV)*uNearReady;
@@ -744,7 +761,8 @@ function makeAirport(root=scene,layout=null){
  // Animated fictional traffic and ground-service scenery are built separately.
  // Actual runway geometry remains authoritative; actor routes are checked against it.
  buildAirportLife(root,terminalRoot,{runways,primary,footprint,decorOffset,decorSide,glass,roof,frame,hard,dark,wall,lampMaterials,rzScale});
- buildLandscape(root,{footprint,west,decorOffset,decorSide,runways,primary,groundAt});
+ root.userData.landscapeOptions={footprint,west,decorOffset,decorSide,runways,primary,groundAt};
+ buildLandscape(root,root.userData.landscapeOptions);
  makeAirport.weatherSurfaces.turf=turfMat;
 // Small flare around the lamps at night/low visibility, using scene-scaled geometry for the actual fixtures.
  const glowTexture=tex(32,32,(c,w,h)=>{let q=c.createRadialGradient(16,16,0,16,16,16);q.addColorStop(0,'rgba(255,255,255,1)');q.addColorStop(.2,'rgba(255,255,255,.8)');q.addColorStop(.5,'rgba(255,255,255,.22)');q.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=q;c.fillRect(0,0,w,h)});
@@ -757,8 +775,10 @@ function makeAirport(root=scene,layout=null){
 // Continuous surface sample matches PlaneGeometry's triangle split; not a change to flight physics.
 function buildLandscape(root,{footprint,west,decorOffset,decorSide,runways,primary,groundAt}){
  const g=new T.Group();root.add(g);g.name='Landscape';root.userData.landscapeGroup=g;
- const tropical=Math.abs(airport?.[4]||0)<28;
- const safe=(x,z,p=0)=>x>west+p&&(!terrainField||terrainField.source==='DEM offline kasar'||(absoluteTerrain(x,z)>-3&&Math.abs(terrainY(x+40,z)-terrainY(x-40,z))<22&&Math.abs(terrainY(x,z+40)-terrainY(x,z-40))<22))&&!footprint(x,z,p+95)&&!(Math.abs(x-(decorOffset+decorSide*430))<560+p&&Math.abs(z)<1700+p);
+ const tropical=Math.abs(airport?.[4]||0)<28,cover=root.userData.cover;
+ const coverAt=(x,z)=>{if(!cover)return 0;const loc=N.geo(layout,x,z);return cover.at(loc.lat,loc.lon)};
+ const landAllowed=(x,z)=>{const c=coverAt(x,z);return c!==8&&c!==9&&c!==10&&c!==7};
+ const safe=(x,z,p=0)=>x>west+p&&landAllowed(x,z)&&(!terrainField||terrainField.source==='DEM offline kasar'||((coverAt(x,z)>0||absoluteTerrain(x,z)>-3)&&Math.abs(terrainY(x+40,z)-terrainY(x-40,z))<22&&Math.abs(terrainY(x,z+40)-terrainY(x,z-40))<22))&&!footprint(x,z,p+95)&&!(Math.abs(x-(decorOffset+decorSide*430))<560+p&&Math.abs(z)<1700+p);
  const rndColor=a=>a[Math.floor(rnd()*a.length)];
  const batches=new Map();
  const add=(name,x,y,z,w,h,d,a=0,c=0xffffff)=>{
@@ -808,11 +828,14 @@ function buildLandscape(root,{footprint,west,decorOffset,decorSide,runways,prima
  // Keep whole lots away from all runway rectangles and the apron / terminal envelope.
  for(const side of [-1,1])for(let i=0;i<9;i++)for(let j=0;j<12;j++){
   const x=side*(1150+i*242),z=-3000+j*548+(side===-1?140:0);
-  if(!safe(x,z,310))continue;
-  const density=.5+.5*Math.sin(i*.72+j*.37+(side+1));
-  if(rnd()>.63+density*.31)continue;
-  const commercial=Math.abs(x)>2250&&Math.abs(z)<2350&&rnd()<.27;
-  const farm=!commercial&&rnd()<.18;
+  if(!safe(x,z,310)||[[116,260],[-116,260],[116,-260],[-116,-260]].some(([dx,dz])=>!landAllowed(x+dx,z+dz)))continue;
+  const density=.5+.5*Math.sin(i*.72+j*.37+(side+1)),c=coverAt(x,z);
+  // Suppress fictional neighborhoods in mapped forest, water, grass and bare terrain.
+  if(c&&c!==4&&c!==5)continue;
+  if(!c&&cover&&cover.rgba)continue;
+  if(!c&&rnd()>.63+density*.31)continue;
+  const commercial=c!==4&&Math.abs(x)>2250&&Math.abs(z)<2350&&rnd()<.27;
+  const farm=c===4||(!c&&!commercial&&rnd()<.18);
   if(farm){
    patch('field',x,z,205,480,rndColor([0x778c49,0x8a9b5d,0x9a8a50,0x657f43]));
    for(let s=0;s<12;s++)patch('stripe',x-93+s*16.8,z,2.8,470,rndColor([0x536c35,0x6b803f]),.081);
@@ -827,7 +850,7 @@ function buildLandscape(root,{footprint,west,decorOffset,decorSide,runways,prima
   if(commercial){
    for(let a=-1;a<=1;a++)for(let b=-2;b<=2;b++){
     const bx=x+a*67,bz=z+b*94;const w=31+rnd()*20,d=28+rnd()*23,h=12+Math.floor(rnd()*10)*3.5;
-    const y=groundAt(bx,bz);if(!safe(bx,bz,Math.hypot(w,d)/2))continue;
+    const y=groundAt(bx,bz);if(!safe(bx,bz,Math.hypot(w,d)/2)||(coverAt(bx,bz)&&!SkyCover.urban(coverAt(bx,bz))))continue;
     add('office',bx,y+(h-4)/2,bz,w,h+4,d,0,rndColor([0xe5e5df,0xc0cbd0,0xd8ccb7]));
     add('slab',bx,y+h+.35,bz,w+1,.7,d+1,0,0xc5c7bd);
     add('mechanical',bx+w*.17,y+h+1.7,bz,d*.22,2.8,w*.26,0,0x7d898c);
@@ -837,7 +860,7 @@ function buildLandscape(root,{footprint,west,decorOffset,decorSide,runways,prima
    for(let a=-1;a<=1;a++)for(let b=-4;b<=4;b++){
     if(rnd()<.12)continue;const bx=x+a*68+(rnd()-.5)*7,bz=z+b*53+(rnd()-.5)*5;
     const w=14+rnd()*16,d=16+rnd()*17,h=4.5+Math.floor(rnd()*4)*2.6,rh=2.2+rnd()*2.5,a0=rnd()<.40?Math.PI/2:0;
-    const y=groundAt(bx,bz);if(!safe(bx,bz,Math.hypot(w,d)/2+5))continue;
+    const y=groundAt(bx,bz);if(!safe(bx,bz,Math.hypot(w,d)/2+5)||(coverAt(bx,bz)&&!SkyCover.urban(coverAt(bx,bz))))continue;
     patch('field',bx,bz,50+rnd()*5,40+rnd()*4,rndColor([0x607b39,0x527237,0x6f864a,0x75864b]),.075);
     patch('walk',bx-17,bz+16,4.5,19,0x9c9580,.09);
     patch('shadow',bx+2,bz+2,w+5,d+5,0x6a715a,.085);
@@ -863,7 +886,7 @@ function buildLandscape(root,{footprint,west,decorOffset,decorSide,runways,prima
  emit('office',boxGeo,officeMat);for(const k of ['mechanical','slab','annex'])emit(k,boxGeo,material(0xffffff));
  // Trees combine layered natural crowns, trunks, and smaller planted garden shrubs.
  const planted=(x,z,h,palm=false)=>{
-  if(!safe(x,z,10)||blocks.some(b=>Math.abs(x-b[0])<123&&Math.abs(z-b[1])<276))return;
+  if(!safe(x,z,10)||rnd()>SkyCover.treeChance(coverAt(x,z))||blocks.some(b=>Math.abs(x-b[0])<123&&Math.abs(z-b[1])<276))return;
   const y=groundAt(x,z),col=rndColor(greens);
   add('trunk',x,y+h*.31,z,h*.072,h*.67,h*.072,0,0x716249);
   if(palm){add('palm',x,y+h*.82,z,h*.52,h*.32,h*.52,rnd()*6.28,col)}
@@ -886,7 +909,7 @@ function buildLandscape(root,{footprint,west,decorOffset,decorSide,runways,prima
   const y=groundAt(x,z),h=.17+rnd()*.25;add('turf',x,y+.025,z,.72+rnd()*.6,h,.72+rnd()*.6,rnd()*6.28,rndColor([0x57793a,0x77964b,0x93a65e,0x607e42]));
  }
  emit('turf',bg,new T.MeshStandardMaterial({color:0xffffff,roughness:1,side:T.DoubleSide}));
- root.userData.landscape={blocks:blocks.length,houses:(batches.get('house')||[]).length,offices:(batches.get('office')||[]).length,trees:(batches.get('trunk')||[]).length,tufts:(batches.get('turf')||[]).length};
+ root.userData.landscape={source:cover?.source||'Lingkungan prosedural (EST)',blocks:blocks.length,houses:(batches.get('house')||[]).length,offices:(batches.get('office')||[]).length,trees:(batches.get('trunk')||[]).length,tufts:(batches.get('turf')||[]).length};
 }
 // === Ambient airport life (fictional, not real aircraft tracking) ===
 function buildAirportLife(root,decor,opt){
@@ -1261,6 +1284,12 @@ function satelliteGround(im,root,lo,wide=false,detail=false){
  const k=detail?'Detail':wide?'Wide':'Near',old=u['u'+k].value;if(old&&old!==naturalBlank){old.dispose();d.textures=d.textures.filter(t=>t!==old)}
  d.textures.push(texture);u['u'+k].value=texture;u['u'+k+'Bounds'].value.set(b.west,b.south,b.east,b.north);u['u'+k+'Ready'].value=1;
  d[detail?'detail':wide?'wide':'near']=im;if(water)water.visible=false;groundSatellite=d;
+ if(!wide&&!detail&&!root.userData.cover&&root.userData.landscapeOptions){
+  const local=SkyCover.imageMap(im);
+  if(local){const old=root.userData.landscapeGroup;discardRoot(old);root.userData.cover=local;
+   const previousSeed=seed;seed=[...airport[0]].reduce((n,c)=>n*31+c.charCodeAt(0),7261)>>>0;
+   buildLandscape(root,root.userData.landscapeOptions);seed=previousSeed}
+ }
  if(root.visible&&!freeSector&&routeSession?.phase!=='cruise')$('geo-credit').hidden=false;if(!wide&&!detail)N.setImage(im);
 }
 function resetDownScene(){
@@ -1316,7 +1345,7 @@ function rebuildAirport(ap,refresh=false){
  const epoch=++airportEpoch;resetDownScene();gateScene=null;taxiRibbon=null;discardRoot(airportRoot);airport=ap;layout=AF.get(ap);Object.assign(W,layout);
  terrainField=field;airportDatum=field?Math.max(0,field.sample(layout.centerLat,layout.centerLon)):0;
  seed=[...ap[0]].reduce((n,c)=>n*31+c.charCodeAt(0),7261)>>>0;
- vehicles=[];airportLife=null;groundSatellite=null;airportRoot=new T.Group();scene.add(airportRoot);makeAirport(airportRoot,layout);batchStatic(airportRoot,new Set([water,...vehicles.map(a=>a.v),...(airportLife?.moving||[]),gateScene?.movable,gateScene?.tug?.group]));airportObjects=[airportRoot];
+ vehicles=[];airportLife=null;groundSatellite=null;airportRoot=new T.Group();scene.add(airportRoot);airportRoot.userData.cover=SkyCover.grid(window.SKY_LANDCOVER?.[ap[0]]);makeAirport(airportRoot,layout);batchStatic(airportRoot,new Set([water,...vehicles.map(a=>a.v),...(airportLife?.moving||[]),gateScene?.movable,gateScene?.tug?.group,airportRoot.userData.landscapeGroup]));airportObjects=[airportRoot];
  $('geo-credit').hidden=true;
  if(wxData&&wxLoc)applyWeather(wxData,wxLoc,wxStatus);
  const span=layout.other.some(r=>Math.hypot(r.x,r.z)+r.length/2>5500)?.24:.12;
@@ -2186,6 +2215,7 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU();syncThrust();SkyPanelUI.u
  if(wxData)data.push((WX.mode==='live'?(WX.status==='offline'?'SIMULASI':WX.status==='loading'||WX.status==='cached'?'TERAKHIR':wxData.source==='METAR'?'METAR':'MODEL'):'MANUAL')+' · '+Math.round(skyArt.flightWind?.speed||0)+' kt dari '+Math.round(skyArt.flightWind?.from||0)+'° · VIS '+(wxData.vis/1000).toFixed(1)+' km');
  if(inCloud)data.push('VIS SIM '+(1.35/mix(skyArt.baseFog,Math.max(skyArt.baseFog,.0024),skyArt.airInside)/1000).toFixed(1)+' km');data.push(reliefSource);if(wxData&&skyArt.profile){const p=skyArt.profile;const ft=m=>Math.round(m*3.28084/100)*100+' ft';if(p.cb)data.push('CB SIM '+ft(p.cb.base)+'–'+ft(p.cb.top)+' • Ø ~'+(p.cb.diameter/1000).toFixed(1)+' km (EST)');if(p.rainTop!==null)data.push('BATAS HUJAN/SALJU SIM '+ft(p.rainTop)+' MSL (EST)')}
  const art=airportRoot?.userData.natural;if(!freeSector&&routeSession?.phase!=='cruise'&&art)data.push(art.detail||art.near||art.wide?'CITRA EOX 2024':'CITRA NASA / SIM');else{const p=navPosition();data.push(p&&(N.covers(cruiseAerial?.near,p.lat,p.lon,0)||N.covers(cruiseAerial?.wide,p.lat,p.lon,0))?'CITRA EOX 2024':'CITRA NASA / SIM')}
+ if(!freeSector&&routeSession?.phase!=='cruise'&&airportRoot?.userData.landscape)data.push(airportRoot.userData.landscape.source);
  if(incident.log.length)data.push('INSIDEN SIM: '+incident.log.slice(-3).map(e=>e.text).join(' · '));$('flight-detail').textContent=data.join('\n');
 }
 $('focus-toggle').addEventListener('click',()=>{const active=document.body.classList.toggle('focus-ui');$('focus-toggle').setAttribute('aria-pressed',String(active));$('focus-toggle').textContent=active?'HUD lengkap':'Fokus'});
