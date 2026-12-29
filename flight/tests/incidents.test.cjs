@@ -18,7 +18,7 @@ const source=fs.readFileSync(require.resolve('../flight.js'),'utf8');
 const simCode=source.slice(source.indexOf('function sim(dt){'),source.indexOf('const c=$(\'cockpit\');'));
 function actualSim(state){
  const r={x:0,z:0,length:1000,width:50,angle:0},stops=[],incident=I.create();incident.runway=r;
- const ctx={state,started:true,paused:false,incident,SkyIncidents:I,incidentTick(){},active:()=>false,SkyPanels,panelState:SkyPanels.create(SkyDeck.get('A320'),state.thr||0),
+ const ctx={state,started:true,paused:false,groundArrival:null,incident,SkyIncidents:I,incidentTick(){},active:()=>false,SkyPanels,panelState:SkyPanels.create(SkyDeck.get('A320'),state.thr||0),
  routeSession:null,freeSector:false,mission:'free',pilotAxes:()=>({pitch:0,roll:0,yaw:0}),apControls:(s,a)=>a,terrainY:()=>0,runwayAt:(x,z)=>Math.abs(x)<=25&&Math.abs(z)<=500?r:null,
  rad:x=>x*Math.PI/180,deg:x=>x*180/Math.PI,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),mix:(a,b,t)=>a+(b-a)*t,wrap:x=>x,integrateAltitude:(s,dt)=>{s.y+=s.vs*dt},say(){},apOff(){},sync(){},updateFreeGeo(){},wxData:null,showMsg:0,stopIncident:(kind,s)=>{stops.push(kind);s.done=true},incidentReport(){}};
  vm.runInNewContext(simCode,ctx);return {ctx,stops};

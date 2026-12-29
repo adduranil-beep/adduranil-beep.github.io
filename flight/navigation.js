@@ -124,6 +124,7 @@
    for(const r of rws){const a=r.angle||0,dx=-Math.sin(a)*r.length/2,dz=-Math.cos(a)*r.length/2,one=geo(lo,r.x+dx,r.z+dz),two=geo(lo,r.x-dx,r.z-dz);line([one,two],'#101a2d',Math.max(3,r.width/metres*sy+2));line([one,two],'#faf8e1',Math.max(1.5,r.width/metres*sy))}
    const x=X(lo.centerLon),y=Y(lo.centerLat);if(x>=0&&x<=w&&y>=0&&y<=h){g.font='bold 10px sans-serif';g.fillStyle='#fff';g.strokeStyle='#132133';g.lineWidth=3;g.strokeText(s.airport?.[0]||'RWY',x+5,y-5);g.fillText(s.airport?.[0]||'RWY',x+5,y-5)}
   }
+  if(s.taxi?.length>1)line(s.taxi,'#ffe27c',3,[7,4]);
   if(s.trail?.length>1)line(s.trail,'#76ffc4',2.4);
   if(s.route){const r=s.route,n=Math.min(360,Math.max(120,Math.ceil(r.km/30))),points=Array.from({length:n+1},(_,i)=>window.SkyRoutes.point(r.from,r.to,i/n));
    line(points,'#091827',5,[8,6]);line(points,'#65ddff',2.6,[8,6]);
