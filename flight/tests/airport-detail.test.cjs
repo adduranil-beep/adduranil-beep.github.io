@@ -41,9 +41,9 @@ test('actual Three.js terminal scene geometry is finite with articulated mapped 
  cyl(g,x,y,z,r1,r2,h,mat,n=12){return c.mesh(g,new T.CylinderGeometry(r1,r2,h,n),mat,x,y,z)},
  plane(g,x,y,z,w,d,mat){const o=c.mesh(g,new T.PlaneGeometry(w,d),mat,x,y,z);o.rotation.x=-Math.PI/2;return o},
  instanced(g,geo,mat,points){if(!points.length)return;const o=new T.InstancedMesh(geo,mat,points.length),dummy=new T.Object3D();for(const [i,p] of points.entries()){dummy.position.set(p[0],p[1],p[2]);dummy.scale.set(p[3],p[4],p[5]);dummy.rotation.y=p[6]||0;dummy.updateMatrix();o.setMatrixAt(i,dummy.matrix)}g.add(o);return o},
- makePushbackTug:()=>({}),poseBridge(){},poseTug(){},buildLandscape(){}};
+ makePushbackTug:()=>({}),poseBridge(){},poseTug(){},buildLandscape(){},batchStatic(){},buildAircraft(g,scale){const v=new T.Group();g.add(v);v.add(new T.Mesh(new T.BoxGeometry(2,2,8),new T.MeshStandardMaterial()));return v}};
  vm.runInNewContext(src.slice(src.indexOf('function buildMappedAirport('),src.indexOf('// Artist-built surroundings'))+'\nbuildMappedAirport(root,m,opts);',c);
- assert.equal(c.gateScene.label,'T3 SIM');assert.ok(c.gateScene.movable.children.length>4);assert.equal(c.root.userData.airportDetail,m);
+ assert.equal(c.gateScene.label,'T3 SIM');assert.ok(c.gateScene.movable.children.length>4);assert.equal(c.root.userData.airportDetail,m);assert.ok(c.root.userData.mappedLife.counts.buildings>100);assert.ok(c.root.userData.mappedLife.counts.vehicles>=6);assert.ok(c.root.userData.mappedLife.counts.parkedAircraft>=3);
  let meshes=0,verts=0; c.root.traverse(o=>{if(o.geometry){meshes++;const pa=o.geometry.attributes.position;verts+=pa.count;assert.ok(pa.array.every(Number.isFinite));}if(o.isInstancedMesh)assert.ok(o.instanceMatrix.array.every(Number.isFinite))});
  assert.ok(meshes>40&&verts>10000);console.log('actual mapped geometry',meshes,'meshes',verts,'vertices');
 });
@@ -65,4 +65,13 @@ test('mapped arrival ribbon uses actual rendered ground and guarantees continuou
  assert.equal(road.geometry.attributes.position.count,150);
  assert.ok(road.geometry.attributes.position.array.every((n,i)=>i%3!==1||Math.abs(n-2.37)<1e-5));
  assert.ok(paint.geometry.attributes.position.array.every((n,i)=>i%3!==1||n>2.4));
+});
+
+test('mapped civil airport scenery selects bounded public footprints, safe decorative stands and vehicles',()=>{
+ const env=m.environment;assert.equal(env.buildings.length,175);assert.equal(env.roads.length,90);assert.equal(env.parking.length,25);
+ const fp=(x,z,pad)=>[{...lo,x:0,z:0,angle:0},...lo.other].some(r=>{const dx=x-r.x,dz=z-r.z,c=Math.cos(r.angle),s=Math.sin(r.angle);return Math.abs(c*dx-s*dz)<r.width/2+pad&&Math.abs(s*dx+c*dz)<r.length/2+pad});
+ const p=A.environmentPlan(m,fp);assert.ok(p.buildings.length>100&&p.stands.length>=6&&p.roadPaths.length>=6);
+ for(const q of p.stands){assert.ok(!fp(q.x,q.z,25));assert.ok(Math.hypot(q.x-m.gate.x,q.z-m.gate.z)>105);assert.ok(m.apron.some(a=>A.contains(q,a)))}
+ for(const path of [...p.apronPaths,...p.roadPaths])for(const x of path)assert.ok(!fp(x.x,x.z,5));
+ const poses=Array.from({length:40},(_,i)=>A.shuttle(p.roadPaths[0],i*7));assert.ok(poses.every(p=>[p.x,p.z,p.h,p.length].every(Number.isFinite)));assert.ok(Math.hypot(poses[0].x-poses[10].x,poses[0].z-poses[10].z)>1)
 });
