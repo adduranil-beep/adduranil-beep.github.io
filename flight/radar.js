@@ -67,6 +67,13 @@
   for(const a of rows.slice(0,12)){const row=document.createElement('div');row.className='radar-contact';const b=document.createElement('b'),d=document.createElement('span');b.textContent=a.call+' · '+a.type;d.textContent=a.nm.toFixed(1)+' NM · '+(a.alt==null?'—':a.alt===0?'DARAT':Math.round(a.alt).toLocaleString('id-ID')+' ft')+' · '+(a.speed==null?'—':Math.round(a.speed)+' kt')+' · '+(a.track==null?'—':Math.round(a.track)%360+'°');row.append(b,d);list.append(row)}
   if(!rows.length){const empty=document.createElement('p');empty.textContent=usable?'Tidak ada kontak komersial terlihat dalam jangkauan. Data tidak selalu lengkap.':'Belum ada snapshot sesuai lokasi. Pilih SIM untuk lalu lintas buatan.';list.append(empty)}
  }
+ // Read only the same filtered, age-limited snapshot available in the game radar.
+ function report(p,now=Date.now()){
+  if(!p)return {available:false};
+  if(mode==='sim')return {available:true,sim:true,time:now,range,count:simulated(performance.now(),range).length,nearest:range*.22};
+  if(!snap||now-snap.stamp>MAX_AGE||polar(p,snap.center).nm+range>RADIUS)return {available:false};
+  const rows=locate(snap.contacts,p,range,now);return {available:true,sim:false,time:snap.stamp,range,count:rows.length,nearest:rows[0]?.nm??null}
+ }
  function tick(t,p){latest=p;if(!open||document.hidden||!p?.started)return;const now=Date.now();if(mode==='live'&&!loading&&now>=next)void refresh(p,now);if(t-lastPaint<350&&lastPaint)return;lastPaint=t;paint(t,p,now)}
  function init(){
   $('radar-open').addEventListener('click',()=>toggle(!open));$('radar-close').addEventListener('click',()=>toggle(false));
@@ -74,5 +81,5 @@
   for(const b of document.querySelectorAll('[data-radar-range]'))b.addEventListener('click',()=>{range=Number(b.dataset.radarRange);for(const x of document.querySelectorAll('[data-radar-range]'))x.setAttribute('aria-pressed',String(x===b));lastPaint=0;if(latest)tick(performance.now(),latest)});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});window.addEventListener('pagehide',stop);
  }
- window.SkyRadar={init,tick,toggle,parse,polar,locate,simulated,retryAfter,url,status:()=>({open,mode,range,loading,next,stamp:snap?.stamp,contacts:snap?.contacts.length})};
+ window.SkyRadar={init,tick,toggle,report,parse,polar,locate,simulated,retryAfter,url,status:()=>({open,mode,range,loading,next,stamp:snap?.stamp,contacts:snap?.contacts.length})};
 })();

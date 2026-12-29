@@ -39,3 +39,4 @@ Skyways v4.28: identitas visual 33 pilihan maskapai, judul badan, logo referensi
 Skyways v4.29: lampu depan landing dan taxi lebih terlihat pada seluruh 17 tipe pesawat, dengan efek cahaya malam dan kabut.
 Skyways v4.30: cahaya malam geografis NASA Black Marble 2016, detail lampu kota/jalan simulasi, jendela dan lampu jalan CGK, transisi siang–malam.
 Skyways v4.31: titik cahaya berdasarkan VIIRS 2016 detail area (8 daerah offline), jalan terpetakan Jakarta/Surabaya/Makassar, tanpa grid jalan buatan; detail NASA dimuat saat malam.
+Skyways v4.32: ATC SIM respons situasional cuaca, posisi dan radar, TTS lokal dinamis, sumber/waktu laporan, ulang pesan sebelumnya.

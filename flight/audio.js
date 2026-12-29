@@ -14,7 +14,7 @@
    storm:storm?.045:0,airport:s.ground&&s.v<32?.045*(1-clamp(s.v/40)):0,
    warning:!s.ground&&s.v<52-(s.flaps||0)*3&&!s.done};
  }
- let ctx=null, master, limiter, noise, voiceSource=null, voiceGain=null, voiceResolve=null, voiceEpoch=0, voiceCache=new Map(), nodes={}, prev=null, opts=true, volume=.60,lastUpdate=0, nextWarn=0,nextThunder=0, active=false,alarms=true,lastClick=-Infinity;
+ let ctx=null, master, limiter, noise, voiceSource=null, voiceGain=null, voiceResolve=null, voiceEpoch=0, voiceCache=new Map(), speech=null, speechTimer=0, speechActive=false, nodes={}, prev=null, opts=true, volume=.60,lastUpdate=0, nextWarn=0,nextThunder=0, active=false,alarms=true,lastClick=-Infinity;
  try{alarms=localStorage.getItem('skyways-alarms')!=='off';opts=localStorage.getItem('skyways-sfx')!=='off';const v=localStorage.getItem('skyways-sfx-volume');if(v!==null)volume=clamp(Number(v))}catch{}
  function remember(){try{localStorage.setItem('skyways-sfx',opts?'on':'off');localStorage.setItem('skyways-sfx-volume',String(volume));localStorage.setItem('skyways-alarms',alarms?'on':'off')}catch{}}
  function smooth(param,v,seconds=.13){if(!ctx||!param)return;param.setTargetAtTime(v,ctx.currentTime,seconds)}
@@ -41,9 +41,9 @@
  function gesture(){if(!opts||volume===0)return;try{if(!ctx&&!create())return;if(ctx.state==='suspended')ctx.resume().catch(()=>{})}catch{opts=false;paint()}}
  function silence(){stopVoice();active=false;prev=null;lastUpdate=0;nextWarn=nextThunder=0;if(ctx){master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setTargetAtTime(0,ctx.currentTime,.018)}}
  // Only the bundled original speech files can be played. SFX are ducked under radio.
- function stopVoice(){voiceEpoch++;if(voiceSource){try{voiceSource.stop()}catch{}voiceSource.disconnect();voiceSource=null}if(voiceGain){voiceGain.disconnect();voiceGain=null}if(voiceResolve){const r=voiceResolve;voiceResolve=null;r(false)}}
+ function stopVoice(){voiceEpoch++;if(speech){try{window.speechSynthesis.cancel()}catch{}speech=null}clearTimeout(speechTimer);speechActive=false;if(voiceSource){try{voiceSource.stop()}catch{}voiceSource.disconnect();voiceSource=null}if(voiceGain){voiceGain.disconnect();voiceGain=null}if(voiceResolve){const r=voiceResolve;voiceResolve=null;r(false)}}
  async function voice(path){
-  if(!/^radio\/(ready|climb|cruise|approach|landed|manual|weather|free)-[pa]\.mp3$/.test(path)||!ctx||!active||!opts||volume===0||document.hidden)return false;
+  if(!/^radio\/(ready|climb|cruise|approach|landed|manual|weather|free)-p\.mp3$/.test(path)||!ctx||!active||!opts||volume===0||document.hidden)return false;
   stopVoice();const token=voiceEpoch;
   try{
    let buffer=voiceCache.get(path);
@@ -52,6 +52,32 @@
    return await new Promise(resolve=>{const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=buffer;gain.gain.value=1.60;src.connect(gain).connect(master);voiceSource=src;voiceGain=gain;voiceResolve=resolve;
     src.onended=()=>{if(token!==voiceEpoch)return;src.disconnect();gain.disconnect();voiceSource=voiceGain=voiceResolve=null;resolve(true)};src.start()});
   }catch{return false}
+ }
+ // Speak the generated controller reply. Android synthesizes with an installed offline
+ // voice; browser fallback uses a local voice only. Never substitute a stale canned reply.
+ async function speak(text){
+  if(typeof text!=='string'||!text.trim()||text.length>420||!ctx||!active||!opts||volume===0||document.hidden)return false;
+  stopVoice();const token=voiceEpoch;speechActive=true;
+  const valid=()=>token===voiceEpoch&&active&&opts&&volume>0&&!document.hidden;
+  if(location.hostname==='appassets.androidplatform.net'){
+   try{
+    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),14500);let res;try{res=await fetch('/flight/radio-speech?text='+encodeURIComponent(text),{cache:'no-store',signal:ctrl.signal})}finally{clearTimeout(timer)}
+    if(!res.ok||!String(res.headers.get('content-type')).includes('audio/wav'))throw Error('voice unavailable');
+    const bytes=await res.arrayBuffer();if(bytes.byteLength>2200000)throw Error('voice size');
+    const buffer=await ctx.decodeAudioData(bytes);if(!valid())return false;
+    return await new Promise(resolve=>{const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=buffer;gain.gain.value=1.6;src.connect(gain).connect(master);voiceSource=src;voiceGain=gain;voiceResolve=resolve;
+     src.onended=()=>{if(token!==voiceEpoch)return;src.disconnect();gain.disconnect();voiceSource=voiceGain=voiceResolve=null;speechActive=false;resolve(true)};src.start()});
+   }catch{if(token===voiceEpoch)speechActive=false;return false}
+  }
+  try{
+   const synth=window.speechSynthesis,C=window.SpeechSynthesisUtterance,voice=synth?.getVoices().find(v=>v.localService&&/^en(?:-|_)/i.test(v.lang));
+   if(!voice||!C||!valid()){if(token===voiceEpoch)speechActive=false;return false}
+   return await new Promise(resolve=>{
+    const q=new C(text);q.voice=voice;q.lang=voice.lang;q.rate=.95;q.volume=volume;speech=q;voiceResolve=resolve;
+    const done=ok=>{if(token!==voiceEpoch)return;clearTimeout(speechTimer);speech=null;speechActive=false;voiceResolve=null;resolve(ok)};
+    q.onend=()=>done(true);q.onerror=()=>done(false);speechTimer=setTimeout(()=>{try{synth.cancel()}catch{}done(false)},28000);synth.speak(q)
+   });
+  }catch{if(token===voiceEpoch)speechActive=false;return false}
  }
  function pulse(kind,strength=1){
   if(!ctx||!active||ctx.state!=='running')return;
@@ -77,7 +103,7 @@
   if(!ctx||ctx.state!=='running')return;
   const now=ctx.currentTime;if(!active){active=true;prev=null;smooth(master.gain,volume*.58,.10)}
   if(s.alertPlay)alertTone(s.alertPlay);if(prev&&now-lastUpdate<.08)return;lastUpdate=now;
-  const m=mix(s),duck=voiceSource?.22:1;
+  const m=mix(s),duck=(voiceSource||speechActive)?.22:1;
   for(const k of ['jet','wind','roll','gear','rain','storm','airport'])smooth(nodes[k].gain.gain,m[k]*duck);
   smooth(nodes.jet.filter.frequency,m.engineCut*(s.view===0?.56:1));smooth(nodes.fan.source.frequency,m.pitch);smooth(nodes.fan2.source.frequency,m.pitch*2.035);smooth(nodes.fan.gain.gain,m.fan*duck);smooth(nodes.fan2.gain.gain,m.fan*.28*duck);
   smooth(nodes.wind.filter.frequency,850+clamp(s.v/145)*1500);smooth(nodes.roll.filter.frequency,65+clamp(s.v/95)*145);
@@ -97,5 +123,5 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)silence()});
   window.addEventListener('pagehide',silence);paint();
  }
- window.SkyAudio={init,gesture,cabinChime,incident:()=>pulse('impact',.9),update,silence,voice,stopVoice,reset:()=>{stopVoice();prev=null},mix,status:()=>({enabled:opts,alarms,volume,active,voice:!!voiceSource,context:ctx?.state||'none',gains:ctx?Object.fromEntries(Object.entries(nodes).map(([k,n])=>[k,n.gain.gain.value])):{},master:master?.gain.value||0})};
+ window.SkyAudio={init,gesture,cabinChime,incident:()=>pulse('impact',.9),update,silence,voice,speak,stopVoice,reset:()=>{stopVoice();prev=null},mix,status:()=>({enabled:opts,alarms,volume,active,voice:!!voiceSource||speechActive,context:ctx?.state||'none',gains:ctx?Object.fromEntries(Object.entries(nodes).map(([k,n])=>[k,n.gain.gain.value])):{},master:master?.gain.value||0})};
 })();

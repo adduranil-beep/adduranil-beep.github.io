@@ -63,7 +63,7 @@ flight_source.write_text(re.sub(r"^[ \t]*//[^\n]*", "", flight_source.read_text(
 
 (web/"flight"/"radio").mkdir(exist_ok=True)
 for key in ("ready","climb","cruise","approach","landed","manual","weather","free"):
-    for role in ("p","a"):
+    for role in ("p",):
         name=f"{key}-{role}.mp3"
         shutil.copy2(root/"flight"/"radio"/name,web/"flight"/"radio"/name)
 
