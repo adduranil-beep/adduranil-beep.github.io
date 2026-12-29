@@ -610,14 +610,14 @@ body[data-incident-fx="impact"] #weatherfx{background:radial-gradient(ellipse at
 <body>
 <canvas id="scene" aria-label="Dunia penerbangan 3D"></canvas><canvas id="weatherfx" aria-hidden="true"></canvas><canvas id="cockpit" aria-label="Instrumen kokpit"></canvas>
 <section id="deck-mcp" hidden aria-label="Panel pengendalian autopilot kokpit">
-<div class="deck-cell"><label>SPD KT</label><span></span><output id="deck-spd">000</output><span></span></div>
+<div class="deck-cell"><label>SPD IAS</label><span></span><output id="deck-spd">000</output><span></span></div>
 <div class="deck-cell"><label>HDG</label><button data-deck-act="hdg-minus" aria-label="Kurangi heading simulator">−</button><output id="deck-hdg">000°</output><button data-deck-act="hdg-plus" aria-label="Tambah heading simulator">+</button></div>
 <div class="deck-cell"><label>ALT FT</label><button data-deck-act="alt-minus" aria-label="Kurangi target ketinggian simulator">−</button><output id="deck-alt">00000</output><button data-deck-act="alt-plus" aria-label="Tambah target ketinggian simulator">+</button></div>
 <div class="deck-mode"><button id="deck-open" aria-label="Buka seluruh panel kokpit"><span id="deck-fc-name">FCU</span> · PANEL</button><button id="deck-ap" data-deck-act="ap-toggle" aria-pressed="false">AP</button><button id="deck-overhead" aria-label="Buka panel overhead kokpit">OVHD</button></div>
 </section>
 <div id="top"><div id="brand"><span class="brand-icon"><svg viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M16 3L18.5 13L29 21L28 24L18 20L18 26L21.5 29L20 30L16 28L12 30L10.5 29L14 26L14 20L4 24L3 21L13.5 13Z" fill="currentColor"/><path d="M16 7V22" stroke="#17394a" stroke-linecap="round" stroke-width="1.3"/></svg></span><div class="brand-text"><b>SKYWAYS</b><small><span id="airline-code">SOFIA &amp; ALI</span> · <span id="aircraft-label">A320</span></small></div><button id="audio-toggle" aria-pressed="true">Suara ON</button></div><div id="actions"><button id="route-btn">PETA / RUTE</button><button id="camera-toggle" aria-expanded="false" aria-controls="camera-tools" aria-label="Tampilkan atau sembunyikan kontrol kamera">Kamera ▾</button><button id="weather">Cuaca: memuat…</button><button id="pause">Jeda</button><button id="focus-toggle" aria-pressed="false" title="Sembunyikan peta dan rincian untuk fokus terbang">Fokus</button><button id="home">Menu</button></div></div>
 <div id="message" role="status">Pilih misi penerbangan.</div><div id="flightinfo" role="group" aria-label="Informasi penerbangan">
-<div class="flight-metrics"><div class="metric"><label>KECEPATAN</label><strong id="metric-speed">0</strong><small>KT</small></div><div class="metric"><label>ALTITUDE</label><strong id="metric-alt">0</strong><small>FT</small></div><div class="metric"><label>HEADING</label><strong id="metric-hdg">000°</strong><small>TRUE</small></div><div class="metric"><label>VERTIKAL</label><strong id="metric-vs">0</strong><small>FT/M</small></div></div>
+<div class="flight-metrics"><div class="metric"><label>TAS SIM</label><strong id="metric-speed">0</strong><small>KT</small></div><div class="metric"><label>ALTITUDE</label><strong id="metric-alt">0</strong><small>FT</small></div><div class="metric"><label>HEADING</label><strong id="metric-hdg">000°</strong><small>TRUE</small></div><div class="metric"><label>VERTIKAL</label><strong id="metric-vs">0</strong><small>FT/M</small></div></div>
 <div id="flight-status">DI DARAT</div><button id="info-toggle" aria-expanded="false" aria-controls="flight-detail">Detail</button><button id="radar-open" aria-expanded="false" aria-controls="radar-panel">◉ RADAR</button><div id="flight-detail" hidden></div></div><div id="crosshair">+</div><div id="hudstrip"></div>
 <aside id="nav-panel" hidden aria-label="Peta navigasi aktif">
   <div class="nav-head"><strong>NAV <span id="nav-source">NASA</span></strong><div class="nav-zoom"><button id="nav-minus" aria-label="Zoom out peta NAV">−</button><output id="nav-zoom-value" aria-live="polite">6.7 km</output><button id="nav-plus" aria-label="Zoom in peta NAV">+</button><button id="nav-reset" aria-label="Reset zoom peta NAV">◎</button><button id="nav-full" aria-expanded="false">Buka</button></div></div>
@@ -739,5 +739,6 @@ body[data-incident-fx="impact"] #weatherfx{background:radial-gradient(ellipse at
 <script src="ground.js"></script>
 <script src="landcover-data.js"></script>
 <script src="landcover.js"></script>
+<script src="performance.js"></script>
 <script src="flight.js"></script>
 </body></html>
