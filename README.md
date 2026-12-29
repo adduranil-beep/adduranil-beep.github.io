@@ -32,3 +32,4 @@ Skyways v4.22: lingkungan lokal 3D mengikuti grid tutupan lahan ESA WorldCover 2
 
 Skyways v4.23: CGK memakai bentuk terminal/apron dan jalur taxi berdasarkan OpenStreetMap, dengan stand latihan T3 SIM; bukan panduan navigasi nyata.
 Skyways v4.24: detail permukaan dekat kamera, perkerasan taxi yang kontinu, fasad, atap dan garbarata lebih rinci (visual simulasi).
+Skyways v4.25: lingkungan CGK memakai tambahan bentuk bangunan, jalan, parkir, badan air dan pohon dari peta publik; kendaraan dan parkir pesawat berupa aktivitas simulasi.
