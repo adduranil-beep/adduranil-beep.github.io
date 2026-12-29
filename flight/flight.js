@@ -561,20 +561,20 @@ const cityShader=`
  // Subpixel lamps are illustrative only inside measured bright cells. No generated road grid.
  vec3 cityEmission(vec2 geo,float density,float waterMask,float airfield,float surfaceWet){
   float d=density*(1.-waterMask);if(d<.002||uCityNight<.001)return vec3(0.);
-  vec2 p=geo*vec2(1900.,1900.),cell=floor(p);
+  vec2 p=geo*vec2(1450.,1450.),cell=floor(p);
   float k=cityHash(cell),bright=cityHash(cell+vec2(4.,9.));
   vec2 jitter=vec2(cityHash(cell+2.1),cityHash(cell+9.7))*.60+.20;
   float distanceToLamp=length(fract(p)-jitter),aa=clamp(length(fwidth(p))*.4,.025,.25);
-  float core=1.-smoothstep(.045,.075+aa,distanceToLamp);
+  float core=1.-smoothstep(.065,.135+aa,distanceToLamp);
   float halo=exp(-distanceToLamp*distanceToLamp*28.)*.10;
-  float occupied=step(1.-d*d*.43,k);
+  float occupied=step(1.-d*d*.53,k);
   vec3 amber=vec3(1.,.44,.13),white=vec3(.73,.84,1.),lamp=mix(amber,white,step(.62,bright));
-  float distant=smoothstep(.30,1.25,length(fwidth(p)));
+  float distant=smoothstep(.65,2.1,length(fwidth(p)));
   // Road glow follows only OSM raster centre-lines and is gated by satellite radiance.
-  float road=pow(mappedStreet(geo),1.6)*smoothstep(.04,.52,d);
-  vec3 detail=lamp*(core*.66+halo)*occupied*d;
-  vec3 radiance=mix(vec3(.055,.021,.006),vec3(.12,.073,.034),d)*d*d;
-  return uCityNight*((mix(detail,radiance*.55,distant)+amber*road*.50)*(1.-airfield)+radiance*.65)*(1.+surfaceWet*.13);
+  float road=smoothstep(.12,.68,mappedStreet(geo))*smoothstep(.04,.52,d);
+  vec3 detail=lamp*(core*.98+halo)*occupied*d;
+  vec3 radiance=mix(vec3(.020,.008,.003),vec3(.045,.022,.006),d)*d*d;
+  return uCityNight*((mix(detail,radiance*.55,distant)+amber*road*(.075+(core*.70+halo)*step(.28,k)))*(1.-airfield)+radiance*.42)*(1.+surfaceWet*.13);
  }
  `;
 function naturalMaterial(root,lo){
