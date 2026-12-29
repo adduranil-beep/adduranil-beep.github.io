@@ -206,5 +206,5 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()});window.addEventListener('pagehide',cancel);
   paint();open('fcu');
  }
- window.SkySystems={init,configure,flags,lights,setLight,phase,reply,pilotReport,cabinReport,cleanPilot,routeContext,weatherReport,trafficReport,update,notify,reset,cancel,open,status:()=>({enabled,auto,cabin,running,pending:pending?.key||null,phase:phaseBefore,last,voiceStatus,heard:heard.slice()})};
+ window.SkySystems={init,configure,flags,lights,setLight,phase,reply,pilotReport,cabinReport,cleanPilot,routeContext,weatherReport,trafficReport,update,notify,reset,cancel,open,status:()=>({enabled,auto,cabin,pilotName:captain(snap||{}),running,pending:pending?.key||null,phase:phaseBefore,last,voiceStatus,heard:heard.slice()})};
 })();

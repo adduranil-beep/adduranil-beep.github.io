@@ -64,3 +64,5 @@ test('captain name is sanitized and personalized in both languages, including we
  }
  const a=s.cabinReport(named);assert.match(a.id,/Kapten Raka Pilot/);assert.match(a.en,/Captain Raka Pilot/);
 });
+
+test('advanced flight deck exposes bilingual cabin toggle with live state',()=>{const ui=fs.readFileSync(require('node:path').join(__dirname,'../panel-ui.js'),'utf8');assert.match(ui,/\['cabin-enable','KABIN ID \/ EN'\]/);assert.match(ui,/case'cabin-enable':return stat.cabin/);const {s}=setup();s.update({...cruise,pilotName:'Raka Pilot'});assert.equal(s.status().pilotName,'Raka Pilot')});
