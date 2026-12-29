@@ -31,3 +31,4 @@ Skyways memakai Three.js dan aset lokal tanpa akun; cuaca aktual dan citra satel
 Skyways v4.22: lingkungan lokal 3D mengikuti grid tutupan lahan ESA WorldCover 2021 pada 37 bandara; citra EOX historis dapat membantu bandara lain. Bentuk gedung tidak disurvei.
 
 Skyways v4.23: CGK memakai bentuk terminal/apron dan jalur taxi berdasarkan OpenStreetMap, dengan stand latihan T3 SIM; bukan panduan navigasi nyata.
+Skyways v4.24: detail permukaan dekat kamera, perkerasan taxi yang kontinu, fasad, atap dan garbarata lebih rinci (visual simulasi).

@@ -198,3 +198,7 @@ Taxi otomatis mengikuti roda hidung di marka kuning, tikungan lebih halus, kecep
 - Bagan NAV menampilkan bentuk apron, jalur taxi, terminal dan target T3 SIM di atas citra historis/fallback; garis putus kuning menandai rute game. Bandara lain tetap menggunakan layout ilustratif sebelumnya.
 - Permukaan runway dan apron lebih kontras, bekas ban lebih jelas, kamera docking lebih luas; tidak mengubah aturan penerbangan atau penghentian insiden.
 - Data peta: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), ODbL 1.0. Cuplikan berasal dari API map bbox 106.633,-6.142,106.680,-6.105; koordinat diproyeksikan dan garis disederhanakan untuk ukuran APK. Script konversi: tools/build_airport_detail.py.
+
+### v4.24 — tampilan darat dekat kamera
+- Citra satelit historis dipertahankan pada jarak jauh dan mode foto udara. Dekat kamera, tekstur rumput dan tanah berukuran meter menggantikan piksel satelit yang terlalu diperbesar; detail prosedural bukan citra survei.
+- CGK: datum visual kawasan airside disamakan dengan permukaan runway, sambungan taxiway ditutup, dan koridor taxi latihan yang belum tertutup apron mendapat aspal dan marka kontinu sesuai permukaan mesh. Terminal menggunakan fasad berlapis, kaca lebih gelap, detail atap dan garbarata berpanel; lampu tepi taxi bersifat ilustratif.

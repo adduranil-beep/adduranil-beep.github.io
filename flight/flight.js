@@ -7,7 +7,7 @@ const mix=(a,b,t)=>a+(b-a)*t, wrap=n=>(n+Math.PI*2)%(Math.PI*2);
 // Not a real aircraft's certified operating altitude.
 const SIM_CEILING=14000, AP_CEILING=SIM_CEILING-100, LOCAL_EXIT=11500, LOCAL_RETURN=8500;
 let scene,camera,renderer,jet,sun,sky,water,clouds=[],vehicles=[],airportLife=null,quality=1,view=0,weather=0,paused=true,started=false,last=0,acc=0;
-const R=window.SkyRoutes,WX=window.SkyWeather,N=window.SkyNav,AF=window.SkyAirfields,E=window.SkyElevation;let terrainField=null,airportDatum=0,flatDecor=null,geoRelief=null,reliefAt=0,reliefKey=null,reliefReq=0,reliefAsked=0;let airportRoot=null,airport=null,layout=null,airportEpoch=0,groundSatellite=null,freeGeo=null,freeSector=false,trail=[],lastTrailAt=0,variant="A320",operator="sky",freeImage=null,freeImageAt=0;let hemi,jetShadow,wxData=null,wxLoc=null,wxStatus="offline",weatherPaused=true,weatherWet=0,weatherSun=1;let routeSession=null,routePlan=null,cruisePlane=null,cruiseTex=null,indoTex=null,airportObjects=[],mapPaused=true,routeHudAt=0;
+const R=window.SkyRoutes,WX=window.SkyWeather,N=window.SkyNav,AF=window.SkyAirfields,E=window.SkyElevation;let terrainField=null,airportDatum=0,flatDecor=null,mappedBounds=null,geoRelief=null,reliefAt=0,reliefKey=null,reliefReq=0,reliefAsked=0;let airportRoot=null,airport=null,layout=null,airportEpoch=0,groundSatellite=null,freeGeo=null,freeSector=false,trail=[],lastTrailAt=0,variant="A320",operator="sky",freeImage=null,freeImageAt=0;let hemi,jetShadow,wxData=null,wxLoc=null,wxStatus="offline",weatherPaused=true,weatherWet=0,weatherSun=1;let routeSession=null,routePlan=null,cruisePlane=null,cruiseTex=null,indoTex=null,airportObjects=[],mapPaused=true,routeHudAt=0;
 let groundArrival=null,gateScene=null,taxiRibbon=null;
 let mission='takeoff', held=new Set(), keys=new Set(), msg='Pilih misi penerbangan.', showMsg=0, state, lastFrame=0;
 let panelState=SkyPanels.create(SkyDeck.get(variant),0);
@@ -64,6 +64,7 @@ function terrainWith(x,z,field,datum,lo=layout){
   const f=clamp((d-420)/780,0,1);clearance=Math.min(clearance,f*f*(3-2*f))
  }
  if(flatDecor){const dx=Math.abs(x-flatDecor.x),dz=Math.abs(z);const d=Math.hypot(Math.max(0,dx-520),Math.max(0,dz-flatDecor.z));const f=clamp(d/650,0,1);clearance=Math.min(clearance,f*f*(3-2*f))}
+ if(mappedBounds){const b=mappedBounds,d=Math.hypot(Math.max(0,b.x0-x,x-b.x1),Math.max(0,b.z0-z,z-b.z1)),f=clamp((d-180)/620,0,1);clearance=Math.min(clearance,f*f*(3-2*f))}
  return (Math.max(0,absoluteTerrain(x,z,field,lo))-datum)*clearance
 }
 function terrainY(x,z){if(freeSector)return 0;return terrainWith(x,z,terrainField,airportDatum)}
@@ -385,7 +386,7 @@ function naturalMaterial(root,lo){
  if(cover?.rgba){const [s,w,n,e]=cover.bounds,t=new T.DataTexture(cover.rgba(),SkyCover.N,SkyCover.N);t.flipY=true;t.needsUpdate=true;u.uCover.value=t;u.uCoverBounds.value.set(w,s,e,n);u.uCoverReady.value=1}
  root.userData.natural={uniforms:u,textures:cover?.rgba?[u.uCover.value]:[],near:false,wide:false};
  const mat=new T.MeshStandardMaterial({color:0xffffff,roughness:.96,metalness:0});
- mat.customProgramCacheKey=()=>'skyways-natural-v422';
+ mat.customProgramCacheKey=()=>'skyways-natural-v424';
  mat.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,u);
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 terrainMeta;\nvarying vec3 vLandPos; varying vec3 vLandNormal; varying vec2 vLandMeta;')
@@ -460,15 +461,24 @@ function naturalMaterial(root,lo){
    vec3 widePhoto=linColor(texture2D(uWide,clamp(wideUV,0.,1.)).rgb);
    vec3 nearPhoto=linColor(texture2D(uNear,clamp(nearUV,0.,1.)).rgb);
    float grainWeight=clamp(.78+length(grain)*.55,.77,1.19);
+   float distanceToEye=length(cameraPosition-vLandPos);
+   float aerial=smoothstep(80.,1450.,distanceToEye);
+   float fine=1.-smoothstep(65.,450.,distanceToEye);
+   vec3 localDetail=natural;
+   vec3 closeTurf=landTile(p/5.5,vec2(0.,.5))*(.82+.32*landNoise(p*.028));
+   localDetail=mix(localDetail,closeTurf,airfield*.93);
+   localDetail*=.92+.16*landNoise(p*.43)*fine;
    // Real color / coast / forest location; procedural microtexture is aesthetic only.
    natural=mix(natural,widePhoto*mix(mix(1.,grainWeight,.26),1.,uPhoto),wideW*mix(.97,1.,uPhoto));
    natural=mix(natural,nearPhoto*mix(mix(1.,grainWeight,.18),1.,uPhoto),nearW);
    vec2 detailUV=imageUV(geo,uDetailBounds);float detailW=imageMask(detailUV)*uDetailReady;
    vec3 photoDetail=linColor(texture2D(uDetail,clamp(detailUV,0.,1.)).rgb);
    natural=mix(natural,photoDetail*mix(mix(1.,grainWeight,.15),1.,uPhoto),detailW);
-   // Mown runway verges remain turf; the pavement and actual runway geometry are separate.
-   float mow=.91+.09*sin(p.x*.095);
-   natural=mix(natural,turf*mow,airfield*.78*(1.-uPhoto*max(max(wideW,nearW),detailW)));
+   // Nearby surfaces use metre-scale detail instead of enlarged satellite pixels.
+   // Aerial/photo mode retains historical geographic imagery.
+   natural=mix(localDetail,natural,mix(.16+.84*aerial,1.,uPhoto));
+   float mow=.97+.03*sin(p.x*.095);
+   natural=mix(natural,mix(closeTurf,turf,aerial)*mow,airfield*.76*(1.-uPhoto));
    float photoCoverage=max(max(wideW,nearW),detailW);diffuseColor.rgb*=natural*(1.-uWet*.15*(1.-uPhoto))*mix(1.,.63,uPhoto*photoCoverage);
   `);
  };
@@ -502,6 +512,7 @@ function makePushbackTug(root){
 }
 function makeAirport(root=scene,layout=null){
  const mapped=SkyAirportDetail.project(window.SKY_AIRPORT_DETAIL?.[airport?.[0]],N,layout);
+ mappedBounds=mapped?SkyAirportDetail.airsideBounds(mapped):null;
  const at=new T.Group();root.add(at);
  const primary=layout||{length:3400,width:52,le:'36',he:'18',surface:'ASP',lighted:true,leThreshold:0,heThreshold:0,actual:false,other:[]};
  const runways=[{...primary,x:0,z:0,angle:0},...(primary.other||[])];
@@ -531,7 +542,7 @@ function makeAirport(root=scene,layout=null){
  const gt=grassTexture();gt.wrapS=gt.wrapT=T.RepeatWrapping;gt.repeat.set(4,4);
  function meta(geo,outer=false){
   const p=geo.attributes.position,arr=[];
-  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,outer?terrainY(x,z)-.20:baseY(x,z));arr.push(absoluteTerrain(x,z),footprint(x,z,190)||(Math.abs(x-flatDecor.x)<470&&Math.abs(z)<flatDecor.z)?1:0)}
+  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);p.setY(i,outer?terrainY(x,z)-.20:baseY(x,z));arr.push(absoluteTerrain(x,z),footprint(x,z,190)||(mappedBounds?SkyAirportDetail.inBounds(mappedBounds,x,z,60):(Math.abs(x-flatDecor.x)<470&&Math.abs(z)<flatDecor.z))?1:0)}
   geo.setAttribute('terrainMeta',new T.Float32BufferAttribute(arr,2));geo.computeVertexNormals();
  }
  const tg=new T.PlaneGeometry(size,size,seg,seg);tg.rotateX(-Math.PI/2);meta(tg);const nearGround=mesh(root,tg,turfMat);nearGround.name='Natural terrain near';
@@ -775,9 +786,9 @@ function makeAirport(root=scene,layout=null){
 }
 function buildMappedAirport(root,m,opts){
  const {footprint,apronMat,taxiMat,groundAt,primary,west,runways}=opts, group=new T.Group();root.add(group);group.name='Geographic airport scenery';
- const lineMat=material(0xc4a336,.85),edgeMat=material(0x78817b,.91),wallMat=material(0x7d919a,.74),glassMat=material(0x35596c,.38,.20),silver=material(0x889398,.60,.18),tileRoof=material(0x91664e,.9);
+ const lineMat=material(0xd2a535,.85),edgeMat=material(0x464a45,.91),wallMat=material(0x727b7d,.77),glassMat=material(0x203b4b,.42,.18),silver=material(0x68757d,.62,.18),tileRoof=material(0x805e4d,.9);
  const geo=(v,uv,mat,parent=group)=>{if(!v.length)return;const a=new T.BufferGeometry();a.setAttribute('position',new T.Float32BufferAttribute(v,3));a.setAttribute('uv',new T.Float32BufferAttribute(uv,2));a.computeVertexNormals();return mesh(parent,a,mat)};
- const av=[],au=[],tv=[],tu=[],mv=[],mu=[];
+ const av=[],au=[],tv=[],tu=[],mv=[],mu=[],sv=[],su=[],lights=[];
  const vert=(arr,uv,p,y)=>{arr.push(p.x,y,p.z);uv.push(p.x/8,p.z/8)};
  for(const poly of m.apron){
   const pts=poly.slice(0,-1),faces=T.ShapeUtils.triangulateShape(pts.map(p=>new T.Vector2(p.x,-p.z)),[]);
@@ -793,21 +804,33 @@ function buildMappedAirport(root,m,opts){
    for(const k of [0,1,2,2,1,3]){const p=v[k];vert(arr,uv,p,groundAt(p.x,p.z)+height)}
   }
  }
- for(const l of m.taxi){strips(l,27,.32,tv,tu);strips(l,.38,.36,mv,mu)}
- strips(m.stand,.65,.38,mv,mu,false);taxiMat.side=lineMat.side=T.DoubleSide;geo(tv,tu,taxiMat);geo(mv,mu,lineMat);
- const windowPanels=[],frames=[],roofV=[],roofU=[];
+ for(const l of m.taxi){
+  strips(l,35,.30,sv,su);strips(l,30,.34,tv,tu);strips(l,.42,.39,mv,mu);
+  // Fill joins between segments so corners do not expose the ground.
+  for(const q of l.slice(1,-1)){if(footprint(q.x,q.z,20))continue;for(let j=0;j<12;j++){const a=j*Math.PI/6,b=(j+1)*Math.PI/6;for(const p of [q,{x:q.x+15*Math.cos(a),z:q.z+15*Math.sin(a)},{x:q.x+15*Math.cos(b),z:q.z+15*Math.sin(b)}])vert(tv,tu,p,groundAt(p.x,p.z)+.34)}}
+  for(let i=1;i<l.length;i++){const a=l[i-1],b=l[i],d=Math.hypot(b.x-a.x,b.z-a.z);if(d<28)continue;for(let v=18;v<d-7;v+=48)for(const k of [-1,1]){const x=mix(a.x,b.x,v/d)+k*(b.z-a.z)/d*16.7,z=mix(a.z,b.z,v/d)-k*(b.x-a.x)/d*16.7;if(!footprint(x,z,10)&&!m.apron.some(p=>SkyAirportDetail.contains({x,z},p)))lights.push([x,groundAt(x,z)+.54,z,.22,.24,.22])}}
+ }
+ edgeMat.side=T.DoubleSide;geo(sv,su,edgeMat);instanced(group,new T.SphereGeometry(1,6,5),new T.MeshBasicMaterial({color:0x387abf}),lights.slice(0,2000));
+ strips(m.stand,.65,.43,mv,mu,false);taxiMat.side=lineMat.side=T.DoubleSide;geo(tv,tu,taxiMat);geo(mv,mu,lineMat);
+ const windowPanels=[],frames=[],bands=[],cornices=[];
  // Terminal footprints follow mapped outline; heights and facade art are estimated.
  for(const b of m.terminal){
   const pts=b.points.slice(0,-1),shape=new T.Shape(pts.map(p=>new T.Vector2(p.x,-p.z))),base=pts.reduce((n,p)=>n+groundAt(p.x,p.z),0)/pts.length+.2;
   const g=new T.ExtrudeGeometry(shape,{depth:b.height,bevelEnabled:false,curveSegments:1});g.rotateX(-Math.PI/2);g.translate(0,base,0);
-  const material=b.name.includes('Terminal 3')?silver:tileRoof;mesh(group,g,[material,wallMat]);
+  const roof=b.name.includes('Terminal 3')?silver:tileRoof;mesh(group,g,[roof,wallMat]);
+  // Roof edge trim, layered facade and shaded glazing; not a surveyed facade.
+  for(let i=1;i<b.points.length;i++){const a=b.points[i-1],q=b.points[i],d=Math.hypot(q.x-a.x,q.z-a.z);if(d<3)continue;const ang=Math.atan2(q.x-a.x,q.z-a.z),x=(a.x+q.x)/2,z=(a.z+q.z)/2;
+   cornices.push([x,base+b.height-.45,z,2.5,.9,d,ang]);bands.push([x,base+b.height*.63,z,1.5,.95,d,ang]);bands.push([x,base+2.2,z,1.3,1.25,d,ang]);
+  }
+  // Repeated rooftop light wells inside the footprint, bounded for mobile.
+  if(b.name.includes('Terminal 3'))for(let x=Math.min(...pts.map(p=>p.x))+14;x<Math.max(...pts.map(p=>p.x))-14;x+=44)for(let z=Math.min(...pts.map(p=>p.z))+14;z<Math.max(...pts.map(p=>p.z))-14;z+=38)if(SkyAirportDetail.contains({x,z},b.points)&&[[9,7],[-9,7],[9,-7],[-9,-7]].every(([a,b1])=>SkyAirportDetail.contains({x:x+a,z:z+b1},b.points)))cornices.push([x,base+b.height+.45,z,16,.9,10,0]);
   for(let i=1;i<b.points.length;i++){
    const a=b.points[i-1],q=b.points[i],d=Math.hypot(a.x-q.x,a.z-q.z);if(d<7)continue;
    const ang=Math.atan2(q.x-a.x,q.z-a.z),n=Math.ceil(d/8);
-   for(let j=0;j<n;j++){const f=(j+.5)/n,x=mix(a.x,q.x,f),z=mix(a.z,q.z,f);windowPanels.push([x,base+b.height*.47,z,.7,5.2,d/n*.88,ang]);windowPanels.push([x,base+b.height*.79,z,.7,3.7,d/n*.88,ang]);frames.push([x,base+b.height*.5,z,.78,b.height*.78,.22,ang])}
+   for(let j=0;j<n;j++){const f=(j+.5)/n,x=mix(a.x,q.x,f),z=mix(a.z,q.z,f);windowPanels.push([x,base+b.height*.47,z,.95,4.8,d/n*.82,ang]);windowPanels.push([x,base+b.height*.79,z,.95,3.5,d/n*.82,ang]);frames.push([x,base+b.height*.54,z,1.10,b.height*.80,.30,ang])}
   }
  }
- instanced(group,new T.BoxGeometry(1,1,1),glassMat,windowPanels);instanced(group,new T.BoxGeometry(1,1,1),silver,frames);
+ instanced(group,new T.BoxGeometry(1,1,1),glassMat,windowPanels);instanced(group,new T.BoxGeometry(1,1,1),silver,frames);instanced(group,new T.BoxGeometry(1,1,1),wallMat,bands);instanced(group,new T.BoxGeometry(1,1,1),silver,cornices);
  const fixedBridge=[];
  for(const l of m.bridges)for(let i=1;i<l.length;i++){const a=l[i-1],b=l[i],d=Math.hypot(a.x-b.x,a.z-b.z);if(d<2||d>100)continue;fixedBridge.push([(a.x+b.x)/2,groundAt(a.x,a.z)+6,(a.z+b.z)/2,4.2,3.9,d,Math.atan2(b.x-a.x,b.z-a.z)])}
  instanced(group,new T.BoxGeometry(1,1,1),glassMat,fixedBridge);
@@ -815,17 +838,20 @@ function buildMappedAirport(root,m,opts){
  const anchor=SkyAirportDetail.toLocal(m,m.bridge.at(-1)),floor=terrainY(m.gate.x,m.gate.z);gateRoot.position.y=floor;
  const frame=material(0xb8c2c1,.44,.25),dark=material(0x2d383b,.80);
  const movable=new T.Group();gateRoot.add(movable);movable.name='T3 SIM movable jetbridge';
- function section(width){const g=new T.Group();movable.add(g);box(g,0,0,0,1,3.2,width,glassMat);box(g,0,1.72,0,1,.25,width+.25,frame);box(g,0,-1.72,0,1,.25,width+.25,frame);return g}
+ function section(width){const g=new T.Group();movable.add(g);box(g,0,0,0,1,3.2,width,glassMat);box(g,0,1.72,0,1,.25,width+.25,frame);box(g,0,-1.72,0,1,.25,width+.25,frame);
+  for(const side of [-1,1]){box(g,0,-1.05,side*width*.51,1,.9,.12,frame);box(g,0,.95,side*width*.51,1,.12,.12,frame);for(let i=0;i<8;i++)box(g,-.46+i*.13,.1,side*width*.515,.012,2.3,.11,frame)}return g}
  const tunnel=section(3.8),head=section(3.3),hood=box(movable,0,0,0,3.2,3.1,.9,dark),support=box(movable,0,2,0,.7,1,1.4,frame),bogie=new T.Group();movable.add(bogie);
  box(bogie,0,.52,0,3,.55,2.2,dark);for(const d of [-1,1]){const wheel=cyl(bogie,d*1.15,.42,0,.42,.42,.35,dark,12);wheel.rotation.z=Math.PI/2}
  // A fixed boarding portal connects the mapped building to the articulated corridor.
  box(gateRoot,anchor.x,7.8,anchor.z,5,4.8,5.5,glassMat);box(gateRoot,anchor.x,10.4,anchor.z,6,1,6,frame);cyl(gateRoot,anchor.x,3.8,anchor.z,.85,1,7.5,frame);
  // A bounded playable stand pad covers missing pavement strips, not terminal walls.
- const pad=plane(gateRoot,291,.13,100,154,75,apronMat);const uv=pad.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*19,uv.getY(i)*9);uv.needsUpdate=true;
+ const pad=plane(gateRoot,291,.31,100,154,75,apronMat);const uv=pad.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*19,uv.getY(i)*9);uv.needsUpdate=true;
  const gateSign=tex(256,96,(c,w,h)=>{c.fillStyle='#174e65';c.fillRect(0,0,w,h);c.fillStyle='#f3efde';c.font='bold 43px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText('T3 • SIM',w/2,h/2)});
  const sign=mesh(gateRoot,new T.PlaneGeometry(8,3),new T.MeshBasicMaterial({map:gateSign,side:T.DoubleSide}),anchor.x-3,11.5,anchor.z);sign.rotation.y=-Math.PI/2;
  // Painted stop box and stand guidance identify the playable parking position.
- plane(gateRoot,353,.27,100,10,1.1,lineMat);for(const z of [70,130])plane(gateRoot,335,.25,z,74,.35,lineMat);
+ plane(gateRoot,353,.45,100,10,1.1,lineMat);for(const z of [70,130])plane(gateRoot,335,.44,z,74,.35,lineMat);
+ const red=material(0x9b4034,.92),white=material(0xc4c8bd,.9);for(const z of [67,133]){plane(gateRoot,314,.44,z,84,.55,red);for(let x=276;x<355;x+=5)plane(gateRoot,x,.45,z+1.1,2.5,.30,white)}
+ for(const z of [71,129])for(let x=280;x<345;x+=10)plane(gateRoot,x,.45,z,4,.22,white);
  for(let i=0;i<3;i++){const x=352+i*5;box(gateRoot,x,1,132,3.6,1.8,3.4,i%2?frame:wallMat);box(gateRoot,x,.2,132,4,.3,4,dark);for(const dx of [-1.15,1.15])for(const z of [130.35,133.65]){const w=cyl(gateRoot,x+dx,.4,z,.38,.38,.28,dark,10);w.rotation.x=Math.PI/2}}
  const bus=new T.Group();gateRoot.add(bus);bus.position.set(285,0,134);box(bus,0,1.55,0,9.6,2.3,3,wallMat);box(bus,-.2,2.25,0,8,1.1,3.06,glassMat);box(bus,0,2.78,0,9.7,.18,3.1,frame);
  for(const x of [-3.3,3.3])for(const z of [-1.55,1.55]){const w=cyl(bus,x,.58,z,.56,.56,.36,dark,12);w.rotation.x=Math.PI/2}
@@ -1498,21 +1524,24 @@ function clearArrival(){
  groundArrival=null;poseBridge(0);poseTug(null);if(taxiRibbon){taxiRibbon.parent?.remove(taxiRibbon);taxiRibbon.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)o.material.dispose()});taxiRibbon=null}
 }
 function arrivalRibbon(path){
- const root=new T.Group(),road=gateScene?.taxiMat?.clone()||material(0x42484a,.94),mark=new T.MeshBasicMaterial({color:0xe9bc39,side:T.DoubleSide,toneMapped:false});airportRoot.add(root);taxiRibbon=root;road.color.multiplyScalar(.72);road.roughness=.96;
- const roads=[],marks=[],uv=[],n=Math.max(1,Math.ceil(path.length/4));
+ const root=new T.Group(),road=gateScene?.taxiMat?.clone()||material(0x42484a,.94),mark=new T.MeshBasicMaterial({color:0xe9bc39,side:T.DoubleSide,toneMapped:false});airportRoot.add(root);taxiRibbon=root;road.color.multiplyScalar(.89);road.roughness=.96;
+ const roads=[],marks=[],uv=[],n=Math.max(1,Math.ceil(path.length/4)),surface=(x,z)=>airportRoot.userData.groundAt?.(x,z)??terrainY(x,z);
  const sample=d=>{const p=SkyGround.at(path,d),a=SkyGround.at(path,Math.max(0,d-2)),b=SkyGround.at(path,Math.min(path.length,d+2));const h=Math.atan2(b.x-a.x,-(b.z-a.z));return {...p,nx:Math.cos(h),nz:Math.sin(h)}};
  function strip(arr,a,b,left,right,height,tex){
   const q=[{x:a.x+a.nx*left,z:a.z+a.nz*left},{x:a.x+a.nx*right,z:a.z+a.nz*right},{x:b.x+b.nx*left,z:b.z+b.nz*left},{x:b.x+b.nx*right,z:b.z+b.nz*right}];
-  for(const i of [0,1,2,2,1,3]){const p=q[i];arr.push(p.x,terrainY(p.x,p.z)+height,p.z);if(tex)uv.push(p.x/12,p.z/12)}
+  for(const i of [0,1,2,2,1,3]){const p=q[i];arr.push(p.x,surface(p.x,p.z)+height,p.z);if(tex)uv.push(p.x/12,p.z/12)}
  }
  let a=sample(0);
  for(let i=1;i<=n;i++){
   const b=sample(path.length*i/n),mid={x:(a.x+b.x)/2,z:(a.z+b.z)/2,nx:(a.nx+b.nx)/2,nz:(a.nz+b.nz)/2};
   // Never cover the existing runway or recreate a broad ribbon over apron/concrete.
   if(!runwayAt(mid.x,mid.z,3)){
-   const missing=![-16,0,16].every(d=>SkyGround.paved(gateScene,{x:mid.x+mid.nx*d,z:mid.z+mid.nz*d},1.5));
-   if(missing){strip(roads,a,b,-17,17,.09,true);for(const edge of [-15.7,15.7]){strip(marks,a,b,edge-.14,edge+.14,.13,false);strip(marks,a,b,edge-.65,edge-.40,.13,false)}}
-   strip(marks,a,b,-.23,.23,.145,false)
+   const mapped=gateScene?.mapped;
+   // Cover the whole simulated corridor except established apron and runway.
+   // The prior broad padded centerline test falsely reported pavement where grass was visible.
+   const missing=mapped?!SkyAirportDetail.apronCovers(mapped,mid,mid.nx,mid.nz,17):![-16,0,16].every(d=>SkyGround.paved(gateScene,{x:mid.x+mid.nx*d,z:mid.z+mid.nz*d},1.5));
+   if(missing){strip(roads,a,b,-17,17,.37,true);for(const edge of [-15.7,15.7]){strip(marks,a,b,edge-.14,edge+.14,.46,false);strip(marks,a,b,edge-.65,edge-.40,.46,false)}}
+   strip(marks,a,b,-.23,.23,.47,false)
   }
   a=b;
  }
