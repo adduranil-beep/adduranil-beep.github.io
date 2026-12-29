@@ -11,7 +11,7 @@ web.mkdir(parents=True,exist_ok=True)
 (web/"legenda").mkdir(exist_ok=True)
 (web/"alb").mkdir(exist_ok=True)
 (web/"flight").mkdir(exist_ok=True)
-for name in ("index.html", "flight.js", "deck.js", "airlines.js", "brand-assets.js", "indonesia-livery.js", "panels.js", "panel-ui.js", "alerts.js", "incidents.js", "audio.js", "systems.js", "radar.js", "routes.js", "airports.js", "weather.js", "runways.js", "navigation.js", "elevation.js", "elevation-offline.js", "earth.webp", "indonesia.webp"):
+for name in ("index.html", "flight.js", "ground.js", "deck.js", "airlines.js", "brand-assets.js", "indonesia-livery.js", "panels.js", "panel-ui.js", "alerts.js", "incidents.js", "audio.js", "systems.js", "radar.js", "routes.js", "airports.js", "weather.js", "runways.js", "navigation.js", "elevation.js", "elevation-offline.js", "earth.webp", "indonesia.webp"):
     shutil.copy2(root/"flight"/name, web/"flight"/name)
 
 # Strip only standalone // comments from these two plain scripts in the APK.
@@ -54,6 +54,12 @@ for code,entry in brands.items():
     +json.dumps(brands,separators=(",",":"))+
     ");\nif(typeof module!=='undefined')module.exports=SkyBrandAssets;else window.SkyBrandAssets=SkyBrandAssets;\n",
     encoding="utf-8")
+
+# The large flight script also contains standalone JS/GLSL // comments.
+# Keep every newline; both comment forms are non-executable, and only the APK
+# copy is compacted. No map, audio or family photo is changed.
+flight_source=web/"flight"/"flight.js"
+flight_source.write_text(re.sub(r"^[ \t]*//[^\n]*", "", flight_source.read_text(encoding="utf-8"), flags=re.MULTILINE),encoding="utf-8")
 
 (web/"flight"/"radio").mkdir(exist_ok=True)
 for key in ("ready","climb","cruise","approach","landed","manual","weather","free"):
