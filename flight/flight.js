@@ -488,20 +488,74 @@ function surfaceAtlas(){
  });
  seed=savedSeed;naturalAtlas.anisotropy=4;naturalAtlas.generateMipmaps=true;return naturalAtlas
 }
+// NASA Black Marble 2016 composite (not a live map), with an Indonesia crop.
+ // Shared uniforms keep local terrain and moving geographic scenery in sync.
+let cityUniforms=null;
+function cityLighting(){
+ if(cityUniforms)return cityUniforms;
+ const u=cityUniforms={uCityMap:{value:naturalBlank},uCityReady:{value:0},uCityNight:{value:cityNight(weatherSun)}};
+ const t=new T.TextureLoader().load('night-lights.webp',()=>{u.uCityMap.value=t;u.uCityReady.value=1},undefined,()=>{t.dispose()});
+ t.generateMipmaps=false;t.minFilter=T.LinearFilter;t.magFilter=T.LinearFilter;
+ return u
+}
+function cityNight(day){const x=clamp((.72-day)/.66,0,1);return x*x*(3-2*x)}
+const cityShader=`
+ uniform sampler2D uCityMap;uniform float uCityReady,uCityNight;
+ float cityHash(vec2 a){vec3 p=fract(vec3(a.xyx)*.1031);p+=dot(p,p.yzx+33.33);return fract((p.x+p.y)*p.z);}
+ float cityNoise(vec2 p){
+  vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+  return mix(mix(cityHash(i),cityHash(i+vec2(1.,0.)),f.x),mix(cityHash(i+vec2(0.,1.)),cityHash(i+1.),f.x),f.y);
+ }
+ float nightDensity(vec2 geo){
+  vec2 uv=vec2((geo.x+180.)/360.,(geo.y+90.)/180.);
+  float global=texture2D(uCityMap,vec2(uv.x,.5005+.499*uv.y)).r;
+  vec2 inUV=(geo-vec2(90.,-16.))/vec2(60.,28.);
+  vec2 edge=min(inUV,1.-inUV);
+  float blend=smoothstep(0.,.025,min(edge.x,edge.y));
+  float local=texture2D(uCityMap,vec2(clamp(inUV.x,0.,1.),.0005+.499*clamp(inUV.y,0.,1.))).r;
+  return smoothstep(.035,.77,mix(global,local,blend))*uCityReady;
+ }
+ // Stable, decorative lamps and street ribbons; no light is positioned as a surveyed fixture.
+ vec3 cityEmission(vec2 geo,float density,float waterMask,float airfield,float surfaceWet){
+  float d=density*(1.-waterMask);if(d<.002||uCityNight<.001)return vec3(0.);
+  vec2 p=geo*vec2(1450.,1450.);p+=vec2(sin(p.y*.031),sin(p.x*.024))*2.4;
+  float neighbourhood=cityNoise(p*.023)*.63+cityNoise(p*.081)*.37;
+  d*=mix(.20,1.,smoothstep(.22,.75,neighbourhood));
+  vec2 block=floor(p/7.),cell=floor(p);
+  float k=cityHash(cell),district=cityHash(block);
+  vec2 jitter=vec2(cityHash(cell+2.1),cityHash(cell+9.7))*.60+.20;
+  float distanceToLamp=length(fract(p)-jitter);
+  float aa=clamp(length(fwidth(p))*.4,.025,.32);
+  float core=1.-smoothstep(.055,.085+aa,distanceToLamp);
+  float halo=exp(-distanceToLamp*distanceToLamp*25.)*.15;
+  float occupancy=step(1.-(.025+.46*d),k);
+  vec2 road=mat2(.94,-.34,.34,.94)*p/vec2(8.4,12.3)+vec2(sin(p.y*.009),sin(p.x*.011))*.62;
+  vec2 rd=abs(fract(road)-.5);
+  float line=1.-smoothstep(.010,.034+aa*.13,min(rd.x,rd.y));
+  float lanes=line*smoothstep(.18,.70,neighbourhood)*smoothstep(.035,.39,d);
+  float traffic=.55+.45*cityHash(floor(p*.40)+2.);
+  vec3 amber=vec3(1.,.47,.13),white=vec3(.72,.84,1.);
+  vec3 lamp=mix(amber,white,step(.64,k));
+  float distant=smoothstep(.30,1.25,length(fwidth(p)));
+  vec3 detail=lamp*(core*.84+halo*.65)*occupancy+amber*lanes*traffic*.72;
+  vec3 spread=vec3(.17,.081,.025)*d*(.50+.50*district);
+  return uCityNight*(mix(detail,spread,distant)*(1.-airfield)+amber*d*.018)*(1.+surfaceWet*.13);
+ }
+ `;
 function naturalMaterial(root,lo){
  if(!naturalBlank){naturalBlank=new T.DataTexture(new Uint8Array([128,128,128,255]),1,1);naturalBlank.needsUpdate=true}
  const u={
   uSurface:{value:surfaceAtlas()},uWorldMap:{value:cruiseTex||naturalBlank},uIndoMap:{value:indoTex||naturalBlank},uWorldReady:{value:cruiseTex?1:0},uIndoReady:{value:indoTex?1:0},
   uDetail:{value:naturalBlank},uDetailBounds:{value:new T.Vector4(-180,-90,180,90)},uDetailReady:{value:0},uPhoto:{value:0},uNear:{value:naturalBlank},uWide:{value:naturalBlank},uNearBounds:{value:new T.Vector4(-180,-90,180,90)},uWideBounds:{value:new T.Vector4(-180,-90,180,90)},uNearReady:{value:0},uWideReady:{value:0},
   uGeo:{value:new T.Vector4(lo.centerLat,lo.centerLon,rad(lo.heading||0),Math.max(.02,Math.cos(rad(lo.centerLat))))},
-  uCoarse:{value:terrainField?.source==='DEM offline kasar'?1:0},uWet:{value:weatherWet},uTerrainTime:{value:0}
+  ...cityLighting(),uCoarse:{value:terrainField?.source==='DEM offline kasar'?1:0},uWet:{value:weatherWet},uTerrainTime:{value:0}
  };
  const cover=root.userData.cover;
  u.uCover={value:naturalBlank};u.uCoverBounds={value:new T.Vector4(-180,-90,180,90)};u.uCoverReady={value:0};
  if(cover?.rgba){const [s,w,n,e]=cover.bounds,t=new T.DataTexture(cover.rgba(),SkyCover.N,SkyCover.N);t.flipY=true;t.needsUpdate=true;u.uCover.value=t;u.uCoverBounds.value.set(w,s,e,n);u.uCoverReady.value=1}
  root.userData.natural={uniforms:u,textures:cover?.rgba?[u.uCover.value]:[],near:false,wide:false};
  const mat=new T.MeshStandardMaterial({color:0xffffff,roughness:.96,metalness:0});
- mat.customProgramCacheKey=()=>'skyways-natural-v424';
+ mat.customProgramCacheKey=()=>'skyways-natural-v430';
  mat.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,u);
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 terrainMeta;\nvarying vec3 vLandPos; varying vec3 vLandNormal; varying vec2 vLandMeta;')
@@ -518,6 +572,7 @@ function naturalMaterial(root,lo){
  vec3 landTile(vec2 p,vec2 quadrant){return linColor(texture2D(uSurface,quadrant+(.012+.476*fract(p))).rgb);}
  vec2 imageUV(vec2 geo,vec4 b){return (geo-b.xy)/max(b.zw-b.xy,vec2(.00001));}
  float imageMask(vec2 t){vec2 edge=min(t,1.-t);return smoothstep(0.,.035,min(edge.x,edge.y));}
+ ${cityShader}
  `)
   .replace('#include <map_fragment>',`
    // Shared metres-based shading aligns both terrain LOD meshes without seams.
@@ -594,7 +649,21 @@ function naturalMaterial(root,lo){
    natural=mix(localDetail,natural,mix(.16+.84*aerial,1.,uPhoto));
    float mow=.97+.03*sin(p.x*.095);
    natural=mix(natural,mix(closeTurf,turf,aerial)*mow,airfield*.76*(1.-uPhoto));
-   float photoCoverage=max(max(wideW,nearW),detailW);diffuseColor.rgb*=natural*(1.-uWet*.15*(1.-uPhoto))*mix(1.,.63,uPhoto*photoCoverage);
+   float photoCoverage=max(max(wideW,nearW),detailW);diffuseColor.rgb*=natural*(1.-uWet*.15*(1.-uPhoto))*mix(1.,.63,uPhoto*photoCoverage)*(1.-uCityNight*.52);
+  `).replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+   if(uCityNight>.001){
+    float knownWater=mapW*step(7.5,cc)*step(cc,10.);
+    float blocked=max(knownWater,sea*(1.-mapW));
+    vec2 grid=coverUV*32.-.5,cell=floor(grid),f=fract(grid);f=f*f*(3.-2.*f);
+    vec4 labels=vec4(texture2D(uCover,clamp((cell+vec2(.5,.5))/32.,0.,1.)).r,
+     texture2D(uCover,clamp((cell+vec2(1.5,.5))/32.,0.,1.)).r,
+     texture2D(uCover,clamp((cell+vec2(.5,1.5))/32.,0.,1.)).r,
+     texture2D(uCover,clamp((cell+vec2(1.5,1.5))/32.,0.,1.)).r)*255.;
+    vec4 urbanCells=1.-step(vec4(.25),abs(labels-5.));
+    float urban=mapW*mix(mix(urbanCells.x,urbanCells.y,f.x),mix(urbanCells.z,urbanCells.w,f.x),f.y);
+    float density=max(nightDensity(geo)*(1.-mapW*.62),urban*.92);
+    totalEmissiveRadiance+=cityEmission(geo,density,blocked,airfield,uWet);
+   }
   `);
  };
  root.userData.natural.material=mat;
@@ -1009,12 +1078,16 @@ function buildMappedEnvironment(root,m,opt){
    strip(a,b,.105,paint,.15);if(Math.round(x+z)%4!==0)cars.push([x+1.25,groundAt(x,z)+.80,z+2.3,1.9,1.30,4.2,0])
   }
  }
- const roadCount={count:0};
+ const roadCount={count:0},streetLamps=[];
  for(const r of e.roads){const w=r.kind===3?13:r.kind===2?8:5.8;
   for(let i=1;i<r.points.length;i++){const a=r.points[i-1],b=r.points[i],n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/14));for(let k=0;k<n;k++){
    const f=k/n,q=(k+1)/n,u={x:mix(a.x,b.x,f),z:mix(a.z,b.z,f)},v={x:mix(a.x,b.x,q),z:mix(a.z,b.z,q)};
    if(!safe(u,w*.55)||!safe(v,w*.55)||apron(u)||apron(v))continue;
    strip(u,v,w,roadMat,.16);if(r.kind>1&&(k%2===0))strip(u,v,.17,paint,.185);roadCount.count++;
+   if(r.kind>1&&roadCount.count%4===0&&streetLamps.length<1200){
+    const d=Math.max(.1,Math.hypot(v.x-u.x,v.z-u.z)),sign=roadCount.count%8===0?-1:1,x=(u.x+v.x)*.5+sign*(v.z-u.z)/d*(w*.55+1),z=(u.z+v.z)*.5-sign*(v.x-u.x)/d*(w*.55+1);
+    if(safe({x,z},3)&&!apron({x,z}))streetLamps.push([x,groundAt(x,z)+8,z]);
+   }
   }}
  }
  const wall=[material(0x9b9b91,.84),material(0x858f91,.78),material(0x8b9495,.8)],roof=[material(0x886654,.86),material(0x667782,.79),material(0x57656f,.74)];
@@ -1069,7 +1142,11 @@ function buildMappedEnvironment(root,m,opt){
  }
  // Merge geometric surfaces by material, not by individual building, to keep mobile draw calls bounded.
  for(const [mat,v] of bins){if(!v.length)continue;const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.computeVertexNormals();mat.side=T.DoubleSide;mesh(g,geo,mat)}
- instanced(g,new T.BoxGeometry(1,1,1),glass,windows);
+ const windowMat=glass.clone();windowMat.emissive.set(0xffcf88);windowMat.emissiveIntensity=0;life.cityWindows=windowMat;
+ instanced(g,new T.BoxGeometry(1,1,1),windowMat,windows);
+ const streetGeo=new T.BufferGeometry();streetGeo.setAttribute('position',new T.Float32BufferAttribute(streetLamps.flat(),3));
+ const streetMat=new T.PointsMaterial({color:0xffd39a,size:8,map:poolTex,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});
+ const street=new T.Points(streetGeo,streetMat);street.name='Mapped road lights SIM';street.visible=false;g.add(street);life.street={object:street,mat:streetMat};
  // Parked cars have a body, glass cabin, roof, tyres and lamps rather than solid boxes.
  const colorCar=[0x879ba8,0xd5d9d2,0x464f58,0x8b5651,0xb7b3a5],bodyCars=[],cabins=[],tops=[],tyres=[],fronts=[],backs=[];
  for(const [i,q] of cars.entries()){
@@ -1110,7 +1187,7 @@ function updateMappedEnvironment(t){
  if(airportRoot.visible===false||freeSector||routeSession?.phase==='cruise'){life.last=t;return}
  const dt=life.last===null?0:clamp((t-life.last)/1000,0,.2);life.last=t;if(!paused)life.time+=dt;
  for(const a of life.actors){const q=SkyAirportDetail.shuttle(a.path,a.phase+life.time*a.speed);a.v.position.set(q.x,a.groundAt(q.x,q.z)+.20,q.z);a.v.rotation.y=-q.h;a.v.visible=!state||Math.hypot(q.x-state.x,q.z-state.z)>32;a.beacon.visible=(life.time*2+a.phase)%1<.48}
- life.poolMat.opacity=(1-weatherSun)*.64;updateProjectedShadows(life,sky?.material.uniforms.sunDir.value,weatherSun,skyArt.coverage)
+ life.poolMat.opacity=(1-weatherSun)*.64;const darkness=cityNight(weatherSun);if(life.street){life.street.object.visible=darkness>.015;life.street.mat.opacity=darkness*.9;}if(life.cityWindows)life.cityWindows.emissiveIntensity=darkness*.46;updateProjectedShadows(life,sky?.material.uniforms.sunDir.value,weatherSun,skyArt.coverage)
 }
 
 // Artist-built surroundings; layouts are not cadastral or surveyed building data.
@@ -1834,9 +1911,9 @@ function continueSuccessfulLanding(){
 }
 function updateTrail(t){if(!started||paused||t-lastTrailAt<1000)return;const p=navPosition();if(p){trail.push({...p});if(trail.length>240)trail.shift();lastTrailAt=t}}
 function makeCruiseSurface(){
- const blank=naturalBlank, u={uMovingNear:{value:blank},uMovingWide:{value:blank},uMovingNearBounds:{value:new T.Vector4(-180,-90,180,90)},uMovingWideBounds:{value:new T.Vector4(-180,-90,180,90)},uMovingNearReady:{value:0},uMovingWideReady:{value:0},uMovingGeo:{value:new T.Vector4(0,0,6,6)}};
+ const blank=naturalBlank, u={uMovingNear:{value:blank},uMovingWide:{value:blank},uMovingNearBounds:{value:new T.Vector4(-180,-90,180,90)},uMovingWideBounds:{value:new T.Vector4(-180,-90,180,90)},uMovingNearReady:{value:0},uMovingWideReady:{value:0},uMovingGeo:{value:new T.Vector4(0,0,6,6)},...cityLighting()};
  const mat=new T.MeshStandardMaterial({map:cruiseTex,color:0xffffff,roughness:1});
- mat.customProgramCacheKey=()=>'skyways-moving-satellite-v414';
+ mat.customProgramCacheKey=()=>'skyways-moving-satellite-v430';
  mat.onBeforeCompile=sh=>{
   Object.assign(sh.uniforms,u);
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vAerialUv;').replace('#include <begin_vertex>','#include <begin_vertex>\nvAerialUv=uv;');
@@ -1846,6 +1923,7 @@ function makeCruiseSurface(){
   uniform float uMovingNearReady,uMovingWideReady;
   vec2 aerialUv(vec2 a,vec4 b){return (a-b.xy)/max(b.zw-b.xy,vec2(.00001));}
   float aerialEdge(vec2 t){vec2 e=min(t,1.-t);return smoothstep(0.,.04,min(e.x,e.y));}
+  ${cityShader}
   `).replace('#include <map_fragment>',`#include <map_fragment>
   vec2 aGeo=vec2(mod(uMovingGeo.x+(vAerialUv.x-.5)*uMovingGeo.z+180.,360.)-180.,uMovingGeo.y+(vAerialUv.y-.5)*uMovingGeo.w);
   vec2 aWide=aerialUv(aGeo,uMovingWideBounds),aNear=aerialUv(aGeo,uMovingNearBounds);
@@ -1854,6 +1932,10 @@ function makeCruiseSurface(){
   diffuseColor.rgb=mix(diffuseColor.rgb,wPhoto,aerialEdge(aWide)*uMovingWideReady);
   diffuseColor.rgb=mix(diffuseColor.rgb,nPhoto,aerialEdge(aNear)*uMovingNearReady);
   diffuseColor.rgb*=mix(1.,.63,max(aerialEdge(aWide)*uMovingWideReady,aerialEdge(aNear)*uMovingNearReady));
+  float blueSea=step(diffuseColor.r*1.15,diffuseColor.b)*step(diffuseColor.g*.92,diffuseColor.b);
+  diffuseColor.rgb*=1.-uCityNight*.63;
+  `).replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+  if(uCityNight>.001)totalEmissiveRadiance+=cityEmission(aGeo,nightDensity(aGeo),blueSea,0.,0.);
   `);
  };
  cruiseAerial={uniforms:u,near:null,wide:null,nearAt:0,wideAt:0,seq:0,pendingNear:false,pendingWide:false};
@@ -2090,7 +2172,7 @@ function applyWeather(d,loc,status){
  if(d.manual){if(d.manual==='night')solar={elevation:-20,azimuth:280};else if(d.manual==='evening')solar={elevation:3,azimuth:265};else solar={elevation:43,azimuth:140}}
  const elevation=solar.elevation,az=rad(solar.azimuth-(W.heading||0)),el=rad(elevation),direction=new T.Vector3(Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el));
  const daylight=clamp((elevation+7)/27,0,1),night=1-daylight,dusk=clamp(1-Math.abs(elevation-3)/12,0,1),overcast=clamp(d.cloud/100,0,1),storm=d.kind==='storm',rain=d.kind==='rain'||storm;
- weatherSun=daylight;
+ weatherSun=daylight;if(cityUniforms)cityUniforms.uCityNight.value=cityNight(daylight);
  const zen=new T.Color(0x09142c).lerp(new T.Color(0x3876b1),daylight).lerp(new T.Color(0x8b676c),dusk*.28).lerp(new T.Color(daylight>.4?(storm?0x4a596b:0x75828f):0x202a39),overcast*.80);
  const hor=new T.Color(0x17263d).lerp(new T.Color(0xd2e6ed),daylight).lerp(new T.Color(0xe8a66e),dusk*.72).lerp(new T.Color(daylight>.45?(storm?0x7b8798:0xaebcc6):0x303845),overcast*.55);
  sky.material.uniforms.zenith.value.copy(zen);sky.material.uniforms.horizon.value.copy(hor);sky.material.uniforms.sunDir.value.copy(direction);
@@ -2610,6 +2692,7 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU();syncThrust();SkyPanelUI.u
  if(inCloud)data.push('VIS SIM '+(1.35/mix(skyArt.baseFog,Math.max(skyArt.baseFog,.0024),skyArt.airInside)/1000).toFixed(1)+' km');data.push(reliefSource);if(wxData&&skyArt.profile){const p=skyArt.profile;const ft=m=>Math.round(m*3.28084/100)*100+' ft';if(p.cb)data.push('CB SIM '+ft(p.cb.base)+'–'+ft(p.cb.top)+' • Ø ~'+(p.cb.diameter/1000).toFixed(1)+' km (EST)');if(p.rainTop!==null)data.push('BATAS HUJAN/SALJU SIM '+ft(p.rainTop)+' MSL (EST)')}
  const art=airportRoot?.userData.natural;if(!freeSector&&routeSession?.phase!=='cruise'&&art)data.push(art.detail||art.near||art.wide?'CITRA EOX 2024':'CITRA NASA / SIM');else{const p=navPosition();data.push(p&&(N.covers(cruiseAerial?.near,p.lat,p.lon,0)||N.covers(cruiseAerial?.wide,p.lat,p.lon,0))?'CITRA EOX 2024':'CITRA NASA / SIM')}
  if(!freeSector&&routeSession?.phase!=='cruise'&&airportRoot?.userData.landscape)data.push(airportRoot.userData.landscape.source);if(!freeSector&&airportRoot?.userData.airportDetail)data.push('© OpenStreetMap contributors • visual terminal SIM');
+ if(cityNight(weatherSun)>.05)data.push('LAMPU MALAM • NASA Black Marble 2016 + detail SIM');
  if(incident.log.length)data.push('INSIDEN SIM: '+incident.log.slice(-3).map(e=>e.text).join(' · '));$('flight-detail').textContent=data.join('\n');
 }
 $('focus-toggle').addEventListener('click',()=>{const active=document.body.classList.toggle('focus-ui');$('focus-toggle').setAttribute('aria-pressed',String(active));$('focus-toggle').textContent=active?'HUD lengkap':'Fokus'});
