@@ -547,6 +547,11 @@ body[data-camera="0"] #nav-panel:not(.expanded) #nav-canvas{height:var(--mini-ma
  body.focus-ui #nav-panel:not(.expanded){display:none!important}
  @media(orientation:portrait) and (max-width:350px){#nav-panel.expanded .nav-head{padding:4px 6px}#nav-panel.expanded .nav-head button{min-width:34px;min-height:36px;padding:3px 6px}}
 
+#nav-weather-bar{display:none}
+#nav-panel.expanded #nav-weather-bar{display:flex;align-items:center;gap:8px;flex:0 0 auto;padding:5px 8px;background:#142b3a;color:#c5e7ee;font:10px system-ui}
+#nav-weather-bar button{flex-shrink:0;min-height:32px;padding:4px 8px;color:#9fe8f8}
+#nav-weather[aria-pressed="false"]{opacity:.55}
+#nav-weather-bar small{display:block;font-size:9px;color:#c0c9d0}
 #nav-guide{display:none}#nav-panel.expanded #nav-guide:not([hidden]){display:block;flex:0 0 auto;padding:5px 8px;font:600 11px system-ui;color:#8ee9ff;background:#132c42;border-bottom:1px solid #4b869333}
 #nav-guide:not([hidden])::before{content:'┄┄ ';color:#65ddff}#nav-panel.expanded #nav-guide[data-off-route="true"]:not([hidden]),#notice-rail #route-mission[data-off-route="true"]{color:#ffcc84}
 #fleet-airport-label{grid-column:1/-1}#airline-logo{display:block;box-sizing:border-box;width:100%;height:47px;object-fit:contain;padding:6px 14px;background:#fff;border-radius:7px;margin-top:5px}#airline-logo[hidden]{display:none}#airline-palette{margin-top:5px;border-radius:7px;padding:5px 8px;border-left:5px solid var(--fleet-accent,#5aaec0);background:var(--fleet-trim,#174e81);color:#fff;font:700 11px/1.2 system-ui;letter-spacing:.02em;overflow-wrap:anywhere}
@@ -616,7 +621,8 @@ body[data-incident-fx="impact"] #weatherfx{background:radial-gradient(ellipse at
 <div id="flight-status">DI DARAT</div><button id="info-toggle" aria-expanded="false" aria-controls="flight-detail">Detail</button><button id="radar-open" aria-expanded="false" aria-controls="radar-panel">◉ RADAR</button><div id="flight-detail" hidden></div></div><div id="crosshair">+</div><div id="hudstrip"></div>
 <aside id="nav-panel" hidden aria-label="Peta navigasi aktif">
   <div class="nav-head"><strong>NAV <span id="nav-source">NASA</span></strong><div class="nav-zoom"><button id="nav-minus" aria-label="Zoom out peta NAV">−</button><output id="nav-zoom-value" aria-live="polite">6.7 km</output><button id="nav-plus" aria-label="Zoom in peta NAV">+</button><button id="nav-reset" aria-label="Reset zoom peta NAV">◎</button><button id="nav-full" aria-expanded="false">Buka</button></div></div>
-  <canvas id="nav-canvas" aria-label="Posisi pesawat, arah heading dan lintasan"></canvas>
+  <canvas id="nav-canvas" aria-label="Posisi pesawat, lintasan dan jalur awan estimasi"></canvas>
+  <div id="nav-weather-bar"><button id="nav-weather" aria-pressed="true">WX / Awan</button><div><span id="nav-weather-info"></span><small>Biru: rendah · Ungu: tinggi · Jingga: CB · bukan radar aktual</small></div></div>
   <div id="nav-guide" hidden role="status"></div><div class="nav-read"><span id="nav-readout">000° T</span><span id="nav-scale">18 km</span></div><div id="nav-rwy" style="font:9px monospace;padding:0 4px 3px;color:#a4d7e6"></div>
   <a id="nav-credit" hidden href="https://s2maps.eu" target="_blank" rel="noopener">Sentinel-2 cloudless – s2maps.eu by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)</a>
 </aside>
