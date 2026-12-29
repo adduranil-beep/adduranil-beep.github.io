@@ -44,6 +44,14 @@ const SkyIncidents=(()=>{
   s.result={kind,title,time:s.time,speed:Math.round(Math.max(0,p.speed||0)*1.94384),score:kind==='recovered'?Math.max(0,Math.min(100,p.score||0)):0};
   add(s,kind,title+' • SIM');return s.result
  }
- return{create,advance,contact,excursion,finish,labels,outcomes};
+ // Pure visual cues; never change aircraft controls, scoring or trajectory.
+ function visualPlan(i,p={}){
+  const ended=!!i.result&&i.result.kind!=='recovered',kind=ended?i.result.kind:'',age=Math.max(0,p.age||0);
+  const moving=!!p.ground&&p.brake&&p.speed>7&&!ended;
+  const engine=!ended&&i.fault==='engine',brake=!ended&&i.fault==='brake',control=!ended&&i.fault==='control',cb=!ended&&i.cb&&!p.ground,low=!ended&&i.lowLogged&&!p.ground;
+  const dirt=['overrun','excursion','off-field'].includes(kind),scrape=['gear-up','hard','impact'].includes(kind);
+  return {kind,ended,engine,brake,control,cb,low,movingBrake:brake&&moving,dirt,scrape,burst:ended&&age<.8,smoke:ended&&age<12,spark:ended&&scrape&&age<1.35&&!p.reduce,shake:p.reduce?0:ended?Math.max(0,1-age/1.2):cb?Math.max(.15,i.shake||0):control?.22:low?.10:0,mode:ended?'impact':engine?'engine':cb?'cb':control?'control':brake?'brake':low?'low':'normal'}
+ }
+ return{create,advance,contact,excursion,finish,labels,outcomes,visualPlan};
 })();
 if(typeof module!=='undefined')module.exports=SkyIncidents;else window.SkyIncidents=SkyIncidents;
