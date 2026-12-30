@@ -2563,7 +2563,15 @@ function disk(x,y,r,fill,stroke,w=1){g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fi
 function screw(x,y,r=2){disk(x+.5,y+.7,r+.4,'#101a21');disk(x,y,r,shade(x-r,y-r,x+r,y+r,[[0,'#b0b7b4'],[.49,'#6c777a'],[1,'#313d42']]),'#222b30',.6);line(x-r*.55,y-r*.38,x+r*.55,y+r*.38,'#20292d',.7)}
 function knob(x,y,r,rot=0,label=''){disk(x,y+1.5,r+1.2,'#111a21','#70838a',.7);disk(x,y,r,shade(x-r,y-r,x+r,y+r,[[0,'#bcc4c4'],[.23,'#87979e'],[.53,'#657078'],[1,'#33444c']]),'#202d35',.7);g.save();g.translate(x,y);g.rotate(rot);for(let i=0;i<10;i++){let a=i*Math.PI/5;line(Math.cos(a)*r*.78,Math.sin(a)*r*.78,Math.cos(a)*r,Math.sin(a)*r,'#293841',.65)}line(0,-r*.75,0,-r*.35,'#eff4ef',1.2);g.restore();if(label)txt(label,x,y+r+5,6,'#d5e1df','center')}
 function keycap(x,y,w,h,label,on=false){rect(x,y+1,w,h,'#0c1319','#293941',2);rect(x,y,w,h,on?shade(x,y,x,y+h,[[0,'#7fb29e'],[1,'#305a53']]):shade(x,y,x,y+h,[[0,'#566971'],[.35,'#33454d'],[1,'#1d2b32']]),on?'#9bc6b5':'#87949a',1.5);if(label)txt(label,x+w/2,y+h/2,Math.max(5,Math.min(7,h*.62)),on?'#edfff2':'#d9e2e2','center',true)}
-let hudRailHeight=-1;
+let hudRailHeight=-1,headerStackBottom=-1;
+function reserveFlightHeader(){
+ const header=$('flight-header-stack'),portrait=innerHeight>innerWidth;
+ const bottom=portrait?Math.ceil(header.getBoundingClientRect().bottom):0;
+ if(bottom!==headerStackBottom){headerStackBottom=bottom;document.body.style.setProperty('--header-stack-bottom',bottom+'px')}
+}
+if(typeof ResizeObserver==='function')new ResizeObserver(reserveFlightHeader).observe($('flight-header-stack'));
+window.addEventListener('resize',reserveFlightHeader);
+reserveFlightHeader();
 function reserveNoticeRail(){
  const nav=$('nav-panel'),credit=$('nav-credit'),rail=$('notice-rail'),mini=view===0&&!nav.classList.contains('expanded');
  if(mini&&credit.parentElement!==rail)rail.append(credit);else if(!mini&&credit.parentElement!==nav)nav.append(credit);
@@ -2572,15 +2580,15 @@ function reserveNoticeRail(){
  if(h!==hudRailHeight){hudRailHeight=h;document.body.style.setProperty('--rail-reserve',h?h+4+'px':'0px')}
 }
 function cockpitLayout(w,h){
- reserveNoticeRail();const rects=['.pilot-module','.engine','#center-buttons'].map(q=>document.querySelector(q).getBoundingClientRect());
+ reserveNoticeRail();reserveFlightHeader();const rects=['.pilot-module','.engine','#center-buttons'].map(q=>document.querySelector(q).getBoundingClientRect());
  const top=Math.min(...rects.map(r=>r.top)),L=SkyDeck.layout(variant,w,h,{controlsTop:top,wide:cockpitWide});
  document.body.dataset.cockpitInline=String(L.inline);document.body.style.setProperty('--windshield-center',Math.round(L.panelY*.58)+'px');
- const tools=$('camera-tools'),toolH=tools.hidden?0:(tools.getBoundingClientRect().height||60),topCard=$('flightinfo').getBoundingClientRect().top,msgEnd=$('message').getBoundingClientRect().bottom;
+ const tools=$('camera-tools'),toolH=tools.hidden?0:(tools.getBoundingClientRect().height||60),topCard=$('flightinfo').getBoundingClientRect().top,msgEnd=$('message').getBoundingClientRect().bottom,headerEnd=L.portrait?Math.max(0,headerStackBottom):0;
  const wanted=cockpitWide?(L.portrait?Math.max(150,h*.20):62):(L.portrait?Math.max(240,h*.30):86),max=L.panelY-toolH-10;
- const cameraTop=Math.max(4,Math.min(max,Math.max(wanted,msgEnd+3)));
+ const cameraTop=Math.max(4,Math.min(max,Math.max(wanted,msgEnd+3,headerEnd+6)));
  document.body.style.setProperty('--camera-deck-top',Math.round(cameraTop)+'px');
  const hudRoom=Math.max(29,Math.floor(L.panelY-topCard-7));document.body.style.setProperty('--hud-max-height',hudRoom+'px');document.body.dataset.hudTight=String(hudRoom<66);
- const navTop=L.portrait?Math.max(cameraTop+toolH+5,Math.min(298,L.panelY-86)):$('nav-panel').getBoundingClientRect().top;
+ const navTop=L.portrait?Math.max(headerEnd+6,cameraTop+toolH+5,Math.min(298,L.panelY-86)):$('nav-panel').getBoundingClientRect().top;
  const room=Math.max(28,Math.floor(L.panelY-navTop-5)),nav=$('nav-panel');document.body.style.setProperty('--nav-deck-top',Math.round(navTop)+'px');document.body.style.setProperty('--nav-deck-height',room+'px');if(!nav.classList.contains('expanded')){const head=nav.querySelector('.nav-head').getBoundingClientRect().height,tight=room<head+(L.portrait?40:33)+45;nav.dataset.tight=String(tight);const read=tight?0:nav.querySelector('.nav-read').getBoundingClientRect().height+$('nav-rwy').getBoundingClientRect().height;document.body.style.setProperty('--mini-map-height',Math.max(18,Math.min(L.portrait?56:45,Math.floor(room-head-read-3)))+'px')}
  return L
 }
@@ -2614,7 +2622,7 @@ function pfd(x,y,w,h,s){
  const hdg=String(Math.round(deg(trueH(s.h)))%360).padStart(3,'0');rect(cx-w*.34,y+h-foot+1,w*.68,foot-3,'#0b1820','#688894',1);txt('HDG '+hdg,cx,y+h-foot*.51,fs*.93,'#92f7b4','center',true);glass(x,y,w,h)
 }
 function nd(x,y,w,h,s){
- const mode=panelState.ndMode,full=mode!=='ARC';bezel(x,y,w,h,'ND / '+mode);const cx=x+w*.5,cy=y+h*(full?.54:.76),R=Math.min(w*.44,h*(full?.37:.58)),fs=Math.max(6,Math.min(10,w*.077));
+ const mode=panelState.ndMode,full=mode!=='ARC';bezel(x,y,w,h,'ND / '+mode);const cx=x+w*.5,cy=y+h*(full?.54:.76),R=Math.min(w*.44,h*(full?.37:.52)),fs=Math.max(6,Math.min(10,w*.077));
  g.save();g.beginPath();g.rect(x+1,y+1,w-2,h-2);g.clip();
  txt(mode,x+5,y+7,fs*.85,'#8ff1b9');txt(panelState.ndRange+' NM',x+w-5,y+7,fs*.83,'#a1e9c4','right');
  for(let i=1;i<4;i++){g.strokeStyle='#496e72';g.lineWidth=.7;g.setLineDash(i===3?[]:[2,3]);g.beginPath();g.arc(cx,cy,R*i/3,full?0:Math.PI,2*Math.PI);g.stroke()}g.setLineDash([]);if(panelState.flags.terrain){const local=!freeSector&&routeSession?.phase!=='cruise';if(local){for(let i=0;i<12;i++){const a=s.h+(i-5.5)*Math.PI/12;const ground=terrainY(s.x+Math.sin(a)*900,s.z-Math.cos(a)*900),alpha=clamp(.20+(ground-s.y-20)/1800,.025,.40);g.fillStyle='rgba(74,143,80,'+alpha+')';g.beginPath();g.moveTo(cx,cy);g.arc(cx,cy,R,Math.PI+i*Math.PI/12,Math.PI+(i+1)*Math.PI/12);g.closePath();g.fill()}}txt('TERR SIM',x+w-4,y+h-8,fs*.65,'#aed6b6','right')}
@@ -2625,13 +2633,13 @@ function nd(x,y,w,h,s){
   for(let i=0;i<=24;i++){const q=window.SkyRoutes.point(routePlan.from,routePlan.to,lo+(hi-lo)*i/24),km=window.SkyRoutes.distance([0,0,0,0,pos.lat,pos.lon],[0,0,0,0,q.lat,q.lon]),b=window.SkyRoutes.bearing(pos,q)-(mode==='PLAN'?0:trueH(s.h)),d=R*km/span;const xx=cx+Math.sin(b)*d,yy=cy-Math.cos(b)*d;if(i===0)g.moveTo(xx,yy);else g.lineTo(xx,yy)}
   g.stroke();g.restore();
  }else{const bearing=Math.atan2(-s.x,s.z)-(mode==='PLAN'?0:s.h),rr=R*clamp(Math.hypot(s.x,s.z)/1852/panelState.ndRange,.10,.87),dx=Math.sin(bearing)*rr,dy=-Math.cos(bearing)*rr;line(cx,cy,cx+dx,cy+dy,'#db7bee',1.4);rect(cx+dx-11,cy+dy-5,22,10,'#13402a','#87dcab',1);txt('RWY',cx+dx,cy+dy,fs*.78,'#b0ffd0','center',true)}path([[cx,cy-12],[cx-4,cy-1],[cx-9,cy+3],[cx-2,cy+1],[cx,cy+6],[cx+2,cy+1],[cx+9,cy+3],[cx+4,cy-1]],'#eef4ee');line(cx,y+12,cx,y+19,'#ff9edf',1.3);
- txt('TRK '+String(Math.round(deg(trueH(s.h)))%360).padStart(3,'0'),cx,y+h-9,fs*.85,'#b0d5d6','center');g.restore();glass(x,y,w,h)
+ g.restore();rect(x+2,y+h-12,w-4,10,'#0a1e25','#37545b',1);txt('TRK '+String(Math.round(deg(trueH(s.h)))%360).padStart(3,'0'),x+5,y+h-7,fs*.80,'#b0d5d6');if(panelState.flags.terrain)txt('TERR SIM',x+w-5,y+h-7,fs*.70,'#aed6b6','right');glass(x,y,w,h)
 }
 function engineDisplay(x,y,w,h,s,label='ENG / SYS'){
  if(h<38||(cockpitWide&&h<62)){bezel(x,y,w,h,label);const ec=SkyDeck.get(variant).engines,fs=Math.max(6,Math.min(10,h*.30));txt(SkyDeck.get(variant).prop?'TRQ':'N1',x+4,y+h*.25,fs,'#b1c9c5');for(let i=0;i<ec;i++){const e=panelState.engines[i];txt(e?.on?Math.round(25+e.power*72):'OFF',x+w*(i+.5)/ec,y+h*.65,fs,e?.on?'#92fcae':'#f3bd7b','center',true)};return}
- bezel(x,y,w,h,label);const ec=jet?.userData.engineCount===4?4:2,fs=Math.max(6,Math.min(10,w*.074)),cols=ec===4?2:ec,rows=ec===4?2:1,gh=h*(ec===4?.56:.49),gy=y+Math.max(12,h*.15);
+ bezel(x,y,w,h,label);const ec=jet?.userData.engineCount===4?4:2,fs=Math.max(6,Math.min(10,w*.074)),cols=ec===4?2:ec,rows=ec===4?2:1,gh=h*(ec===4?.50:.40),gy=y+Math.max(11,h*.13);
  txt(SkyDeck.get(variant).prop?'TRQ %':'N1 %',x+w/2,y+7,fs*.86,'#a8c9cb','center');
- for(let i=0;i<ec;i++){const e=panelState.engines[i],n=e?.on?Math.round(25+e.power*72):0,cc=i%cols,rr=Math.floor(i/cols),cx=x+w*(cc+.5)/cols,cy=gy+gh*(rr+.50)/rows,r=Math.min(w*.17,gh/rows*.32);g.strokeStyle='#607b73';g.lineWidth=1.1;g.beginPath();g.arc(cx,cy,r,Math.PI*.8,Math.PI*2.2);g.stroke();for(let j=0;j<=5;j++){let a=Math.PI*(.8+j*1.4/5);line(cx+Math.cos(a)*r*.78,cy+Math.sin(a)*r*.78,cx+Math.cos(a)*r,cy+Math.sin(a)*r,'#91a59a',.65)}g.strokeStyle='#80f2a4';g.lineWidth=2;g.beginPath();g.arc(cx,cy,r,Math.PI*.8,Math.PI*(.8+1.4*n/100));g.stroke();txt(e?.on?n:'OFF',cx,cy,fs*1.35,e?.on?'#a1ffb6':'#ffca83','center',true);txt('ENG '+(i+1),cx,cy+r+5,fs*.66,'#b5d0ce','center')}
+ for(let i=0;i<ec;i++){const e=panelState.engines[i],n=e?.on?Math.round(25+e.power*72):0,cc=i%cols,rr=Math.floor(i/cols),cx=x+w*(cc+.5)/cols,cy=gy+gh*(rr+.50)/rows,r=Math.min(w*.17,gh/rows*.32);g.strokeStyle='#607b73';g.lineWidth=1.1;g.beginPath();g.arc(cx,cy,r,Math.PI*.8,Math.PI*2.2);g.stroke();for(let j=0;j<=5;j++){let a=Math.PI*(.8+j*1.4/5);line(cx+Math.cos(a)*r*.78,cy+Math.sin(a)*r*.78,cx+Math.cos(a)*r,cy+Math.sin(a)*r,'#91a59a',.65)}g.strokeStyle='#80f2a4';g.lineWidth=2;g.beginPath();g.arc(cx,cy,r,Math.PI*.8,Math.PI*(.8+1.4*n/100));g.stroke();txt(e?.on?n:'OFF',cx,cy,fs*1.35,e?.on?'#a1ffb6':'#ffca83','center',true);txt('ENG '+(i+1),cx,Math.min(y+h*.63,cy+r+4),fs*.66,'#b5d0ce','center')}
  const yy=y+h*.73;line(x+5,yy-6,x+w-5,yy-6,'#416269',.7);txt('GEAR '+(s.gear?'DOWN':'UP'),x+5,yy,fs*.76,'#8dffc1','left',true);txt('V/S '+Math.round(s.vs*197),x+w-5,yy,fs*.75,'#e2f5df','right');txt('FLAP '+s.flaps,x+5,y+h*.87,fs*.76,'#8dffc1','left',true);txt('FUEL '+Math.round(panelState.fuel)+'%',x+w-5,y+h*.87,fs*.74,'#d9f1e3','right');glass(x,y,w,h)
 }
 function cockpitShell(L,brightness){

@@ -54,11 +54,11 @@ const SkyIncidents=(()=>{
  }
  // Real aircraft/volume intersections trigger the same sustained motor pulse
  // Abi verified from the menu. Cadence and length vary; never use a repeating effect.
- const hapticPatterns=Object.freeze({light:Object.freeze([550]),medium:Object.freeze([650]),strong:Object.freeze([800]),'touch-soft':Object.freeze([550]),'touch-firm':Object.freeze([700]),'touch-hard':Object.freeze([850]),test:Object.freeze([550])});
+ const hapticPatterns=Object.freeze({light:Object.freeze([1200]),medium:Object.freeze([1500]),strong:Object.freeze([1800]),'touch-soft':Object.freeze([1400]),'touch-firm':Object.freeze([1800]),'touch-hard':Object.freeze([2200]),test:Object.freeze([1200])});
  function hapticPlan(i,p={}){
   if(!p.active||p.hidden||p.done||p.ground||i.result||!Number.isFinite(p.density)||p.density<=.10)return null;
   const severity=clamp(Math.max(p.density,Number.isFinite(i.shake)?i.shake:0),0,1);
-  return severity>=.68?{kind:'strong',interval:1050}:severity>=.36?{kind:'medium',interval:1200}:{kind:'light',interval:1400};
+  return severity>=.68?{kind:'strong',interval:2150}:severity>=.36?{kind:'medium',interval:1850}:{kind:'light',interval:1550};
  }
  function touchdownKind(vertical,result){
   const v=Math.abs(Number.isFinite(vertical)?vertical:0);
@@ -71,12 +71,12 @@ const SkyIncidents=(()=>{
   // finite pulse. Cancelling here discarded queued native requests on slow phones.
   function finish(){next=Math.max(next,pulseUntil)}
   function emit(kind,now){event={kind,time:now};needsStop=true;engaged=true;pulseUntil=now+hapticPatterns[kind][0];send(kind)}
-  function touchdown(vertical,result,now){if(!enabled||!Number.isFinite(now)||now-lastTouch<950)return;
+  function touchdown(vertical,result,now){if(!enabled||!Number.isFinite(now)||now-lastTouch<2300)return;
    lastTouch=now;const kind=touchdownKind(vertical,result);next=0;previewUntil=0;landingUntil=now+hapticPatterns[kind][0]+100;
    // Touchdown supersedes the cloud pulse without a queued stop before playback.
    emit(kind,now);
   }
-  return {preview(now){if(!enabled||!Number.isFinite(now)||previewUntil>now)return;stop();previewUntil=now+650;emit('test',now)},update(i,p,now){if(!enabled||p.hidden||!Number.isFinite(now)){stop();return}
+  return {preview(now){if(!enabled||!Number.isFinite(now)||previewUntil>now)return;stop();previewUntil=now+hapticPatterns.test[0]+100;emit('test',now)},update(i,p,now){if(!enabled||p.hidden||!Number.isFinite(now)){stop();return}
    if(previewUntil){if(now<previewUntil)return;previewUntil=0;engaged=false}
    if(!p.active){stop();return}
    if(landingUntil){if(now<landingUntil)return;landingUntil=0;engaged=false}
