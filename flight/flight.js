@@ -730,7 +730,7 @@ function makePushbackTug(root){
  return {group,body,wheels,towbar,fork,beacon,last:null}
 }
 function makeAirport(root=scene,layout=null){
- const mapped=SkyAirportDetail.project(window.SKY_AIRPORT_DETAIL?.[airport?.[0]],N,layout);
+ const mapped=SkyAirportDetail.project(window.SKY_AIRPORT_DETAIL?.[airport?.[0]],N,layout)||SkyAirportLayout.project(SkyAirportLayout.get(airport),N,layout,SkyAirportDetail);
  mappedBounds=mapped?SkyAirportDetail.airsideBounds(mapped):null;
  const at=new T.Group();root.add(at);
  const primary=layout||{length:3400,width:52,le:'36',he:'18',surface:'ASP',lighted:true,leThreshold:0,heThreshold:0,actual:false,other:[]};
@@ -874,6 +874,9 @@ function makeAirport(root=scene,layout=null){
  if(mapped){buildMappedAirport(root,mapped,{footprint,apronMat,taxiMat,groundAt,primary,west,runways});makeAirport.weatherSurfaces.turf=turfMat;return}
  // Everything below is an illustrated terminal/apron/taxiway layout, not measured.
  const terminalRoot=decor;
+ // Unmapped airports are explicitly SIM. Vary illustrative apron/stand capacity
+ // by available runway scale without claiming a real airport gate count.
+ const standIndices=primary.length<1800?[4,5,6]:primary.length<2700?[3,4,5,6,7]:[0,1,2,3,4,5,6,7,8],apronHalf=standIndices.length<9?450:710,terminalHalf=standIndices.length<9?330:465;
  // Taxiway network, sweeping corner arcs, hold bars, apron gate stand lead-ins.
  surfacePlane(terminalRoot,177,.043,0,38,3200*rzScale,taxiMat,12);
  for(const x of [158.8,195.2])add(yellowPaint,x,0,.20,3180*rzScale,.094);
@@ -889,25 +892,25 @@ function makeAirport(root=scene,layout=null){
   for(const xx of [53.4,55.6])for(let k=0;k<8;k++)add(yellowPaint,xx,z+(k-3.5)*3.6,.55,2.2);
   for(const side of [-1,1])add(yellowPaint,113,z+side*16,.32,125,.1,Math.PI/2);
  }
- surfacePlane(terminalRoot,350,.038,20,330,1420,apronMat,8);
+ surfacePlane(terminalRoot,350,.038,20,330,apronHalf*2,apronMat,8);
  // Concrete stand seams, equipment lanes, stand markings and pedestrian lanes.
- for(let j=0;j<10;j++){
-  const z=-425+j*105;if(j>=9)break;add(yellowPaint,337,z,125,.58,.115);
+ for(const j of standIndices){
+  const z=-425+j*105;add(yellowPaint,337,z,125,.58,.115);
   for(let k=0;k<5;k++)add(yellowPaint,306+k*13,z-32,6,.27,.115);
   add(redPaint,350,z-46,174,.55,.12);
   add(whitePaint,439,z,1.0,8,.12);
   add(whitePaint,449,z,1.0,8,.12);
   for(let n=0;n<6;n++)add(whitePaint,444,z-3+n*1.2,6,.35,.12);
  }
- for(const x of [252,267,280])add(whitePaint,x,0,.35,1340,.115);
- for(const x of [289,307,329])for(let z=-646;z<=646;z+=20)add(yellowPaint,x,z,.22,8,.119);
- for(let j=0;j<9;j++){const z=-425+j*105;for(const x of [378,412])add(redPaint,x,z,.29,62,.123);for(let q=0;q<5;q++)add(whitePaint,405+q*1.1,z+18,.55,7,.126)}
+ for(const x of [252,267,280])add(whitePaint,x,0,.35,apronHalf*1.88,.115);
+ for(const x of [289,307,329])for(let z=-apronHalf+50;z<=apronHalf-50;z+=20)add(yellowPaint,x,z,.22,8,.119);
+ for(const j of standIndices){const z=-425+j*105;for(const x of [378,412])add(redPaint,x,z,.29,62,.123);for(let q=0;q<5;q++)add(whitePaint,405+q*1.1,z+18,.55,7,.126)}
 
- for(let z=-655;z<680;z+=24)add(whitePaint,259.5,z,.4,9,.118);
+ for(let z=-apronHalf+55;z<apronHalf-30;z+=24)add(whitePaint,259.5,z,.4,9,.118);
  // Procedural, readable apron stand identifiers and stop zones.
  const standTex=tex(256,128,(c,w,h)=>{c.fillStyle='#6c736f';c.fillRect(0,0,w,h);c.strokeStyle='#e8c54b';c.lineWidth=5;c.strokeRect(7,7,w-14,h-14);c.fillStyle='#e9e5d3';c.font='bold 35px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText('STOP',w/2,h/2)});
  const standMat=new T.MeshBasicMaterial({map:standTex,polygonOffset:true,polygonOffsetFactor:-2});
- for(let j=0;j<9;j++){const z=-425+j*105;plane(terminalRoot,320,.13,z+5,9,5,standMat).rotation.z=Math.PI/2;for(let i=0;i<6;i++)add(yellowPaint,390+i*5,z-20,.65,8,.125,.70);add(yellowPaint,364,z,12,.38,.125);add(yellowPaint,376,z,12,.38,.125)}
+ for(const j of standIndices){const z=-425+j*105;plane(terminalRoot,320,.13,z+5,9,5,standMat).rotation.z=Math.PI/2;for(let i=0;i<6;i++)add(yellowPaint,390+i*5,z-20,.65,8,.125,.70);add(yellowPaint,364,z,12,.38,.125);add(yellowPaint,376,z,12,.38,.125)}
  const geoPaint=new T.BoxGeometry(1,1,1);
  instanced(terminalRoot,geoPaint,paintWhite,whitePaint);instanced(terminalRoot,geoPaint,yellow,yellowPaint);instanced(terminalRoot,geoPaint,safetyRed,redPaint);
  // Elevated edge fixtures, blue taxiway and green center lamps, guard lights;
@@ -935,10 +938,10 @@ function makeAirport(root=scene,layout=null){
  // Terminal and concourse. Repeated structural modules, curtain glass, opaque floors,
  // layered roofs and covered passenger bridges. No external architectural reproduction.
  const frame=material(0xb6c4c6,.46,.3),wall=material(0xb8c6c9,.81),glass=material(0x2b5068,.25,.32),roof=material(0x405665,.6,.15),dark=material(0x38474f,.74),warmWall=material(0xbcae8b,.75);
- box(terminalRoot,520,2.1,0,121,4.2,930,hard);box(terminalRoot,520,13,0,113,22,900,wall);
- box(terminalRoot,520,25.1,0,142,2.2,919,roof);box(terminalRoot,520,26.8,0,131,1.2,908,frame);
+ box(terminalRoot,520,2.1,0,121,4.2,terminalHalf*2,hard);box(terminalRoot,520,13,0,113,22,terminalHalf*2-30,wall);
+ box(terminalRoot,520,25.1,0,142,2.2,terminalHalf*2-11,roof);box(terminalRoot,520,26.8,0,131,1.2,terminalHalf*2-22,frame);
  // Receding roof volumes create a stepped modern terminal profile rather than a flat cube.
- for(let z=-375;z<=375;z+=150){
+ for(let z=-terminalHalf+90;z<=terminalHalf-90;z+=150){
   box(terminalRoot,521,29,z,112,5,139,roof);box(terminalRoot,521,32.1,z,122,1.2,143,frame);
   box(terminalRoot,520,34,z,93,2.6,13,glass);
   // Rooftop service equipment, glass skylights and a staggered ventilation bank.
@@ -947,17 +950,17 @@ function makeAirport(root=scene,layout=null){
 
  }
  const glazing=[],mullions=[],floors=[],roofFraming=[];
- for(const xx of [462,578])for(let z=-444;z<=444;z+=6){
+ for(const xx of [462,578])for(let z=-terminalHalf+21;z<=terminalHalf-21;z+=6){
   for(const y of [9.1,18.2])glazing.push([xx,y,z,.50,7.45,5.7]);
   mullions.push([xx+(xx===462?-.32:.32),13.4,z,.48,18,.26]);
  }
- for(const xx of [461.5,578.5])for(const yy of [4.8,13.55,22.7])floors.push([xx,yy,0,.53,.44,893]);
- for(let z=-450;z<=450;z+=15)roofFraming.push([450,24.2,z,17,1.05,.55]);
+ for(const xx of [461.5,578.5])for(const yy of [4.8,13.55,22.7])floors.push([xx,yy,0,.53,.44,terminalHalf*2-37]);
+ for(let z=-terminalHalf+15;z<=terminalHalf-15;z+=15)roofFraming.push([450,24.2,z,17,1.05,.55]);
  instanced(terminalRoot,new T.BoxGeometry(1,1,1),glass,glazing);instanced(terminalRoot,new T.BoxGeometry(1,1,1),frame,mullions);
  instanced(terminalRoot,new T.BoxGeometry(1,1,1),frame,floors);instanced(terminalRoot,new T.BoxGeometry(1,1,1),frame,roofFraming);
  const terminalName=tex(512,96,(c,w,h)=>{c.fillStyle='#e2e8e7';c.fillRect(0,0,w,h);c.fillStyle='#174e65';c.font='bold 48px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText((airport?.[0]||'SKY')+' • TERMINAL',w/2,h/2)});
  const logo=mesh(terminalRoot,new T.PlaneGeometry(55,10),new T.MeshBasicMaterial({map:terminalName,side:T.DoubleSide}),448,28.4,0);logo.rotation.y=-Math.PI/2;
- for(const [i,z] of Array.from({length:9},(_,i)=>-425+i*105).entries()){
+ for(const i of standIndices){const z=-425+i*105;
   // Gate portico and boarding bridges with supported pivot, canopy, frames and accordion hood.
   box(terminalRoot,449,8.6,z,36,9.8,23,wall);box(terminalRoot,447,14.1,z,45,1.7,29,roof);
   box(terminalRoot,418,7.8,z,44,4.8,6.7,glass);box(terminalRoot,418,10.65,z,45,.86,7.9,frame);box(terminalRoot,418,5.1,z,45,.77,7.9,frame);
@@ -970,7 +973,7 @@ function makeAirport(root=scene,layout=null){
    box(bogie,0,.52,0,3,.55,2.2,hard);for(const d of [-1,1]){const wheel=cyl(bogie,d*1.15,.42,0,.42,.42,.35,dark,12);wheel.rotation.z=Math.PI/2}
    gateScene={movable,tunnel,head,hood,support,bogie,tug:makePushbackTug(root),taxiMat,offset:decorOffset,side:decorSide,length:primary.length};poseBridge(0);poseTug(null);
   }else{box(terminalRoot,388,6.8,z,12,4.6,8.1,wall);box(terminalRoot,381.4,6.8,z,2.0,3.9,6.3,dark)}
-  const gate=tex(128,64,(c,W,H)=>{c.fillStyle='#174e65';c.fillRect(0,0,W,H);c.font='bold 43px Arial';c.fillStyle='#f2ebe0';c.textAlign='center';c.textBaseline='middle';c.fillText('G'+(i+1),W/2,H/2)});
+  const gate=tex(128,64,(c,W,H)=>{c.fillStyle='#174e65';c.fillRect(0,0,W,H);c.font='bold 43px Arial';c.fillStyle='#f2ebe0';c.textAlign='center';c.textBaseline='middle';c.fillText('SIM '+(i+1),W/2,H/2)});
   const gp=mesh(terminalRoot,new T.PlaneGeometry(8,4),new T.MeshBasicMaterial({map:gate,side:T.DoubleSide}),424.1,14.7,z);gp.rotation.y=-Math.PI/2;
   // Static parked jet and ground equipment at every secondary gate.
   if(i%2===0||i===3){const variant=i===2?'B737-800':i===6?'A220':'A320';const p=buildAircraft(terminalRoot,.90,0xf0f1ef,variant);p.position.set(347,2.98,z);p.rotation.y=-Math.PI/2}
@@ -1030,7 +1033,10 @@ function buildMappedAirport(root,m,opts){
   for(let i=1;i<l.length;i++){const a=l[i-1],b=l[i],d=Math.hypot(b.x-a.x,b.z-a.z);if(d<28)continue;for(let v=18;v<d-7;v+=48)for(const k of [-1,1]){const x=mix(a.x,b.x,v/d)+k*(b.z-a.z)/d*16.7,z=mix(a.z,b.z,v/d)-k*(b.x-a.x)/d*16.7;if(!footprint(x,z,10)&&!m.apron.some(p=>SkyAirportDetail.contains({x,z},p)))lights.push([x,groundAt(x,z)+.54,z,.22,.24,.22])}}
  }
  edgeMat.side=T.DoubleSide;geo(sv,su,edgeMat);instanced(group,new T.SphereGeometry(1,6,5),new T.MeshBasicMaterial({color:0x387abf}),lights.slice(0,2000));
- strips(m.stand,.65,.43,mv,mu,false);taxiMat.side=lineMat.side=T.DoubleSide;geo(tv,tu,taxiMat);geo(mv,mu,lineMat);
+ strips(m.stand,.65,.43,mv,mu,false);
+ // All mapped parking positions are visible; node-only stops use a small ring rather
+ // than an invented aircraft lead-in. Apron data can be incomplete.
+ for(const s of m.stands||[]){const p=s.points.at(-1);if(!p||footprint(p.x,p.z,8))continue;strips(s.points,.55,.43,mv,mu,false);const n=12;for(let i=0;i<n;i++){const a=i*2*Math.PI/n,b=(i+1)*2*Math.PI/n;strips([{x:p.x+2.5*Math.cos(a),z:p.z+2.5*Math.sin(a)},{x:p.x+2.5*Math.cos(b),z:p.z+2.5*Math.sin(b)}],.30,.45,mv,mu,false)}}taxiMat.side=lineMat.side=T.DoubleSide;geo(tv,tu,taxiMat);geo(mv,mu,lineMat);
  const windowPanels=[],frames=[],bands=[],cornices=[];
  // Terminal footprints follow mapped outline; heights and facade art are estimated.
  for(const b of m.terminal){
@@ -1053,19 +1059,20 @@ function buildMappedAirport(root,m,opts){
  const fixedBridge=[];
  for(const l of m.bridges)for(let i=1;i<l.length;i++){const a=l[i-1],b=l[i],d=Math.hypot(a.x-b.x,a.z-b.z);if(d<2||d>100)continue;fixedBridge.push([(a.x+b.x)/2,groundAt(a.x,a.z)+6,(a.z+b.z)/2,4.2,3.9,d,Math.atan2(b.x-a.x,b.z-a.z)])}
  instanced(group,new T.BoxGeometry(1,1,1),glassMat,fixedBridge);
+ if(m.routes.length){
  const gateRoot=new T.Group(),theta=Math.PI/2-m.h;gateRoot.rotation.y=theta;const origin=SkyAirportDetail.toWorld(m,0,0);gateRoot.position.set(origin.x,0,origin.z);root.add(gateRoot);
- const anchor=SkyAirportDetail.toLocal(m,m.bridge.at(-1)),floor=terrainY(m.gate.x,m.gate.z);gateRoot.position.y=floor;
+ const anchor=m.bridge.length?SkyAirportDetail.toLocal(m,m.bridge.at(-1)):{x:396,z:100},floor=terrainY(m.gate.x,m.gate.z);gateRoot.position.y=floor;
  const frame=material(0xb8c2c1,.44,.25),dark=material(0x2d383b,.80);
- const movable=new T.Group();gateRoot.add(movable);movable.name='T3 SIM movable jetbridge';
+ const movable=new T.Group();gateRoot.add(movable);movable.name='SIM movable jetbridge';movable.visible=!m.remote;
  function section(width){const g=new T.Group();movable.add(g);box(g,0,0,0,1,3.2,width,glassMat);box(g,0,1.72,0,1,.25,width+.25,frame);box(g,0,-1.72,0,1,.25,width+.25,frame);
   for(const side of [-1,1]){box(g,0,-1.05,side*width*.51,1,.9,.12,frame);box(g,0,.95,side*width*.51,1,.12,.12,frame);for(let i=0;i<8;i++)box(g,-.46+i*.13,.1,side*width*.515,.012,2.3,.11,frame)}return g}
  const tunnel=section(3.8),head=section(3.3),hood=box(movable,0,0,0,3.2,3.1,.9,dark),support=box(movable,0,2,0,.7,1,1.4,frame),bogie=new T.Group();movable.add(bogie);
  box(bogie,0,.52,0,3,.55,2.2,dark);for(const d of [-1,1]){const wheel=cyl(bogie,d*1.15,.42,0,.42,.42,.35,dark,12);wheel.rotation.z=Math.PI/2}
  // A fixed boarding portal connects the mapped building to the articulated corridor.
- box(gateRoot,anchor.x,7.8,anchor.z,5,4.8,5.5,glassMat);box(gateRoot,anchor.x,10.4,anchor.z,6,1,6,frame);cyl(gateRoot,anchor.x,3.8,anchor.z,.85,1,7.5,frame);
+ if(!m.remote){box(gateRoot,anchor.x,7.8,anchor.z,5,4.8,5.5,glassMat);box(gateRoot,anchor.x,10.4,anchor.z,6,1,6,frame);cyl(gateRoot,anchor.x,3.8,anchor.z,.85,1,7.5,frame);}
  // A bounded playable stand pad covers missing pavement strips, not terminal walls.
- const pad=plane(gateRoot,291,.31,100,154,75,apronMat);const uv=pad.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*19,uv.getY(i)*9);uv.needsUpdate=true;
- const gateSign=tex(256,96,(c,w,h)=>{c.fillStyle='#174e65';c.fillRect(0,0,w,h);c.fillStyle='#f3efde';c.font='bold 43px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText('T3 • SIM',w/2,h/2)});
+ if(!m.generic){const pad=plane(gateRoot,291,.31,100,154,75,apronMat);const uv=pad.geometry.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)*19,uv.getY(i)*9);uv.needsUpdate=true;}
+ const gateSign=tex(256,96,(c,w,h)=>{c.fillStyle='#174e65';c.fillRect(0,0,w,h);c.fillStyle='#f3efde';c.font='bold 43px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(m.label||'T3 • SIM',w/2,h/2)});
  const sign=mesh(gateRoot,new T.PlaneGeometry(8,3),new T.MeshBasicMaterial({map:gateSign,side:T.DoubleSide}),anchor.x-3,11.5,anchor.z);sign.rotation.y=-Math.PI/2;
  // Painted stop box and stand guidance identify the playable parking position.
  plane(gateRoot,353,.45,100,10,1.1,lineMat);for(const z of [70,130])plane(gateRoot,335,.44,z,74,.35,lineMat);
@@ -1075,7 +1082,8 @@ function buildMappedAirport(root,m,opts){
  const bus=new T.Group();gateRoot.add(bus);bus.position.set(285,0,134);box(bus,0,1.55,0,9.6,2.3,3,wallMat);box(bus,-.2,2.25,0,8,1.1,3.06,glassMat);box(bus,0,2.78,0,9.7,.18,3.1,frame);
  for(const x of [-3.3,3.3])for(const z of [-1.55,1.55]){const w=cyl(bus,x,.58,z,.56,.56,.36,dark,12);w.rotation.x=Math.PI/2}
 
- gateScene={mapped:m,offset:0,side:1,length:primary.length,label:'T3 SIM',anchor:{x:anchor.x,y:7.8,z:anchor.z},movable,tunnel,head,hood,support,bogie,tug:makePushbackTug(root),taxiMat};poseBridge(0);poseTug(null);
+ gateScene={mapped:m,offset:0,side:1,length:primary.length,label:m.label||'T3 SIM',remote:!!m.remote,anchor:{x:anchor.x,y:7.8,z:anchor.z},movable,tunnel,head,hood,support,bogie,tug:makePushbackTug(root),taxiMat};poseBridge(0);poseTug(null);
+ }
  // Keep neighborhood geometry off mapped airside surfaces. Real coordinates are decorative.
  const environment=buildMappedEnvironment(root,m,{footprint,groundAt,apronMat,taxiMat});
  const polygons=[...m.apron,...m.terminal.map(b=>b.points),...environment.buildings.map(b=>b.points),...m.environment.parking,...m.environment.water],bounds=polygons.map(p=>({p,x0:Math.min(...p.map(q=>q.x)),x1:Math.max(...p.map(q=>q.x)),z0:Math.min(...p.map(q=>q.z)),z1:Math.max(...p.map(q=>q.z))}));
@@ -1795,7 +1803,7 @@ function localDownImage(){
 function rebuildAirport(ap,refresh=false){
  ap=ap||R.byCode.get('CGK');if(!ap)return;freeSector=false;
  const field=E?.airport(ap[0])||null;
- if(airportRoot&&airport&&airport[0]===ap[0]&&!refresh&&terrainField?.source===field?.source){airportRoot.visible=true;return}
+ if(airportRoot&&airport&&airport[0]===ap[0]&&!refresh&&terrainField?.source===field?.source&&(!SkyAirportLayout.get(ap)||airportRoot.userData.airportDetail)){airportRoot.visible=true;return}
  const epoch=++airportEpoch;resetDownScene();gateScene=null;taxiRibbon=null;discardRoot(airportRoot);airport=ap;layout=AF.get(ap);Object.assign(W,layout);
  terrainField=field;airportDatum=field?Math.max(0,field.sample(layout.centerLat,layout.centerLon)):0;
  seed=[...ap[0]].reduce((n,c)=>n*31+c.charCodeAt(0),7261)>>>0;
@@ -1804,6 +1812,13 @@ function rebuildAirport(ap,refresh=false){
  if(wxData&&wxLoc)applyWeather(wxData,wxLoc,wxStatus);
  const span=layout.other.some(r=>Math.hypot(r.x,r.z)+r.length/2>5500)?.24:.12;
  N.imageAt(layout.centerLat,layout.centerLon,span).then(im=>{if(im&&epoch===airportEpoch&&airportRoot){satelliteGround(im,airportRoot,layout)}});
+ // Actual OSM airport geometry on demand, cached for the session. A failed or late
+ // response retains the current marked SIM layout; never reset an active taxi/landing.
+ if(!refresh&&!window.SKY_AIRPORT_DETAIL?.[ap[0]]&&!SkyAirportLayout.get(ap))SkyAirportLayout.load(ap).then(raw=>{
+  if(!raw||airport?.[0]!==ap[0]||airportRoot?.userData.airportDetail||freeSector||routeSession?.phase==='cruise'||groundArrival)return;
+  const safe=!started||!state||state.ground&&Math.abs(state.x)<layout.width/2&&state.v<1||!state.ground&&state.y>terrainY(state.x,state.z)+180;
+  if(safe)rebuildAirport(ap,true);
+ });
  // One regional historical image adds forest, fields and coast color to distant hills.
  N.imageAt(layout.centerLat,layout.centerLon,.48).then(im=>{if(im&&epoch===airportEpoch&&airportRoot)satelliteGround(im,airportRoot,layout,true)});
  // Apply a downloaded field only when no unsafe height change to the player's aircraft
@@ -1930,8 +1945,8 @@ function simGroundArrival(dt,s){
  Object.assign(s,{x:p.x,z:p.z,y:terrainY(p.x,p.z)+3.31,v:p.v,vs:0,p:0,r:0,gear:true,flaps:0,spoiler:0,ap:false,ground:true,thr:SkyPanels.setCommon(panelState,a.phase==='taxi'?clamp(.06+p.v*.012,.06,.17):0),brake:p.v<.01});
  if(freeGeo)freeGeo=N.geo(layout,s.x,s.z);poseBridge(a.bridge);poseTug(a,s);
  if(a.phase!==prior){
-  if(a.phase==='docking'){s.brake=true;for(let i=0;i<panelState.n;i++)SkyPanels.setEngine(panelState,i,false);if(view===0||(gateScene.mapped&&view===1)){view=1;Object.assign(cameraViews[1],{yaw:rad(75),pitch:rad(18),zoom:.58});updateCameraUI();$('view').textContent='Kamera: Belakang';$('cockpit').style.display='none';$('crosshair').style.display='none'}say('Parkir '+(gateScene.label||'G6')+' • mesin mati • garbarata merapat.',12)}
-  if(a.phase==='parked'){s.done=true;if(routeSession){routeSession.phase='complete';routeSession.score=s.score;R.setFlight(routeSession)}say((gateScene.label||'G6')+' • Garbarata terhubung ke terminal. Selamat datang!',999)}
+  if(a.phase==='docking'){s.brake=true;for(let i=0;i<panelState.n;i++)SkyPanels.setEngine(panelState,i,false);if(view===0||(gateScene.mapped&&view===1)){view=1;Object.assign(cameraViews[1],{yaw:rad(75),pitch:rad(18),zoom:.58});updateCameraUI();$('view').textContent='Kamera: Belakang';$('cockpit').style.display='none';$('crosshair').style.display='none'}say('Parkir '+(gateScene.label||'G6')+(gateScene.remote?' • mesin mati • parkir apron.':' • mesin mati • garbarata merapat.'),12)}
+  if(a.phase==='parked'){s.done=true;if(routeSession){routeSession.phase='complete';routeSession.score=s.score;R.setFlight(routeSession)}say((gateScene.label||'G6')+(gateScene.remote?' • Parkir apron selesai. Selamat datang!':' • Garbarata terhubung ke terminal. Selamat datang!'),999)}
   if(a.phase==='tug-approach')say('Traktor pushback mendekati pesawat.',12);
   if(a.phase==='couple')say('Traktor menyambung towbar ke roda depan.',4);
   if(a.phase==='pushback')say('Pushback • traktor mendorong dan membelokkan pesawat.',8);
@@ -2741,7 +2756,7 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU();syncThrust();SkyPanelUI.u
  SkyAudio.update({alertPlay:lastAlert?.play,active:started&&!paused&&(!s.done||s.ground&&s.stage===2||!!incidentAt&&t-incidentAt<1200),thr:SkyPanels.effective(panelState),v:speedIAS(s),ground:s.ground,gear:s.gear,flaps:s.flaps,brake:s.brake,landing:s.lastLanding,done:s.done,automatic:!!s.ap||routeSession?.phase==='cruise',view,engines:jet.userData.engineCount,turboprop:jet.userData.turboprop,wind:skyArt.flightWind?.speed||0,cloud:skyArt.airInside||0,precip:(wxData?.precip||0)*skyArt.rainFactor,rain:skyArt.rainFactor>.01&&(wxData?.kind==='rain'||wxData?.kind==='storm'),storm:skyArt.rainFactor>.01&&wxData?.kind==='storm'});
  SkySystems.update(radioSnapshot(s));
  $('metric-speed').textContent=speed;$('metric-alt').textContent=alt.toLocaleString('id-ID');$('metric-hdg').textContent=hdg+'°';$('metric-vs').textContent=Math.round(s.vs*197).toLocaleString('id-ID');
- const inCloud=skyArt.airInside>.18;const status=$('flight-status');status.textContent=groundArrival?({ready:'LANDING ✓ · TAXI SIAP',taxi:'TAXI '+(gateScene?.label||'G6'),docking:'GARBARATA MERAPAT',parked:(gateScene?.label||'G6')+' · TERHUBUNG',retract:'GARBARATA MUNDUR','tug-approach':'TRAKTOR MENDEKAT',couple:'TOWBAR TERHUBUNG',pushback:'PUSHBACK','tug-away':'TRAKTOR MENYINGKIR',released:'GATE CLEAR'}[groundArrival.phase]):incident.result&&incident.result.kind!=='recovered'?'INSIDEN SIM':incident.cb?'TURBULENSI CB · SIM':incident.fault?'GANGGUAN '+SkyIncidents.labels[incident.fault].split(' ').slice(1).join(' ').toUpperCase()+' · SIM':inCloud?'DALAM AWAN · SIM':s.ground?'DI DARAT':s.y>SIM_CEILING-125?'JELAJAH TINGGI · SIM':'MENGUDARA';status.classList.toggle('cloud',inCloud);
+ const inCloud=skyArt.airInside>.18;const status=$('flight-status');status.textContent=groundArrival?({ready:'LANDING ✓ · TAXI SIAP',taxi:'TAXI '+(gateScene?.label||'G6'),docking:gateScene?.remote?'PARKIR APRON':'GARBARATA MERAPAT',parked:(gateScene?.label||'G6')+(gateScene?.remote?' · PARKIR':' · TERHUBUNG'),retract:'GARBARATA MUNDUR','tug-approach':'TRAKTOR MENDEKAT',couple:'TOWBAR TERHUBUNG',pushback:'PUSHBACK','tug-away':'TRAKTOR MENYINGKIR',released:'GATE CLEAR'}[groundArrival.phase]):incident.result&&incident.result.kind!=='recovered'?'INSIDEN SIM':incident.cb?'TURBULENSI CB · SIM':incident.fault?'GANGGUAN '+SkyIncidents.labels[incident.fault].split(' ').slice(1).join(' ').toUpperCase()+' · SIM':inCloud?'DALAM AWAN · SIM':s.ground?'DI DARAT':s.y>SIM_CEILING-125?'JELAJAH TINGGI · SIM':'MENGUDARA';status.classList.toggle('cloud',inCloud);
  $('reset').textContent=groundArrival?({ready:'TAXI KE GATE',parked:'LEPAS GARBARATA',released:'LANJUT BEBAS'}[groundArrival.phase]||(paused?'LANJUT TAXI':'JEDA TAXI')):s.done&&s.stage===2?'LANJUT BEBAS':'ULANG';
  $('message').dataset.passive=String(started&&!paused&&showMsg<=0);$('message').textContent=paused&&started?'Penerbangan dijeda.':showMsg>0?msg:(routeSession?(routeSession.phase==='cruise'?'Jelajah bumi • citra satelit / DEM':((routeSession.phase==='departure'?routeSession.from:routeSession.to)[0]+' • '+(routeSession.phase==='departure'?routeSession.from:routeSession.to)[1])):(groundArrival?(gateScene?.label||'G6')+' • '+(groundArrival.phase==='taxi'?'sisa '+(Math.max(0,groundArrival.path.length-groundArrival.distance)/1000).toFixed(2)+' km':'operasi terminal SIM'):(s.ground?('RWY '+W.le+'/'+W.he+' • '+airport[0]+(W.actual?'':' (latihan)')):('Terbang bebas • '+airport[0]))));$('power').textContent=Math.round(s.thr*100)+'%';$('throttle').value=Math.round(s.thr*100);syncThrust();
  const reliefSource=(freeSector||routeSession?.phase==='cruise')?(geoRelief?.source||'DEM offline kasar'):(terrainField?.source||'DEM tidak ada');
@@ -2749,7 +2764,7 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU();syncThrust();SkyPanelUI.u
  if(wxData)data.push((WX.mode==='live'?(WX.status==='offline'?'SIMULASI':WX.status==='loading'||WX.status==='cached'?'TERAKHIR':wxData.source==='METAR'?'METAR':'MODEL'):'MANUAL')+' · '+Math.round(skyArt.flightWind?.speed||0)+' kt dari '+Math.round(skyArt.flightWind?.from||0)+'° · VIS '+(wxData.vis/1000).toFixed(1)+' km');
  if(inCloud)data.push('VIS SIM '+(1.35/mix(skyArt.baseFog,Math.max(skyArt.baseFog,.0024),skyArt.airInside)/1000).toFixed(1)+' km');data.push(reliefSource);if(wxData&&skyArt.profile){const p=skyArt.profile;const ft=m=>Math.round(m*3.28084/100)*100+' ft';if(p.cb)data.push('CB SIM '+ft(p.cb.base)+'–'+ft(p.cb.top)+' • Ø ~'+(p.cb.diameter/1000).toFixed(1)+' km (EST)');if(p.rainTop!==null)data.push('BATAS HUJAN/SALJU SIM '+ft(p.rainTop)+' MSL (EST)')}
  const art=airportRoot?.userData.natural;if(!freeSector&&routeSession?.phase!=='cruise'&&art)data.push(art.detail||art.near||art.wide?'CITRA EOX 2024':'CITRA NASA / SIM');else{const p=navPosition();data.push(p&&(N.covers(cruiseAerial?.near,p.lat,p.lon,0)||N.covers(cruiseAerial?.wide,p.lat,p.lon,0))?'CITRA EOX 2024':'CITRA NASA / SIM')}
- if(!freeSector&&routeSession?.phase!=='cruise'&&airportRoot?.userData.landscape)data.push(airportRoot.userData.landscape.source);if(!freeSector&&airportRoot?.userData.airportDetail)data.push('© OpenStreetMap contributors • visual terminal SIM');
+ if(!freeSector&&routeSession?.phase!=='cruise'&&airportRoot?.userData.landscape)data.push(airportRoot.userData.landscape.source);if(!freeSector&&airportRoot?.userData.airportDetail){const m=airportRoot.userData.airportDetail;data.push('© OpenStreetMap contributors • '+(m.generic?(m.stands.length+' stand terpetakan · '+m.gates.length+' gate terpetakan'):(m.stands.length+' stand terpetakan · terminal CGK SIM')))}else if(!freeSector)data.push('Terminal/apron ilustrasi SIM');
  if(cityNight(weatherSun)>.05){const p=navPosition(),j=selectNightRegion(p);data.push('LAMPU MALAM • NASA Black Marble 2016 '+(cityDetail&&nightContains(cityDetail,p)?'DETAIL GIBS':j>=0?'OFFLINE '+nightRegions[j][4]:'PETA GLOBAL')+' • visual SIM');if(j>=0&&nightRegions[j][5])data.push('JALAN UTAMA © OpenStreetMap contributors • lampu EST');}
  if(incident.log.length)data.push('INSIDEN SIM: '+incident.log.slice(-3).map(e=>e.text).join(' · '));$('flight-detail').textContent=data.join('\n');
 }
