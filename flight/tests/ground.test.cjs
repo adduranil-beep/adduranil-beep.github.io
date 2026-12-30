@@ -42,7 +42,7 @@ test('bridge adapts to the modeled left door and remains retracted for approachi
 });
 test('safe landing attaches arrival without bypassing unsafe landing or runway excursion logic',()=>{
  const src=fs.readFileSync(require.resolve('../flight.js'),'utf8'),html=fs.readFileSync(require.resolve('../index.html'),'utf8');
- assert.match(src,/if\(gentle\).*s.stage=2/);assert.match(src,/else \{stopIncident\(result,s\);return\}/);
+ assert.match(src,/if\(gentle\).*s.stage=2/);assert.match(src,/else \{stopIncident\(result,s\);cbHaptics\?\.touchdown\(s.lastLanding,result,performance.now\(\)\);return\}/);
  assert.ok(src.indexOf('SkyIncidents.excursion')<src.indexOf('s.stage===2&&s.ground&&s.v<2&&!readyArrival'));
  assert.match(src,/gateScene\?\.movable/);assert.match(src,/if\(i===5\)/);
  assert.match(src,/if\(startGroundArrival\(\)\|\|continueSuccessfulLanding\(\)\)/);

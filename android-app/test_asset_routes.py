@@ -52,6 +52,9 @@ cases.extend((u,"null") for u in [
     "data:image/webp;base64,AAAA"])
 radio=java[java.index("    static String radioText(Uri uri)"):java.index("    private WebResourceResponse radioSpeechRequest")]
 from urllib.parse import quote, quote_plus
+haptic_method=java[java.index("    static String cbHapticKind(Uri uri)"):java.index("    private synchronized void cancelCbHaptic")]
+haptic_url=host+"/flight/cb-haptic?"
+haptic_cases=[(haptic_url+"kind="+k,k) for k in ("light","medium","strong","touch-soft","touch-firm","touch-hard","stop")]+[(u,"null") for u in [haptic_url+"kind=bad",haptic_url+"kind=strong&repeat=1",haptic_url+"kind=light&kind=strong",haptic_url+"kind=stop#x","https://other.example/flight/cb-haptic?kind=strong"]]
 layout_method=java[java.index("    static String airportLayoutUrl(Uri uri)"):java.index("    private long lastAirportLayoutRequest")]
 layout_url=host+"/flight/airport-layout?"
 query='[out:json][timeout:22];(way["aeroway"~"^(apron|terminal|taxiway|taxilane|parking_position|jet_bridge)$"](around:7000,-8.74800,115.16700);node["aeroway"~"^(parking_position|gate)$"](around:7000,-8.74800,115.16700););out tags geom;'
@@ -96,11 +99,11 @@ public class RouteHarness {
   List<String> getQueryParameters(String key){return query().getOrDefault(key,Collections.emptyList());}
   String getQueryParameter(String key){List<String> a=getQueryParameters(key);return a.isEmpty()?null:a.get(0);}
  }
-"""+methods+radio+layout_method+"""
+"""+methods+radio+layout_method+haptic_method+"""
  public static void main(String[] args) throws Exception {
   BufferedReader input=new BufferedReader(new InputStreamReader(System.in)); String line; int n=0;
   while((line=input.readLine())!=null){
-   String[] row=line.split("\\t",3);String actual=String.valueOf(row[0].equals("layout")?airportLayoutUrl(new Uri(row[1])):row[0].equals("radio")?radioText(new Uri(row[1])):assetPath(new Uri(row[1])));
+   String[] row=line.split("\\t",3);String actual=String.valueOf(row[0].equals("haptic")?cbHapticKind(new Uri(row[1])):row[0].equals("layout")?airportLayoutUrl(new Uri(row[1])):row[0].equals("radio")?radioText(new Uri(row[1])):assetPath(new Uri(row[1])));
    if(!actual.equals(row[2]))throw new AssertionError(row[1]+" expected "+row[2]+" got "+actual);n++;
   }
   System.out.println(n+" actual Java asset and speech route checks passed");
@@ -114,5 +117,5 @@ with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["javac","-d",tmp,str(src)],check=True)
     else:
         subprocess.run(["java","-jar",os.environ["ECJ_JAR"],"-source","1.8","-target","1.8","-proc:none","-d",tmp,str(src)],check=True)
-    subprocess.run(["java","-cp",tmp,"RouteHarness"],input="".join(kind+"\t"+a+"\t"+b+"\n" for kind,rows in [("asset",cases),("radio",speech_cases),("layout",layout_cases)] for a,b in rows),text=True,check=True)
+    subprocess.run(["java","-cp",tmp,"RouteHarness"],input="".join(kind+"\t"+a+"\t"+b+"\n" for kind,rows in [("asset",cases),("radio",speech_cases),("layout",layout_cases),("haptic",haptic_cases)] for a,b in rows),text=True,check=True)
 print(f"{count} reference images byte-identical to source, all packaged files and scripts reachable")
