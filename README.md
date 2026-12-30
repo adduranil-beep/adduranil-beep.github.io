@@ -52,3 +52,5 @@ Skyways v4.38: getar CB/pendaratan lebih kuat dengan Tes Getar HP dan status jal
 Skyways v4.39: pemicu getar dari kontak awan badai aktual dan roda; pulsa berkelanjutan seperti tombol Tes Getar, dengan status kejadian.
 
 Skyways v4.40: HUD portrait satu susunan tanpa tumpang-tindih toolbar/status; getar CB 1,2–1,8 detik dan landing 1,4–2,2 detik.
+
+Skyways v4.41: HUD tidak lagi memicu seleksi teks, dan rute manual memuat bandara tujuan saat mendekat tanpa mereset posisi, ketinggian MSL atau kontrol.
