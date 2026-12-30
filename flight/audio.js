@@ -55,26 +55,32 @@
  }
  // Speak the generated controller reply. Android synthesizes with an installed offline
  // voice; browser fallback uses a local voice only. Never substitute a stale canned reply.
- async function speak(text,lang='en'){
-  if(!['id','en'].includes(lang))return false;
+ // Prefer a named male voice where its engine exposes that metadata. Android/browser
+ // do not universally expose gender; lower pitch provides a masculine-styled fallback.
+ function maleScore(v,lang){const label=(v.name||'')+' '+(v.voiceURI||'');return (/\b(male|man|pria|laki|daniel|david|alex|fred|mark|thomas|guy|james|george|andrew|bima|ardi|bagus)\b/i.test(label)?100:0)-(/\b(female|woman|wanita|perempuan)\b/i.test(label)?100:0)+(new RegExp(lang==='id'?'^(id|in)[-_]ID$':'^en[-_]US$','i').test(v.lang)?5:0)}
+ function voiceProfile(role){return role==='atc'?{pitch:.83,rate:.98}:role==='cabin'?{pitch:.88,rate:.94}:{pitch:.76,rate:.95}}
+ function speechText(text,lang){return text.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').replace(/→/g,lang==='id'?' ke ':' to ').replace(/°/g,lang==='id'?' derajat ':' degrees ').replace(/•/g,'. ').replace(/[^A-Za-z0-9 .,:;'/!?%()-]/g,' ').replace(/\s+/g,' ').trim().slice(0,420)}
+ async function speak(text,lang='en',role='atc'){
+  if(!['id','en'].includes(lang)||!['pilot','atc','cabin'].includes(role)||typeof text!=='string')return false;
+  text=speechText(text,lang);const profile=voiceProfile(role);
   if(typeof text!=='string'||!text.trim()||text.length>420||!ctx||!active||!opts||volume===0||document.hidden)return false;
   stopVoice();const token=voiceEpoch;speechActive=true;
   const valid=()=>token===voiceEpoch&&active&&opts&&volume>0&&!document.hidden;
   if(location.hostname==='appassets.androidplatform.net'){
    try{
-    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),14500);let res;try{res=await fetch('/flight/radio-speech?lang='+lang+'&text='+encodeURIComponent(text),{cache:'no-store',signal:ctrl.signal})}finally{clearTimeout(timer)}
+    const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),14500);let res;try{res=await fetch('/flight/radio-speech?lang='+lang+'&role='+role+'&text='+encodeURIComponent(text),{cache:'no-store',signal:ctrl.signal})}finally{clearTimeout(timer)}
     if(!res.ok||!String(res.headers.get('content-type')).includes('audio/wav'))throw Error('voice unavailable');
     const bytes=await res.arrayBuffer();if(bytes.byteLength>2200000)throw Error('voice size');
     const buffer=await ctx.decodeAudioData(bytes);if(!valid())return false;
-    return await new Promise(resolve=>{const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=buffer;gain.gain.value=1.6;src.connect(gain).connect(master);voiceSource=src;voiceGain=gain;voiceResolve=resolve;
+    return await new Promise(resolve=>{const src=ctx.createBufferSource(),gain=ctx.createGain();src.buffer=buffer;gain.gain.value=1.6;if(role==='cabin')src.connect(gain);else{const filter=ctx.createBiquadFilter();filter.type='bandpass';filter.frequency.value=1650;filter.Q.value=.48;src.connect(filter).connect(gain)}gain.connect(master);voiceSource=src;voiceGain=gain;voiceResolve=resolve;
      src.onended=()=>{if(token!==voiceEpoch)return;src.disconnect();gain.disconnect();voiceSource=voiceGain=voiceResolve=null;speechActive=false;resolve(true)};src.start()});
    }catch{if(token===voiceEpoch)speechActive=false;return false}
   }
   try{
-   const synth=window.speechSynthesis,C=window.SpeechSynthesisUtterance,voice=synth?.getVoices().find(v=>v.localService&&new RegExp(lang==='id'?'^(id|in)(?:[-_]|$)':'^en(?:[-_]|$)','i').test(v.lang));
+   const synth=window.speechSynthesis,C=window.SpeechSynthesisUtterance,voice=synth?.getVoices().filter(v=>v.localService&&new RegExp(lang==='id'?'^(id|in)(?:[-_]|$)':'^en(?:[-_]|$)','i').test(v.lang)).sort((a,b)=>maleScore(b,lang)-maleScore(a,lang))[0];
    if(!voice||!C||!valid()){if(token===voiceEpoch)speechActive=false;return false}
    return await new Promise(resolve=>{
-    const q=new C(text);q.voice=voice;q.lang=voice.lang;q.rate=.95;q.volume=volume;speech=q;voiceResolve=resolve;
+    const q=new C(text);q.voice=voice;q.lang=voice.lang;q.rate=profile.rate;q.pitch=profile.pitch;q.volume=volume;speech=q;voiceResolve=resolve;
     const done=ok=>{if(token!==voiceEpoch)return;clearTimeout(speechTimer);speech=null;speechActive=false;voiceResolve=null;resolve(ok)};
     q.onend=()=>done(true);q.onerror=()=>done(false);speechTimer=setTimeout(()=>{try{synth.cancel()}catch{}done(false)},28000);synth.speak(q)
    });
@@ -124,5 +130,5 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)silence()});
   window.addEventListener('pagehide',silence);paint();
  }
- window.SkyAudio={init,gesture,cabinChime,incident:()=>pulse('impact',.9),update,silence,voice,speak,stopVoice,reset:()=>{stopVoice();prev=null},mix,status:()=>({enabled:opts,alarms,volume,active,voice:!!voiceSource||speechActive,context:ctx?.state||'none',gains:ctx?Object.fromEntries(Object.entries(nodes).map(([k,n])=>[k,n.gain.gain.value])):{},master:master?.gain.value||0})};
+ window.SkyAudio={voiceProfile,maleScore,speechText,init,gesture,cabinChime,incident:()=>pulse('impact',.9),update,silence,voice,speak,stopVoice,reset:()=>{stopVoice();prev=null},mix,status:()=>({enabled:opts,alarms,volume,active,voice:!!voiceSource||speechActive,context:ctx?.state||'none',gains:ctx?Object.fromEntries(Object.entries(nodes).map(([k,n])=>[k,n.gain.gain.value])):{},master:master?.gain.value||0})};
 })();

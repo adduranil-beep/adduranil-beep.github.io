@@ -43,3 +43,4 @@ Skyways v4.32: ATC SIM respons situasional cuaca, posisi dan radar, TTS lokal di
 Skyways v4.33: profil kecepatan 17 model, IAS EST/TAS/GS/Mach, jelajah sesuai referensi publik, akselerasi dan konfigurasi game per tipe.
 
 Skyways v4.34: dialog pilot dan ATC SIM dinamis mengikuti rute, posisi, fase, progres, cuaca dan radar; laporan otomatis sepanjang perjalanan.
+Skyways v4.35: radio SIM lebih jarang (jeda rutin 30 detik, laporan posisi tiap 5 menit), dialog ringkas, pilihan ATC EN/ID dan profil suara rendah berbeda untuk pilot, ATC, dan kabin.

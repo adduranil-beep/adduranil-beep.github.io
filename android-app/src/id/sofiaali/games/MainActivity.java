@@ -62,6 +62,14 @@ public final class MainActivity extends Activity {
     private volatile Voice radioEnglish,radioIndonesian;
     private final AtomicBoolean radioBusy=new AtomicBoolean(false);
     private int radioGeneration;
+    // Voice gender is not standardized by Android TTS. Prefer explicit male names
+    // when exposed, and use distinct lower-pitched speech profiles in either locale.
+    private static int voiceScore(Voice v,String country){
+        String name=v.getName().toLowerCase(Locale.ROOT);
+        int score=name.matches(".*\\b(male|man|pria|laki|daniel|david|alex|fred|mark|thomas|guy|james|george|andrew|bima|ardi|bagus)\\b.*")?100:0;
+        if(name.matches(".*\\b(female|woman|wanita|perempuan)\\b.*"))score-=100;
+        return score+(country.equals(v.getLocale().getCountry())?5:0);
+    }
     private void initRadio(){
         final int generation=++radioGeneration;
         radioReady=false;
@@ -74,8 +82,8 @@ public final class MainActivity extends Activity {
                     if(engine.getVoices()!=null)for(Voice v:engine.getVoices()){
                         if(v.isNetworkConnectionRequired()||v.getFeatures()!=null&&v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED))continue;
                         String language=v.getLocale().getLanguage();
-                        if("en".equals(language)&&(en==null||"US".equals(v.getLocale().getCountry())&&!"US".equals(en.getLocale().getCountry())))en=v;
-                        if(("id".equals(language)||"in".equals(language))&&(in==null||"ID".equals(v.getLocale().getCountry())&&!"ID".equals(in.getLocale().getCountry())))in=v;
+                        if("en".equals(language)&&(en==null||voiceScore(v,"US")>voiceScore(en,"US")))en=v;
+                        if(("id".equals(language)||"in".equals(language))&&(in==null||voiceScore(v,"ID")>voiceScore(in,"ID")))in=v;
                     }
                     if(en!=null||in!=null){radioEnglish=en;radioIndonesian=in;engine.setSpeechRate(.95f);radioReady=true;}
                 }catch(RuntimeException ignored){}
@@ -92,8 +100,10 @@ public final class MainActivity extends Activity {
         if(!local(uri)||uri.getFragment()!=null||!"/flight/radio-speech".equals(uri.getPath()))return null;
         try{
             int count=uri.getQueryParameterNames().size();
-            if(uri.getQueryParameters("text").size()!=1||count<1||count>2)return null;
-            if(count==2&&(uri.getQueryParameters("lang").size()!=1||!("id".equals(uri.getQueryParameter("lang"))||"en".equals(uri.getQueryParameter("lang")))))return null;
+            if(uri.getQueryParameters("text").size()!=1||count<1||count>3)return null;
+            for(String key:uri.getQueryParameterNames())if(!"text".equals(key)&&!"lang".equals(key)&&!"role".equals(key))return null;
+            if(uri.getQueryParameterNames().contains("lang")&&(uri.getQueryParameters("lang").size()!=1||!("id".equals(uri.getQueryParameter("lang"))||"en".equals(uri.getQueryParameter("lang")))))return null;
+            if(uri.getQueryParameterNames().contains("role")&&(uri.getQueryParameters("role").size()!=1||!("pilot".equals(uri.getQueryParameter("role"))||"atc".equals(uri.getQueryParameter("role"))||"cabin".equals(uri.getQueryParameter("role")))))return null;
             String t=uri.getQueryParameter("text");
             return t!=null&&t.length()>0&&t.length()<=420&&t.matches("[A-Za-z0-9 .,:;'/!?%()-]+")?t:null;
         }catch(RuntimeException e){return null;}
@@ -106,6 +116,9 @@ public final class MainActivity extends Activity {
         try{
             Voice voice="id".equals(req.getUrl().getQueryParameter("lang"))?radioIndonesian:radioEnglish;
             if(voice==null||engine.setVoice(voice)!=TextToSpeech.SUCCESS)return failure(503,"Voice unavailable");
+            String role=req.getUrl().getQueryParameter("role");
+            engine.setPitch("pilot".equals(role)?.76f:"cabin".equals(role)?.88f:.83f);
+            engine.setSpeechRate("pilot".equals(role)?.95f:"cabin".equals(role)?.94f:.98f);
             final String id=UUID.randomUUID().toString();
             final CountDownLatch done=new CountDownLatch(1);final AtomicBoolean ok=new AtomicBoolean(false);
             engine.setOnUtteranceProgressListener(new UtteranceProgressListener(){

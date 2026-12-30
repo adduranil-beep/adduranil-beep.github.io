@@ -11,3 +11,8 @@ test('mixer remains finite under extremes and missing data',()=>{for(const thr o
 test('audio graph is never constructed by loading the script',()=>assert.equal(context.window.SkyAudio.status().context,'none'));
 
 test('original turboprop mix has stronger blade-frequency tone and quieter jet noise',()=>{const j=mix({thr:.8,v:80,view:1}),p=mix({thr:.8,v:80,view:1,turboprop:true});assert(p.fan>j.fan&&p.jet<j.jet&&p.engineCut<j.engineCut)});
+
+test('male voice metadata preferred, local locale, distinct lower pitch speech profiles',()=>{
+ const a=context.window.SkyAudio;assert(a.maleScore({name:'Daniel Male',lang:'en-US'},'en')>a.maleScore({name:'Female',lang:'en-US'},'en'));assert(a.maleScore({name:'Bima',lang:'id-ID'},'id')>a.maleScore({name:'Unnamed',lang:'id-ID'},'id'));
+ assert(a.voiceProfile('pilot').pitch<a.voiceProfile('atc').pitch);assert(a.voiceProfile('cabin').pitch<1);assert.match(a.speechText('CGK → DPS • 240°','id'),/CGK ke DPS . 240 derajat/);
+});

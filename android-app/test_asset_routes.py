@@ -58,8 +58,9 @@ speech_cases=[
     (radio_url+"lang=id&text="+quote("Selamat datang di Denpasar."), "Selamat datang di Denpasar."),
     (radio_url+"lang=en&text="+quote("Welcome aboard."), "Welcome aboard."),
 ]
+speech_cases.extend((radio_url+"lang="+lang+"&role="+role+"&text=Skyways", "Skyways") for lang in ("id","en") for role in ("pilot","atc","cabin"))
 speech_cases.extend((u,"null") for u in [
-    radio_url+"lang=fr&text=Hello",radio_url+"lang=id&lang=en&text=Hello",
+    radio_url+"lang=fr&text=Hello",radio_url+"lang=en&role=unknown&text=Hello",radio_url+"lang=id&role=pilot&role=atc&text=Hello",radio_url+"role=pilot&extra=one&text=Hello",radio_url+"lang=id&lang=en&text=Hello",
     radio_url+"lang=id&text=hello&text=bye",radio_url+"other=one&text=Hello",
     radio_url+"lang=en&text=",radio_url+"lang=en&text=Hi%0Aworld",
     radio_url+"lang=en&text="+"a"*421,radio_url+"lang=en&text=Hello#fragment",
