@@ -277,3 +277,6 @@ Toolbar dan status/Detail/Radar disusun bertingkat secara alami pada portrait; p
 
 ### v4.41 — Tujuan manual dan pemilihan teks
 Rute yang dilepas ke manual mempertahankan tujuan. Saat pesawat masuk area 10 km runway tujuan, scenery dan NAV beralih ke layout tujuan (runway data bila tersedia, fallback SIM bila tidak), dengan transformasi koordinat, heading dan datum ketinggian. Tidak mengubah speed, gear, flap atau AP. Taxi/gate mengikuti bandara yang aktif. NAV saat jelajah menandai tujuan sebagai pratinjau; HUD memperlihatkan jarak tujuan, bukan deviasi lintasan. HUD non-editable tidak membuka menu Salin/Pilih semua saat long press; kolom nama dan pencarian tetap dapat diedit. Simulasi hiburan, bukan data navigasi nyata.
+
+### v4.42 — Lampu runway dari atas
+Panduan visual SIM mengikuti panjang, lebar, posisi dan rotasi semua runway. Core dan halo adaptif menampilkan tepi/tengah putih, threshold hijau, ujung merah, serta bar pendekatan putih; cuaca dan jarak mengatur intensitas. Dibuat sebelum cabang airport OSM agar bandara terpetakan juga memiliki glow, serta tetap tampil di kamera satelit. Runway dengan data lampu tidak tercatat memperoleh panduan SIM, bukan klaim instalasi/operasi lampu asli.

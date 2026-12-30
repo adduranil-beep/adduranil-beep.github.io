@@ -729,6 +729,66 @@ function makePushbackTug(root){
  const fork=box(group,0,.55,0,.68,.22,.40,metal);fork.visible=false;
  return {group,body,wheels,towbar,fork,beacon,last:null}
 }
+// A game-only visual runway guide. It follows every runway's actual stored
+// geometry (including secondary runway rotations); unlit/unknown runways get
+// the same explicitly SIM aid without claiming they have operating real lights.
+function runwayVisualLightPlan(runways){
+ const groups={edge:[],center:[],green:[],red:[],approach:[],warm:[]},summary=[];
+ const valid=runways.filter(r=>Number.isFinite(r.length)&&r.length>0&&Number.isFinite(r.width)&&r.width>0);
+ for(const r of valid){
+  const L=r.length,B=r.width,H=L/2,a=r.angle||0,C=Math.cos(a),S=Math.sin(a),ox=r.x||0,oz=r.z||0;
+  const add=(kind,x,z,approach=false)=>{
+   const wx=ox+C*x+S*z,wz=oz-S*x+C*z;
+   // Illustrative approach bars must not run across another modeled runway.
+   if(approach&&valid.some(q=>{if(q===r)return false;const dx=wx-(q.x||0),dz=wz-(q.z||0),c=Math.cos(q.angle||0),ss=Math.sin(q.angle||0);return Math.abs(c*dx-ss*dz)<q.width/2+12&&Math.abs(ss*dx+c*dz)<q.length/2+12}))return;
+   groups[kind].push({x:wx,z:wz,approach,runway:String(r.le)+'/'+String(r.he)});
+  };
+  const before=Object.values(groups).reduce((n,v)=>n+v.length,0),step=Math.max(20,Math.min(55,L/16));
+  // Parallel white edge rows and centerline remain legible from high altitude.
+  for(let z=-H+Math.min(8,H*.08);z<H;z+=step)for(const x of [-B/2-1.5,B/2+1.5])add('edge',x,z);
+  for(let z=-H+Math.min(30,L*.12);z<H-Math.min(30,L*.12);z+=Math.max(20,Math.min(45,L/18)))add('center',0,z);
+  for(const side of [-1,1]){
+   const displaced=clamp(side===1?(r.leThreshold||0):(r.heThreshold||0),0,L*.33);
+   const threshold=H-displaced-Math.min(3,L*.015),count=Math.max(6,Math.min(15,Math.round(B/3)));
+   for(let j=0;j<count;j++){const x=(j/(count-1)-.5)*B*.90;add('green',x,side*threshold);add('red',x,side*(H+4))}
+   const extent=Math.min(690,Math.max(240,L*.24)),rows=Math.max(5,Math.min(13,Math.floor(extent/48)));
+   for(let k=0;k<rows;k++){const z=side*(H+28+k*48);add('approach',0,z,true);if(k%2===0)for(const x of [-Math.min(5,B*.16),Math.min(5,B*.16)])add('approach',x,z,true);
+    if(k===3||k===rows-2)for(let j=-4;j<=4;j++)add('approach',j*Math.min(4,B*.09),z,true)}
+   for(let z=H-Math.min(210,L*.18);z<H-18;z+=65)for(const x of [-B*.35,B*.35])add('warm',x,side*z);
+  }
+  summary.push({id:String(r.le)+'/'+String(r.he),publishedLighted:!!r.lighted,points:Object.values(groups).reduce((n,v)=>n+v.length,0)-before});
+ }
+ return {groups,summary};
+}
+function buildRunwayGuidance(root,runways){
+ const plan=runwayVisualLightPlan(runways),group=new T.Group();group.name='Runway lights SIM';root.add(group);
+ const palette={edge:0xf8faff,center:0xfffdf3,green:0x29ff90,red:0xff3e3e,approach:0xffffff,warm:0xffd065};
+ const texture=tex(64,64,(c,w,h)=>{const q=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);q.addColorStop(0,'rgba(255,255,255,1)');q.addColorStop(.17,'rgba(255,255,255,1)');q.addColorStop(.38,'rgba(255,255,255,.62)');q.addColorStop(.70,'rgba(255,255,255,.16)');q.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=q;c.fillRect(0,0,w,h)});
+ const materials=[];
+ for(const [kind,points] of Object.entries(plan.groups)){
+  if(!points.length)continue;
+  const xyz=[];for(const p of points)xyz.push(p.x,(p.approach?Math.max(0,terrainY(p.x,p.z)):0)+.65,p.z);
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+  for(const halo of [true,false]){
+   const m=new T.PointsMaterial({map:texture,color:palette[kind],size:halo?8:4,sizeAttenuation:false,transparent:true,opacity:halo?.6:.95,depthTest:true,depthWrite:false,blending:halo?T.AdditiveBlending:T.NormalBlending,toneMapped:false,fog:false});
+   const o=new T.Points(geo,m);o.name=kind+(halo?' halo':' core');o.renderOrder=halo?6:7;group.add(o);materials.push({m,halo,kind});
+  }
+ }
+ root.userData.runwayLights={group,materials,summary:plan.summary};
+}
+function updateRunwayGuidance(){
+ const lights=airportRoot?.userData.runwayLights;if(!lights||!camera)return;
+ const range=Math.hypot(camera.position.x,camera.position.y,camera.position.z),night=clamp(1-weatherSun,0,1);
+ const vis=Math.max(120,Number(wxData?.vis)||20000),inside=photoMode()?0:clamp(skyArt.inside||0,0,1);
+ // Night/low-light visibility is deliberately strong; terrain still occludes
+ // the marks and dense cloud reduces them. Photo mode retains just the guide.
+ const visibility=clamp(vis/Math.max(1500,range*.6),.24,1)*(1-inside*.72);
+ const size=clamp(2.6+range/2600,2.6,5.2);
+ for(const {m,halo,kind} of lights.materials){
+  m.size=halo?size*2.1:size*(kind==='approach'?1.18:1);
+  m.opacity=halo?clamp((.26+.59*night)*visibility,.05,.86):clamp((.83+.17*night)*visibility,.15,1);
+ }
+}
 function makeAirport(root=scene,layout=null){
  const mapped=SkyAirportDetail.project(window.SKY_AIRPORT_DETAIL?.[airport?.[0]],N,layout)||SkyAirportLayout.project(SkyAirportLayout.get(airport),N,layout,SkyAirportDetail);
  mappedBounds=mapped?SkyAirportDetail.airsideBounds(mapped):null;
@@ -831,7 +891,6 @@ function makeAirport(root=scene,layout=null){
   const n=tex(256,128,(c,w,h)=>{c.clearRect(0,0,w,h);c.fillStyle='#eeeadd';c.font='bold '+(key.length>2?'85':'108')+'px Arial';c.textAlign='center';c.textBaseline='middle';c.fillText(key,w/2,h/2);c.globalCompositeOperation='destination-out';for(let i=0;i<430;i++){c.fillStyle='rgba(0,0,0,.26)';c.fillRect(rnd()*w,rnd()*h,1+rnd()*2,1+rnd()*3)}});
   const m=new T.MeshBasicMaterial({map:n,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});numberCache.set(key,m);return m;
  }
- const allRunwayGlows={edge:[],green:[],red:[],white:[],warm:[]};
  function drawRunway(r,index){
   const q=new T.Group();at.add(q);q.name='runway-'+String(r.le)+'-'+String(r.he);q.position.set(r.x,index*.004,r.z);q.rotation.y=r.angle;q.userData.runway=r;
   const L=r.length,B=r.width,H=L/2,paint=[],points={edge:[],green:[],red:[],white:[],warm:[]},bases=[];
@@ -868,9 +927,10 @@ function makeAirport(root=scene,layout=null){
   instanced(q,new T.BoxGeometry(1,1,1),hard,bases);
   instanced(q,new T.BoxGeometry(1,1,1),paintWhite,paint);
   const geo=new T.SphereGeometry(1,6,5);
-  for(const k of Object.keys(points)){instanced(q,geo,lampMaterials[k],points[k]);for(const p of points[k])allRunwayGlows[k].push(r.x+Math.cos(r.angle)*p[0]+Math.sin(r.angle)*p[2],p[1]+.08,r.z-Math.sin(r.angle)*p[0]+Math.cos(r.angle)*p[2])}
+  for(const k of Object.keys(points))instanced(q,geo,lampMaterials[k],points[k]);
  }
  runways.forEach(drawRunway);
+ buildRunwayGuidance(root,runways);
  if(mapped){buildMappedAirport(root,mapped,{footprint,apronMat,taxiMat,groundAt,primary,west,runways});makeAirport.weatherSurfaces.turf=turfMat;return}
  // Everything below is an illustrated terminal/apron/taxiway layout, not measured.
  const terminalRoot=decor;
@@ -1003,7 +1063,7 @@ function makeAirport(root=scene,layout=null){
  const glowTexture=tex(32,32,(c,w,h)=>{let q=c.createRadialGradient(16,16,0,16,16,16);q.addColorStop(0,'rgba(255,255,255,1)');q.addColorStop(.2,'rgba(255,255,255,.8)');q.addColorStop(.5,'rgba(255,255,255,.22)');q.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=q;c.fillRect(0,0,w,h)});
  const glows=[];function glowPoints(positions,c){let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));let m=new T.PointsMaterial({color:c,map:glowTexture,size:3.4,sizeAttenuation:false,transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false});let p=new T.Points(g,m);at.add(p);glows.push(m)}
  const gb=[];for(let z=-1580*rzScale;z<=1580*rzScale;z+=40){gb.push(decorOffset+decorSide*156,.25,decorSide*z,decorOffset+decorSide*198,.25,decorSide*z)}
- glowPoints(allRunwayGlows.edge,0xf1f6ff);glowPoints(allRunwayGlows.green,0x52f597);glowPoints(allRunwayGlows.red,0xff574e);glowPoints(allRunwayGlows.white,0xf8f2df);glowPoints(allRunwayGlows.warm,0xffdd8b);glowPoints(gb,0x5ea9f5);
+ glowPoints(gb,0x5ea9f5);
  makeAirport.weatherSurfaces.terminalGlass=glass;makeAirport.weatherSurfaces.glows=glows;
 }
 function buildMappedAirport(root,m,opts){
@@ -1789,7 +1849,7 @@ function localDownImage(){
  const clearView=isPhoto&&usable&&state&&!state.ground;
  const root=airportRoot;
  if(clearView&&!root.userData.photoHidden){
-  const saved=new Map();for(const o of root.children){if(o.name==='Natural terrain near'||o.name==='Natural terrain far'||o===water)continue;saved.set(o,o.visible);o.visible=false}
+  const saved=new Map();for(const o of root.children){if(o.name==='Natural terrain near'||o.name==='Natural terrain far'||o===water||o===root.userData.runwayLights?.group)continue;saved.set(o,o.visible);o.visible=false}
   root.userData.photoHidden=saved;
  }else if(clearView&&root.userData.photoHidden){for(const o of root.userData.photoHidden.keys())o.visible=false}
  else if(!clearView&&root.userData.photoHidden){
@@ -2797,7 +2857,7 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU();syncThrust();SkyPanelUI.u
  updateAircraftLights(t,s,front);updateAirframeVisual(s,t);
  jet.visible=view!==0&&(!photoMode()||s.ground);if(jetShadow){const ground=terrainY(s.x,s.z),height=Math.max(0,s.y-ground-3.31);jetShadow.visible=view!==0&&!freeSector&&(!routeSession||routeSession.phase!=='cruise')&&height<190;const d=sky.material.uniforms.sunDir.value,e=Math.max(.25,d.y),shift=Math.min(130,height/e);jetShadow.position.set(s.x-d.x*shift,ground+.50,s.z-d.z*shift);jetShadow.rotation.z=-s.h;jetShadow.scale.set(1+height*.0015,1+height*.002,1);jetShadow.material.opacity=clamp((.66-height*.0031)*(.25+.75*weatherSun)*(1-skyArt.coverage*.47),0,.70)}
  positionCamera(s,front,right);renderIncident(t,front,right);
- sky.position.copy(camera.position);updateLocalWeather(t);updateSky(t);updateFlightHaptics(s,t);water.material.uniforms.time.value=t*.001;if(airportRoot?.userData.natural){const u=airportRoot.userData.natural.uniforms;u.uTerrainTime.value=t*.001;u.uWorldReady.value=cruiseTex?.image?1:0;u.uIndoReady.value=indoTex?.image?1:0;}updateAirportLife(t);updateMappedEnvironment(t);
+ sky.position.copy(camera.position);updateLocalWeather(t);updateSky(t);updateFlightHaptics(s,t);updateRunwayGuidance();water.material.uniforms.time.value=t*.001;if(airportRoot?.userData.natural){const u=airportRoot.userData.natural.uniforms;u.uTerrainTime.value=t*.001;u.uWorldReady.value=cruiseTex?.image?1:0;u.uIndoReady.value=indoTex?.image?1:0;}updateAirportLife(t);updateMappedEnvironment(t);
  localDownImage();updateCruiseMap();updateCityMaps(t);refreshAlerts(t);renderer.render(scene,camera);weatherFX(t);paintCockpit();routeHud(t);updateTrail(t);N.tick(t);SkyRadar.tick(t,navState(false));const speed=Math.round(s.v*1.94384),alt=Math.max(0,Math.round((s.y-3.31)*3.28)),hdg=String(Math.round(deg(trueH(h)))%360).padStart(3,'0');
  SkyAudio.update({alertPlay:lastAlert?.play,active:started&&!paused&&(!s.done||s.ground&&s.stage===2||!!incidentAt&&t-incidentAt<1200),thr:SkyPanels.effective(panelState),v:speedIAS(s),ground:s.ground,gear:s.gear,flaps:s.flaps,brake:s.brake,landing:s.lastLanding,done:s.done,automatic:!!s.ap||routeSession?.phase==='cruise',view,engines:jet.userData.engineCount,turboprop:jet.userData.turboprop,wind:skyArt.flightWind?.speed||0,cloud:skyArt.airInside||0,precip:(wxData?.precip||0)*skyArt.rainFactor,rain:skyArt.rainFactor>.01&&(wxData?.kind==='rain'||wxData?.kind==='storm'),storm:skyArt.rainFactor>.01&&wxData?.kind==='storm'});
  SkySystems.update(radioSnapshot(s));
@@ -2810,7 +2870,7 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU();syncThrust();SkyPanelUI.u
  if(wxData)data.push((WX.mode==='live'?(WX.status==='offline'?'SIMULASI':WX.status==='loading'||WX.status==='cached'?'TERAKHIR':wxData.source==='METAR'?'METAR':'MODEL'):'MANUAL')+' · '+Math.round(skyArt.flightWind?.speed||0)+' kt dari '+Math.round(skyArt.flightWind?.from||0)+'° · VIS '+(wxData.vis/1000).toFixed(1)+' km');
  if(inCloud)data.push('VIS SIM '+(1.35/mix(skyArt.baseFog,Math.max(skyArt.baseFog,.0024),skyArt.airInside)/1000).toFixed(1)+' km');data.push(reliefSource);if(wxData&&skyArt.profile){const p=skyArt.profile;const ft=m=>Math.round(m*3.28084/100)*100+' ft';if(p.cb)data.push('CB SIM '+ft(p.cb.base)+'–'+ft(p.cb.top)+' • Ø ~'+(p.cb.diameter/1000).toFixed(1)+' km (EST)');if(p.rainTop!==null)data.push('BATAS HUJAN/SALJU SIM '+ft(p.rainTop)+' MSL (EST)')}
  const art=airportRoot?.userData.natural;if(!freeSector&&routeSession?.phase!=='cruise'&&art)data.push(art.detail||art.near||art.wide?'CITRA EOX 2024':'CITRA NASA / SIM');else{const p=navPosition();data.push(p&&(N.covers(cruiseAerial?.near,p.lat,p.lon,0)||N.covers(cruiseAerial?.wide,p.lat,p.lon,0))?'CITRA EOX 2024':'CITRA NASA / SIM')}
- if(!freeSector&&routeSession?.phase!=='cruise'&&airportRoot?.userData.landscape)data.push(airportRoot.userData.landscape.source);if(!freeSector&&airportRoot?.userData.airportDetail){const m=airportRoot.userData.airportDetail;data.push('© OpenStreetMap contributors • '+(m.generic?(m.stands.length+' stand terpetakan · '+m.gates.length+' gate terpetakan'):(m.stands.length+' stand terpetakan · terminal CGK SIM')))}else if(!freeSector)data.push('Terminal/apron ilustrasi SIM');
+ if(!freeSector&&routeSession?.phase!=='cruise'&&airportRoot?.userData.landscape)data.push(airportRoot.userData.landscape.source);if(!freeSector&&airportRoot?.userData.airportDetail){const m=airportRoot.userData.airportDetail;data.push('© OpenStreetMap contributors • '+(m.generic?(m.stands.length+' stand terpetakan · '+m.gates.length+' gate terpetakan'):(m.stands.length+' stand terpetakan · terminal CGK SIM')))}else if(!freeSector)data.push('Terminal/apron ilustrasi SIM');if(!freeSector&&routeSession?.phase!=='cruise'&&airportRoot?.userData.runwayLights)data.push('LAMPU RUNWAY SIM • '+airportRoot.userData.runwayLights.summary.length+' landasan • panduan visual, bukan status lampu aktual');
  if(cityNight(weatherSun)>.05){const p=navPosition(),j=selectNightRegion(p);data.push('LAMPU MALAM • NASA Black Marble 2016 '+(cityDetail&&nightContains(cityDetail,p)?'DETAIL GIBS':j>=0?'OFFLINE '+nightRegions[j][4]:'PETA GLOBAL')+' • visual SIM');if(j>=0&&nightRegions[j][5])data.push('JALAN UTAMA © OpenStreetMap contributors • lampu EST');}
  if(cbHaptics?.event){const k=cbHaptics.event.kind;data.push('GETAR '+(k==='test'?'TES':k.startsWith('touch-')?'LANDING':'AWAN BADAI')+' • '+($('cb-haptic-status')?.textContent||'permintaan')+' • SIM')}if(incident.log.length)data.push('INSIDEN SIM: '+incident.log.slice(-3).map(e=>e.text).join(' · '));$('flight-detail').textContent=data.join('\n');
 }
