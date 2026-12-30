@@ -54,24 +54,26 @@ const SkyIncidents=(()=>{
  }
  // Haptics depend on actual aircraft/cloud intersection, never on the selected scenario alone.
  // Three bounded non-looping bursts; cadence and intensity follow current density/shake.
- const hapticPatterns=Object.freeze({light:Object.freeze([65,55,40]),medium:Object.freeze([95,45,75,45,55]),strong:Object.freeze([125,35,105,35,80]),'touch-soft':Object.freeze([80]),'touch-firm':Object.freeze([125,45,75]),'touch-hard':Object.freeze([165,45,135])});
+ const hapticPatterns=Object.freeze({light:Object.freeze([150,65,85]),medium:Object.freeze([180,55,140]),strong:Object.freeze([230,45,170,45,80]),'touch-soft':Object.freeze([220]),'touch-firm':Object.freeze([250,65,150]),'touch-hard':Object.freeze([300,50,230]),test:Object.freeze([550])});
  function hapticPlan(i,p={}){
-  if(!p.active||p.hidden||p.done||p.ground||i.result||!i.cb||!Number.isFinite(p.density)||p.density<=.10)return null;
+  if(!p.active||p.hidden||p.done||p.ground||i.result||!Number.isFinite(p.density)||p.density<=.10||(!i.cb&&p.density<=.22))return null;
   const severity=clamp(Math.max(p.density,Number.isFinite(i.shake)?i.shake:0),0,1);
-  return severity>=.68?{kind:'strong',interval:540}:severity>=.36?{kind:'medium',interval:720}:{kind:'light',interval:1050};
+  return severity>=.68?{kind:'strong',interval:780}:severity>=.36?{kind:'medium',interval:900}:{kind:'light',interval:1050};
  }
  function touchdownKind(vertical,result){
   const v=Math.abs(Number.isFinite(vertical)?vertical:0);
   return result!=='safe'||v>=4?'touch-hard':v>=1.5?'touch-firm':'touch-soft';
  }
  function hapticController(send,enabled=true){
-  let engaged=false,next=0,landingUntil=0,lastTouch=-Infinity;
-  function stop(){if(engaged)send('stop');engaged=false;next=0;landingUntil=0}
+  let engaged=false,next=0,landingUntil=0,previewUntil=0,lastTouch=-Infinity;
+  function stop(){if(engaged)send('stop');engaged=false;next=0;landingUntil=0;previewUntil=0}
   function touchdown(vertical,result,now){if(!enabled||!Number.isFinite(now)||now-lastTouch<700)return;
    stop();lastTouch=now;const kind=touchdownKind(vertical,result);engaged=true;landingUntil=now+hapticPatterns[kind].reduce((a,b)=>a+b,0)+20;
    send(kind);
   }
-  return {update(i,p,now){if(!enabled||!p.active||p.hidden||!Number.isFinite(now)){stop();return}
+  return {preview(now){if(!enabled||!Number.isFinite(now)||previewUntil>now)return;stop();engaged=true;previewUntil=now+600;send('test')},update(i,p,now){if(!enabled||p.hidden||!Number.isFinite(now)){stop();return}
+   if(previewUntil){if(now<previewUntil)return;previewUntil=0;engaged=false}
+   if(!p.active){stop();return}
    // Contact feedback finishes once, even when the aircraft is now on the ground.
    if(landingUntil){if(now<landingUntil)return;landingUntil=0;engaged=false}
    const a=hapticPlan(i,p);if(!a){stop();return}
@@ -81,14 +83,30 @@ const SkyIncidents=(()=>{
  function deviceHaptics(){
   let on=true;try{on=localStorage.getItem('skyways-cb-haptics')!=='off'}catch{}
   const native=location.hostname==='appassets.androidplatform.net';let chain=Promise.resolve(),generation=0;
+  const status=document.getElementById('cb-haptic-status'),test=document.getElementById('cb-haptic-test');
+  function report(msg){if(status&&status.textContent!==msg)status.textContent=msg}
   const send=kind=>{if(native){
-   // Local WebView route only; serial order makes stop follow any in-flight burst.
    if(kind==='stop')generation++;const token=generation;
-   chain=chain.catch(()=>{}).then(()=>token===generation?fetch('/flight/cb-haptic?kind='+kind,{cache:'no-store'}):null).catch(()=>{});
-  }else{try{navigator.vibrate?.(kind==='stop'?0:hapticPatterns[kind].slice())}catch{}}};
+   chain=chain.catch(()=>{}).then(async()=>{
+    if(token!==generation)return;
+    const response=await fetch('/flight/cb-haptic?kind='+kind,{cache:'no-store'});
+    if(token!==generation||kind==='stop')return;
+    if(response.status===200){report('Android: perintah getar terkirim.');return}
+    if(response.status===204){report('APK lama: respons tidak mengonfirmasi motor getar.');return}
+    if(response.status!==429)report('Android: getar gagal ('+response.status+').');
+   }).catch(()=>{if(token===generation&&kind!=='stop')report('Jalur getar Android gagal.')});
+  }else{
+   try{
+    if(typeof navigator.vibrate!=='function'){if(kind!=='stop')report('Browser ini tidak mendukung getar. Gunakan APK.');return}
+    const ok=navigator.vibrate(kind==='stop'?0:hapticPatterns[kind].slice());
+    if(kind!=='stop')report(ok?'Browser: perintah getar dikirim.':'Browser menolak getar. Buka game langsung di Chrome atau APK.');
+   }catch{if(kind!=='stop')report('Browser tidak dapat mengirim getar.')}
+  }};
   const c=hapticController(send,on),b=document.getElementById('cb-haptic-toggle');
   function paint(){if(b){b.textContent='Getar CB / Landing '+(c.enabled?'ON':'OFF');b.setAttribute('aria-pressed',String(c.enabled))}}
   b?.addEventListener('click',()=>{c.setEnabled(!c.enabled);try{localStorage.setItem('skyways-cb-haptics',c.enabled?'on':'off')}catch{}paint()});
+  test?.addEventListener('click',()=>{if(!c.enabled){report('Aktifkan Getar CB / Landing dahulu.');return}report('Menguji motor getar…');c.preview(performance.now())});
+  report(native?'Android APK: tekan Tes Getar HP.':'Browser: tekan Tes Getar HP.');
   document.addEventListener('visibilitychange',()=>{if(document.hidden)c.stop()});window.addEventListener('pagehide',c.stop);paint();return c;
  }
  return{create,advance,contact,excursion,finish,labels,outcomes,visualPlan,touchdownKind,hapticPlan,hapticController,hapticPatterns,deviceHaptics};

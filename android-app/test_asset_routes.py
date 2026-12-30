@@ -41,8 +41,11 @@ with zipfile.ZipFile(apk) as z:
     # Check each flight script referenced by the exact packaged entry point.
     html=z.read("assets/web/flight/index.html").decode()
     import posixpath
+    from urllib.parse import urlsplit, urljoin
     for src in re.findall(r'<script src="([^"]+)"',html):
-        assert "assets/web/"+posixpath.normpath("flight/"+src) in names,src
+        path=posixpath.normpath("flight/"+urlsplit(src).path)
+        assert "assets/web/"+path in names,src
+        cases.append((urljoin(host+"/flight/",src),"web/"+path))
     assert count>=len(orig) and all("logo" in entry for entry in orig.values()), count
 cases.extend([(host+"/","web/index.html"),(host+"/flight/","web/flight/index.html"),(host+"/legenda/","web/legenda/index.html"),(host+"/mine/","web/mine/index.html")])
 cases.extend((u,"null") for u in [
@@ -52,9 +55,9 @@ cases.extend((u,"null") for u in [
     "data:image/webp;base64,AAAA"])
 radio=java[java.index("    static String radioText(Uri uri)"):java.index("    private WebResourceResponse radioSpeechRequest")]
 from urllib.parse import quote, quote_plus
-haptic_method=java[java.index("    static String cbHapticKind(Uri uri)"):java.index("    private synchronized void cancelCbHaptic")]
+haptic_method=java[java.index("    static String cbHapticKind(Uri uri)"):java.index("    private Vibrator gameVibrator")]
 haptic_url=host+"/flight/cb-haptic?"
-haptic_cases=[(haptic_url+"kind="+k,k) for k in ("light","medium","strong","touch-soft","touch-firm","touch-hard","stop")]+[(u,"null") for u in [haptic_url+"kind=bad",haptic_url+"kind=strong&repeat=1",haptic_url+"kind=light&kind=strong",haptic_url+"kind=stop#x","https://other.example/flight/cb-haptic?kind=strong"]]
+haptic_cases=[(haptic_url+"kind="+k,k) for k in ("light","medium","strong","touch-soft","touch-firm","touch-hard","test","stop")]+[(u,"null") for u in [haptic_url+"kind=bad",haptic_url+"kind=strong&repeat=1",haptic_url+"kind=light&kind=strong",haptic_url+"kind=stop#x","https://other.example/flight/cb-haptic?kind=strong"]]
 layout_method=java[java.index("    static String airportLayoutUrl(Uri uri)"):java.index("    private long lastAirportLayoutRequest")]
 layout_url=host+"/flight/airport-layout?"
 query='[out:json][timeout:22];(way["aeroway"~"^(apron|terminal|taxiway|taxilane|parking_position|jet_bridge)$"](around:7000,-8.74800,115.16700);node["aeroway"~"^(parking_position|gate)$"](around:7000,-8.74800,115.16700););out tags geom;'

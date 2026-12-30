@@ -46,3 +46,5 @@ Skyways v4.34: dialog pilot dan ATC SIM dinamis mengikuti rute, posisi, fase, pr
 Skyways v4.35: radio SIM lebih jarang (jeda rutin 30 detik, laporan posisi tiap 5 menit), dialog ringkas, pilihan ATC EN/ID dan profil suara rendah berbeda untuk pilot, ATC, dan kabin.
 Skyways v4.36: semua runway dengan data lengkap, tata letak OSM apron/taxiway/terminal/stand beberapa bandara offline dan pemuatan area bandara lain saat diperlukan; fallback berlabel SIM.
 Skyways v4.37: getaran opsional saat benar-benar memasuki awan cumulonimbus SIM dan roda menyentuh daratan; tiga tingkat intensitas, berhenti saat keluar atau jeda.
+
+Skyways v4.38: getar CB/pendaratan lebih kuat dengan Tes Getar HP dan status jalur Android/browser.
