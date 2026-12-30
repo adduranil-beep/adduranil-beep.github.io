@@ -771,7 +771,7 @@ function buildRunwayGuidance(root,runways){
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
   for(const halo of [true,false]){
    const m=new T.PointsMaterial({map:texture,color:palette[kind],size:halo?8:4,sizeAttenuation:false,transparent:true,opacity:halo?.6:.95,depthTest:true,depthWrite:false,blending:halo?T.AdditiveBlending:T.NormalBlending,toneMapped:false,fog:false});
-   const o=new T.Points(geo,m);o.name=kind+(halo?' halo':' core');o.renderOrder=halo?6:7;group.add(o);materials.push({m,halo,kind});
+   const o=new T.Points(geo,m);o.name=kind+(halo?' halo':' core');o.renderOrder=halo?6:(kind==='green'||kind==='red'?9:7);group.add(o);materials.push({m,halo,kind});
   }
  }
  root.userData.runwayLights={group,materials,summary:plan.summary};
@@ -783,10 +783,13 @@ function updateRunwayGuidance(){
  // Night/low-light visibility is deliberately strong; terrain still occludes
  // the marks and dense cloud reduces them. Photo mode retains just the guide.
  const visibility=clamp(vis/Math.max(1500,range*.6),.24,1)*(1-inside*.72);
- const size=clamp(2.6+range/2600,2.6,5.2);
+ // Keep dots separated at high altitude instead of a blown-out white stripe.
+ const pixelsPerMetre=innerHeight/(2*Math.max(250,range)*Math.tan(rad(camera.fov||66)/2));
+ const size=clamp(Math.min(3.5,54*pixelsPerMetre*.68,45*pixelsPerMetre*.48),1.55,3.5);
  for(const {m,halo,kind} of lights.materials){
-  m.size=halo?size*2.1:size*(kind==='approach'?1.18:1);
-  m.opacity=halo?clamp((.26+.59*night)*visibility,.05,.86):clamp((.83+.17*night)*visibility,.15,1);
+  const colored=kind==='green'||kind==='red';
+  m.size=halo?size*1.75:size*(colored?1.30:kind==='approach'?1.08:1);
+  m.opacity=halo?clamp((.19+.48*night)*visibility,.05,.70):clamp((.83+.17*night)*visibility,.15,1);
  }
 }
 function makeAirport(root=scene,layout=null){
