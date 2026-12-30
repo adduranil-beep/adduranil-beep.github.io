@@ -501,14 +501,11 @@ public final class MainActivity extends Activity {
         try{
             Vibrator v=gameVibrator();
             if(v==null||!v.hasVibrator())return failure(503,"Vibrator unavailable");
-            long[] times;int[] amplitudes;
-            if("test".equals(kind)){times=new long[]{0,550};amplitudes=new int[]{0,255};}
-            else if("touch-hard".equals(kind)){times=new long[]{0,300,50,230};amplitudes=new int[]{0,255,0,240};}
-            else if("touch-firm".equals(kind)){times=new long[]{0,250,65,150};amplitudes=new int[]{0,230,0,195};}
-            else if("touch-soft".equals(kind)){times=new long[]{0,220};amplitudes=new int[]{0,180};}
-            else if("strong".equals(kind)){times=new long[]{0,230,45,170,45,80};amplitudes=new int[]{0,255,0,225,0,235};}
-            else if("medium".equals(kind)){times=new long[]{0,180,55,140};amplitudes=new int[]{0,220,0,175};}
-            else{times=new long[]{0,150,65,85};amplitudes=new int[]{0,160,0,140};}
+            // All game events use the exact sustained 550ms+ waveform confirmed
+            // by the manual test. Short interrupted pulses may not spin up a rotor.
+            long duration="touch-hard".equals(kind)?850:"strong".equals(kind)?800:
+                "touch-firm".equals(kind)?700:"medium".equals(kind)?650:550;
+            long[] times=new long[]{0,duration};int[] amplitudes=new int[]{0,255};
             if(Build.VERSION.SDK_INT>=26){
                 VibrationEffect effect=v.hasAmplitudeControl()?VibrationEffect.createWaveform(times,amplitudes,-1):VibrationEffect.createWaveform(times,-1);
                 if(Build.VERSION.SDK_INT>=33)v.vibrate(effect,new VibrationAttributes.Builder().setUsage(VibrationAttributes.USAGE_MEDIA).build());
