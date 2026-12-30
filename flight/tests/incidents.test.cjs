@@ -18,7 +18,7 @@ const source=fs.readFileSync(require.resolve('../flight.js'),'utf8');
 const simCode=source.slice(source.indexOf('function sim(dt){'),source.indexOf('const c=$(\'cockpit\');'));
 function actualSim(state){
  const r={x:0,z:0,length:1000,width:50,angle:0},stops=[],incident=I.create();incident.runway=r;
- const ctx={state,started:true,paused:false,groundArrival:null,incident,SkyIncidents:I,SkyPerformance,variant:"A320",speedAltitude:s=>Math.max(0,s.y-3.31),speedIAS:s=>SkyPerformance.indicated(SkyPerformance.get("A320"),s.v,Math.max(0,s.y-3.31)),incidentTick(){},active:()=>false,SkyPanels,panelState:SkyPanels.create(SkyDeck.get('A320'),state.thr||0),
+ const ctx={state,started:true,paused:false,groundArrival:null,incident,cbHaptics:{touchdown(){}},performance:{now:()=>1000},SkyIncidents:I,SkyPerformance,variant:"A320",speedAltitude:s=>Math.max(0,s.y-3.31),speedIAS:s=>SkyPerformance.indicated(SkyPerformance.get("A320"),s.v,Math.max(0,s.y-3.31)),incidentTick(){},active:()=>false,SkyPanels,panelState:SkyPanels.create(SkyDeck.get('A320'),state.thr||0),
  routeSession:null,freeSector:false,mission:'free',pilotAxes:()=>({pitch:0,roll:0,yaw:0}),apControls:(s,a)=>a,terrainY:()=>0,runwayAt:(x,z)=>Math.abs(x)<=25&&Math.abs(z)<=500?r:null,
  rad:x=>x*Math.PI/180,deg:x=>x*180/Math.PI,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),mix:(a,b,t)=>a+(b-a)*t,wrap:x=>x,integrateAltitude:(s,dt)=>{s.y+=s.vs*dt},say(){},apOff(){},sync(){},updateFreeGeo(){},wxData:null,showMsg:0,stopIncident:(kind,s)=>{stops.push(kind);s.done=true},incidentReport(){}};
  vm.runInNewContext(simCode,ctx);return {ctx,stops};
@@ -41,3 +41,36 @@ test('terminal effects differentiate dust, scrape, duration and reduced motion',
  const crash=I.create();I.finish(crash,'gear-up',{speed:60});assert(I.visualPlan(crash,{age:.5}).spark);assert(!I.visualPlan(crash,{age:1.4}).spark);assert(!I.visualPlan(crash,{age:.3,reduce:true}).spark);assert.equal(I.visualPlan(crash,{age:.1,reduce:true}).shake,0);
 });
 test('successful landing and healthy flight do not emit terminal smoke or sparks',()=>{const s=I.create();assert.equal(I.visualPlan(s,{age:0}).mode,'normal');I.finish(s,'recovered',{score:91});const p=I.visualPlan(s,{age:0});assert(!p.ended&&!p.smoke&&!p.spark)});
+
+test('CB haptic profiles scale with aircraft cloud density and stop immediately outside cloud',()=>{
+ const i=I.create('cb');const env={active:true,hidden:false,ground:false,density:.8};
+ assert.equal(I.hapticPlan(i,env),null,'selected scenario is not a collision');step(i,2,{...p,cbDensity:.8});assert.equal(I.hapticPlan(i,env).kind,'strong');
+ i.shake=.4;assert.equal(I.hapticPlan(i,{...env,density:.4}).kind,'medium');
+ i.shake=.15;assert.equal(I.hapticPlan(i,{...env,density:.15}).kind,'light');
+ for(const x of [{density:0},{ground:true},{hidden:true},{active:false}])assert.equal(I.hapticPlan(i,{...env,...x}),null);
+ I.finish(i,'impact');assert.equal(I.hapticPlan(i,env),null);
+});
+test('bounded, nonrepeating CB pulse train with cooldown, pause and toggle cancellation',()=>{
+ const i=I.create();i.cb=true;i.shake=.85;const env={active:true,hidden:false,ground:false,density:.85};
+ const sent=[],c=I.hapticController(x=>sent.push(x));for(let t=0;t<=1600;t+=10)c.update(i,env,t);assert.deepEqual(sent,['strong','strong','strong']);
+ c.update(i,{...env,density:0},1610);c.update(i,{...env,density:0},1620);assert.equal(sent.at(-1),'stop');assert.equal(sent.filter(x=>x==='stop').length,1);
+ c.update(i,env,1700);c.setEnabled(false);assert.deepEqual(sent.slice(-2),['strong','stop']);c.update(i,env,9999);assert.equal(sent.at(-1),'stop');c.setEnabled(true);c.update(i,{...env,density:.15},10000);c.stop();assert.equal(sent.at(-1),'stop');
+ for(const pattern of Object.values(I.hapticPatterns))assert(pattern.reduce((a,b)=>a+b,0)<=400);
+});
+test('production render uses aircraft CB intersection, independent of camera and audio; pause/reset stop',()=>{
+ assert.match(source,/cbHaptics\?\.update\(incident,\{active:started&&!paused,hidden:document\.hidden,done:s\.done,ground:s\.ground,density:skyArt\.cbInside\|\|0\},t\)/);
+ assert.match(source,/function reset\(m,keepRadio=false\)\{cbHaptics\?\.stop\(\)/);
+ assert.match(source,/if\(paused\)\{SkyAudio\.silence\(\);cbHaptics\?\.stop\(\)\}/);
+});
+
+test('touchdown emits one graded pulse after CB, finishes on the ground, and is interruptible by pause',()=>{
+ const i=I.create(),sent=[],c=I.hapticController(k=>sent.push(k));i.cb=true;i.shake=.8;c.update(i,{active:true,ground:false,density:.8},1000);
+ assert.equal(I.touchdownKind(-.5,'safe'),'touch-soft');assert.equal(I.touchdownKind(-2.8,'safe'),'touch-firm');assert.equal(I.touchdownKind(-5,'hard'),'touch-hard');
+ c.touchdown(-2.5,'safe',1100);assert.deepEqual(sent,['strong','stop','touch-firm']);c.touchdown(-2.5,'safe',1130);
+ c.update(i,{active:true,ground:true,density:0},1180);assert.equal(sent.at(-1),'touch-firm');c.update(i,{active:true,ground:true,density:0},1500);assert.equal(sent.filter(v=>v.startsWith('touch-')).length,1);
+ c.touchdown(-6,'hard',2000);c.update(i,{active:false,ground:true,done:true},2020);assert.equal(sent.at(-1),'stop');
+});
+test('actual simulator contact sends touchdown on gentle or hard landing only',()=>{
+ const {ctx}=actualSim({x:0,z:0,y:3.311,v:65,vs:-2.5,ground:false,gear:true,flaps:1,thr:.3,p:-.02,r:0,h:0,airTime:1,spoiler:0,stage:0});
+ const contact=[];ctx.cbHaptics={touchdown:(v,k)=>contact.push([v,k])};ctx.sim(1/60);if(!ctx.state.ground)ctx.sim(1/60);assert.equal(ctx.state.ground,true);assert.equal(contact.length,1);assert.equal(contact[0][1],'safe');for(let j=0;j<15;j++)ctx.sim(1/60);assert.equal(contact.length,1);
+});

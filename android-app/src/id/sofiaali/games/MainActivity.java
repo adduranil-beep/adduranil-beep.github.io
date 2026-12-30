@@ -13,6 +13,9 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Build;
+import android.os.Vibrator;
+import android.os.VibrationEffect;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
@@ -57,6 +60,8 @@ public final class MainActivity extends Activity {
     static final String ONLINE = "https://adduranil-beep.github.io/";
     private WebView game;
     private volatile String current;
+    private volatile boolean cbForeground,cbFocused,cbFlightSession;
+    private long lastCbHaptic=-10000,lastTouchHaptic=-10000;
     private volatile TextToSpeech radioTts;
     private volatile boolean radioReady;
     private volatile Voice radioEnglish,radioIndonesian;
@@ -147,7 +152,7 @@ public final class MainActivity extends Activity {
         catch (RuntimeException | LinkageError failure) { showStartupFailure("Menu", failure); }
     }
     @Override public void onWindowFocusChanged(boolean focus) {
-        super.onWindowFocusChanged(focus);
+        super.onWindowFocusChanged(focus);cbFocused=focus;if(!focus)cancelCbHaptic();
         if (focus && game != null) immersive();
     }
     @Override public void onConfigurationChanged(Configuration c) {
@@ -171,7 +176,7 @@ public final class MainActivity extends Activity {
         catch (RuntimeException | LinkageError ignored) { }
     }
     private void releaseGame() {
-        releaseRadio();
+        cbFlightSession=false;cancelCbHaptic();releaseRadio();
         WebView previous = game;
         game = null;
         if (previous == null) return;
@@ -466,8 +471,45 @@ public final class MainActivity extends Activity {
             return new WebResourceResponse("application/json","UTF-8",200,"OK",hdr,new ByteArrayInputStream(out.toByteArray()));
         }catch(IOException|RuntimeException e){return failure(503,"Service Unavailable");}finally{if(c!=null)c.disconnect();}
     }
+    // Fixed, bounded local haptic events. No arbitrary vibration lengths or repeats.
+    static String cbHapticKind(Uri uri){
+        if(!local(uri)||uri.getFragment()!=null||!"/flight/cb-haptic".equals(uri.getPath()))return null;
+        try{
+            if(uri.getQueryParameterNames().size()!=1||uri.getQueryParameters("kind").size()!=1)return null;
+            String kind=uri.getQueryParameter("kind");
+            return "light".equals(kind)||"medium".equals(kind)||"strong".equals(kind)||"touch-soft".equals(kind)||"touch-firm".equals(kind)||"touch-hard".equals(kind)||"stop".equals(kind)?kind:null;
+        }catch(RuntimeException ignored){return null;}
+    }
+    private synchronized void cancelCbHaptic(){
+        try{Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE);if(v!=null)v.cancel();}catch(RuntimeException ignored){}
+    }
+    private synchronized WebResourceResponse cbHapticRequest(WebResourceRequest req){
+        if(current==null||!current.startsWith(ORIGIN+"/flight/")||req.isForMainFrame()||!"GET".equals(req.getMethod()))return failure(403,"Forbidden");
+        String kind=cbHapticKind(req.getUrl());if(kind==null)return failure(400,"Bad Request");
+        if("stop".equals(kind)){cancelCbHaptic();return failure(204,"No Content");}
+        if(!cbForeground||!cbFocused||!cbFlightSession)return failure(403,"Forbidden");
+        long now=android.os.SystemClock.elapsedRealtime();boolean contact=kind.startsWith("touch-");
+        if(contact){if(now-lastTouchHaptic<650)return failure(429,"Too Many Requests");lastTouchHaptic=now;lastCbHaptic=now;}
+        else{if(now-lastCbHaptic<480)return failure(429,"Too Many Requests");lastCbHaptic=now;}
+        try{
+            Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE);
+            if(v==null||!v.hasVibrator())return failure(204,"No Content");
+            long[] times;int[] amplitudes;
+            if("touch-hard".equals(kind)){times=new long[]{0,165,45,135};amplitudes=new int[]{0,245,0,205};}
+            else if("touch-firm".equals(kind)){times=new long[]{0,125,45,75};amplitudes=new int[]{0,165,0,115};}
+            else if("touch-soft".equals(kind)){times=new long[]{0,80};amplitudes=new int[]{0,100};}
+            else if("strong".equals(kind)){times=new long[]{0,125,35,105,35,80};amplitudes=new int[]{0,230,0,204,0,220};}
+            else if("medium".equals(kind)){times=new long[]{0,95,45,75,45,55};amplitudes=new int[]{0,155,0,125,0,140};}
+            else{times=new long[]{0,65,55,40};amplitudes=new int[]{0,82,0,65};}
+            if(Build.VERSION.SDK_INT>=26&&v.hasAmplitudeControl())v.vibrate(VibrationEffect.createWaveform(times,amplitudes,-1));
+            else if(Build.VERSION.SDK_INT>=26)v.vibrate(VibrationEffect.createWaveform(times,-1));
+            else v.vibrate(times,-1);
+            return failure(204,"No Content");
+        }catch(RuntimeException|LinkageError ignored){return failure(503,"Vibrator unavailable");}
+    }
     private WebResourceResponse serve(WebResourceRequest request) {
         Uri uri=request.getUrl();
+        if(local(uri)&&"/flight/cb-haptic".equals(uri.getPath()))return cbHapticRequest(request);
         if(local(uri)&&"/flight/airport-layout".equals(uri.getPath()))return airportLayoutRequest(request);
         if(local(uri)&&"/flight/radio-speech".equals(uri.getPath()))return radioSpeechRequest(request);
         if(local(uri)&&"/flight/traffic-live".equals(uri.getPath()))return trafficRequest(request);
@@ -520,7 +562,7 @@ public final class MainActivity extends Activity {
     private void launchGame(String url) {
         if(!local(Uri.parse(url)))return;
         releaseGame();
-        current=url;if(url.startsWith(ORIGIN+"/flight/"))initRadio();game=new WebView(this);game.setBackgroundColor(0xff101a35);
+        current=url;cbFlightSession=url.startsWith(ORIGIN+"/flight/");if(cbFlightSession)initRadio();game=new WebView(this);game.setBackgroundColor(0xff101a35);
         WebSettings s=game.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setAllowFileAccessFromFileURLs(false);
         s.setAllowUniversalAccessFromFileURLs(false);s.setJavaScriptCanOpenWindowsAutomatically(false);
@@ -553,7 +595,7 @@ public final class MainActivity extends Activity {
                 g.evaluateJavascript("try{if(typeof gameSave==='function'&&state!=='title'){gameSave(true)}else if(typeof save==='function'&&state==='map'&&!busy){save()}}catch(e){}",new android.webkit.ValueCallback<String>(){public void onReceiveValue(String ignored){home();}});
             }}).show();
     }
-    @Override protected void onPause(){try{if(radioTts!=null)radioTts.stop();if(game!=null)game.onPause();}catch(RuntimeException ignored){}super.onPause();}
-    @Override protected void onResume(){super.onResume();try{if(game!=null)game.onResume();}catch(RuntimeException ignored){}}
+    @Override protected void onPause(){cbForeground=false;cancelCbHaptic();try{if(radioTts!=null)radioTts.stop();if(game!=null)game.onPause();}catch(RuntimeException ignored){}super.onPause();}
+    @Override protected void onResume(){super.onResume();cbForeground=true;try{if(game!=null)game.onResume();}catch(RuntimeException ignored){}}
     @Override protected void onDestroy(){releaseGame();super.onDestroy();}
 }
