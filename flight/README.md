@@ -274,3 +274,6 @@ Motor getar berhasil diuji langsung oleh pemilik di v4.38. Gunakan pulsa kontinu
 
 ### v4.40 — Layar HP dan getaran lebih panjang
 Toolbar dan status/Detail/Radar disusun bertingkat secara alami pada portrait; posisi pesan, kamera, dan NAV mengikuti tinggi aktual, termasuk safe area dan font besar. ND/TRK dan label mesin diberi ruang. Getar CB kontinu 1,2–1,8 detik dengan jeda 0,35 detik; touchdown 1,4–2,2 detik sekali sesuai intensitas. Tes 1,2 detik. Jeda/OFF/background menghentikan getar; tidak ada loop native.
+
+### v4.41 — Tujuan manual dan pemilihan teks
+Rute yang dilepas ke manual mempertahankan tujuan. Saat pesawat masuk area 10 km runway tujuan, scenery dan NAV beralih ke layout tujuan (runway data bila tersedia, fallback SIM bila tidak), dengan transformasi koordinat, heading dan datum ketinggian. Tidak mengubah speed, gear, flap atau AP. Taxi/gate mengikuti bandara yang aktif. NAV saat jelajah menandai tujuan sebagai pratinjau; HUD memperlihatkan jarak tujuan, bukan deviasi lintasan. HUD non-editable tidak membuka menu Salin/Pilih semua saat long press; kolom nama dan pencarian tetap dapat diedit. Simulasi hiburan, bukan data navigasi nyata.
