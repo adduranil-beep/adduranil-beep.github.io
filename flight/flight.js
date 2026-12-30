@@ -1640,8 +1640,8 @@ function cloudVolumeMaterial(noise,index){
 // A continuous weather-density estimate evaluated in real scene coordinates
 // for the aircraft and camera independently. It is a visual effect, not a
 // simulated collision or change to flight dynamics.
-function cloudProximity(point,a){
- const v=a.volume,p=v.position,k=v.scale;
+function cloudProximity(point,a,center){
+ const v=a.volume,p=center||v.position,k=v.scale;
  const x=(point.x-p.x)/k.x,y=(point.y-p.y)/k.y,z=(point.z-p.z)/k.z;
  const dist=(dx,dy,dz,rx,ry,rz)=>1-Math.hypot((x-dx)*rx,(y-dy)*ry,(z-dz)*rz);
  const f=Math.max(dist(0,-.20,0,1.14,1.72,1.15),dist(-.36,.14,.06,1.96,1.65,1.83),dist(.27,.24,-.08,1.85,1.63,1.78),dist(.06,.43,.23,2.25,2.10,2.18));

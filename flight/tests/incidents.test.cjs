@@ -96,6 +96,7 @@ test('actual aircraft volume geometry and latest weather feed the real haptic co
  vm.runInNewContext(source.slice(source.indexOf('function cloudProximity('),source.indexOf('function setSkyWeather('))+';'+source.slice(source.indexOf('function updateFlightHaptics('),source.indexOf('function render(t)')),ctx);
  const volume={volume:{position:{x:0,y:2000,z:0},scale:{x:1500,y:2500,z:1500}},cb:true},s={ground:false,done:false};
  skyArt.cbRaw=ctx.cloudProximity({x:4000,y:2000,z:0},volume);ctx.updateFlightHaptics(s,1000);assert.deepEqual(sent,[]);
+ assert.equal(ctx.cloudProximity({x:26000,y:2000,z:0},volume,{x:26000,y:2000,z:0}),1,'correct tiled copy for aircraft instead of camera');
  skyArt.cbRaw=ctx.cloudProximity({x:0,y:2000,z:0},volume);ctx.updateFlightHaptics(s,1100);assert.equal(sent[0],'strong');
  skyArt.cbRaw=0;ctx.updateFlightHaptics(s,1200);assert.deepEqual(sent,['strong']);
  c.touchdown(-.5,'safe',1400);ctx.updateFlightHaptics({ground:true,done:true},1450);assert.deepEqual(sent,['strong','touch-soft']);
