@@ -44,7 +44,7 @@ test('successful landing and healthy flight do not emit terminal smoke or sparks
 
 test('CB haptic profiles scale with aircraft cloud density and stop immediately outside cloud',()=>{
  const i=I.create('cb');const env={active:true,hidden:false,ground:false,density:.8};
- assert.equal(I.hapticPlan(i,env),null,'selected scenario is not a collision');step(i,2,{...p,cbDensity:.8});assert.equal(I.hapticPlan(i,env).kind,'strong');
+ assert.equal(I.hapticPlan(i,{...env,density:0}),null,'selected scenario is not a collision');assert.equal(I.hapticPlan(i,env).kind,'strong','actual contact triggers before sustained incident warning');step(i,2,{...p,cbDensity:.8});assert.equal(I.hapticPlan(i,env).kind,'strong');
  i.shake=.4;assert.equal(I.hapticPlan(i,{...env,density:.4}).kind,'medium');
  i.shake=.15;assert.equal(I.hapticPlan(i,{...env,density:.15}).kind,'light');
  for(const x of [{density:0},{ground:true},{hidden:true},{active:false}])assert.equal(I.hapticPlan(i,{...env,...x}),null);
@@ -55,7 +55,7 @@ test('bounded, nonrepeating CB pulse train with cooldown, pause and toggle cance
  const sent=[],c=I.hapticController(x=>sent.push(x));for(let t=0;t<=1600;t+=10)c.update(i,env,t);assert.deepEqual(sent,['strong','strong','strong']);
  c.update(i,{...env,density:0},1610);c.update(i,{...env,density:0},1620);assert.equal(sent.at(-1),'stop');assert.equal(sent.filter(x=>x==='stop').length,1);
  c.update(i,env,1700);c.setEnabled(false);assert.deepEqual(sent.slice(-2),['strong','stop']);c.update(i,env,9999);assert.equal(sent.at(-1),'stop');c.setEnabled(true);c.update(i,{...env,density:.15},10000);c.stop();assert.equal(sent.at(-1),'stop');
- for(const pattern of Object.values(I.hapticPatterns))assert(pattern.reduce((a,b)=>a+b,0)<=400);
+ for(const pattern of Object.values(I.hapticPatterns))assert(pattern.reduce((a,b)=>a+b,0)<=600);
 });
 test('production render uses aircraft CB intersection, independent of camera and audio; pause/reset stop',()=>{
  assert.match(source,/cbHaptics\?\.update\(incident,\{active:started&&!paused,hidden:document\.hidden,done:s\.done,ground:s\.ground,density:skyArt\.cbInside\|\|0\},t\)/);
@@ -67,10 +67,22 @@ test('touchdown emits one graded pulse after CB, finishes on the ground, and is 
  const i=I.create(),sent=[],c=I.hapticController(k=>sent.push(k));i.cb=true;i.shake=.8;c.update(i,{active:true,ground:false,density:.8},1000);
  assert.equal(I.touchdownKind(-.5,'safe'),'touch-soft');assert.equal(I.touchdownKind(-2.8,'safe'),'touch-firm');assert.equal(I.touchdownKind(-5,'hard'),'touch-hard');
  c.touchdown(-2.5,'safe',1100);assert.deepEqual(sent,['strong','stop','touch-firm']);c.touchdown(-2.5,'safe',1130);
- c.update(i,{active:true,ground:true,density:0},1180);assert.equal(sent.at(-1),'touch-firm');c.update(i,{active:true,ground:true,density:0},1500);assert.equal(sent.filter(v=>v.startsWith('touch-')).length,1);
+ c.update(i,{active:true,ground:true,density:0},1180);assert.equal(sent.at(-1),'touch-firm');c.update(i,{active:true,ground:true,density:0},1800);assert.equal(sent.filter(v=>v.startsWith('touch-')).length,1);
  c.touchdown(-6,'hard',2000);c.update(i,{active:false,ground:true,done:true},2020);assert.equal(sent.at(-1),'stop');
 });
 test('actual simulator contact sends touchdown on gentle or hard landing only',()=>{
  const {ctx}=actualSim({x:0,z:0,y:3.311,v:65,vs:-2.5,ground:false,gear:true,flaps:1,thr:.3,p:-.02,r:0,h:0,airTime:1,spoiler:0,stage:0});
  const contact=[];ctx.cbHaptics={touchdown:(v,k)=>contact.push([v,k])};ctx.sim(1/60);if(!ctx.state.ground)ctx.sim(1/60);assert.equal(ctx.state.ground,true);assert.equal(contact.length,1);assert.equal(contact[0][1],'safe');for(let j=0;j<15;j++)ctx.sim(1/60);assert.equal(contact.length,1);
+});
+
+test('explicit haptic preview works in the menu, is bounded and cancels on hide',()=>{const sent=[],i=I.create(),c=I.hapticController(k=>sent.push(k));c.preview(1000);c.update(i,{active:false},1100);c.preview(1110);assert.deepEqual(sent,['test']);c.update(i,{active:false,hidden:true},1200);assert.deepEqual(sent,['test','stop']);c.setEnabled(false);c.preview(2000);assert.equal(sent.length,2)});
+test('test button directly exercises browser vibration and reports denial rather than success',()=>{
+ const handlers={},status={},button={addEventListener:(k,f)=>handlers[k]=f};
+ const calls=[],ctx={document:{hidden:false,getElementById:id=>id==='cb-haptic-test'?button:id==='cb-haptic-status'?status:null,addEventListener(){}},window:{addEventListener(){}},location:{hostname:'example.test'},navigator:{vibrate:p=>{calls.push(p);return false}},performance:{now:()=>1000},localStorage:{getItem:()=>null},module:{exports:{}}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../incidents.js'),'utf8'),ctx);ctx.module.exports.deviceHaptics();handlers.click();assert.deepEqual(Array.from(calls[0]),[550]);assert.match(status.textContent,/menolak/);
+});
+test('test button sends the fixed Android local event and distinguishes successful request from error',async()=>{
+ const handlers={},status={},button={addEventListener:(k,f)=>handlers[k]=f};const calls=[];
+ const ctx={document:{hidden:false,getElementById:id=>id==='cb-haptic-test'?button:id==='cb-haptic-status'?status:null,addEventListener(){}},window:{addEventListener(){}},location:{hostname:'appassets.androidplatform.net'},fetch:async url=>{calls.push(url);return {status:503}},performance:{now:()=>1000},localStorage:{getItem:()=>null},module:{exports:{}}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../incidents.js'),'utf8'),ctx);ctx.module.exports.deviceHaptics();handlers.click();await new Promise(r=>setImmediate(r));assert.deepEqual(calls,['/flight/cb-haptic?kind=test']);assert.match(status.textContent,/503/);
 });

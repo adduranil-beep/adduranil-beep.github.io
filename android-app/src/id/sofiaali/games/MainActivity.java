@@ -15,6 +15,9 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.Build;
 import android.os.Vibrator;
+import android.os.VibratorManager;
+import android.os.VibrationAttributes;
+import android.media.AudioAttributes;
 import android.os.VibrationEffect;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
@@ -477,11 +480,15 @@ public final class MainActivity extends Activity {
         try{
             if(uri.getQueryParameterNames().size()!=1||uri.getQueryParameters("kind").size()!=1)return null;
             String kind=uri.getQueryParameter("kind");
-            return "light".equals(kind)||"medium".equals(kind)||"strong".equals(kind)||"touch-soft".equals(kind)||"touch-firm".equals(kind)||"touch-hard".equals(kind)||"stop".equals(kind)?kind:null;
+            return "light".equals(kind)||"medium".equals(kind)||"strong".equals(kind)||"touch-soft".equals(kind)||"touch-firm".equals(kind)||"touch-hard".equals(kind)||"test".equals(kind)||"stop".equals(kind)?kind:null;
         }catch(RuntimeException ignored){return null;}
     }
+    private Vibrator gameVibrator(){
+        if(Build.VERSION.SDK_INT>=31){VibratorManager manager=(VibratorManager)getSystemService(VIBRATOR_MANAGER_SERVICE);if(manager!=null)return manager.getDefaultVibrator();}
+        return (Vibrator)getSystemService(VIBRATOR_SERVICE);
+    }
     private synchronized void cancelCbHaptic(){
-        try{Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE);if(v!=null)v.cancel();}catch(RuntimeException ignored){}
+        try{Vibrator v=gameVibrator();if(v!=null)v.cancel();}catch(RuntimeException ignored){}
     }
     private synchronized WebResourceResponse cbHapticRequest(WebResourceRequest req){
         if(current==null||!current.startsWith(ORIGIN+"/flight/")||req.isForMainFrame()||!"GET".equals(req.getMethod()))return failure(403,"Forbidden");
@@ -492,19 +499,24 @@ public final class MainActivity extends Activity {
         if(contact){if(now-lastTouchHaptic<650)return failure(429,"Too Many Requests");lastTouchHaptic=now;lastCbHaptic=now;}
         else{if(now-lastCbHaptic<480)return failure(429,"Too Many Requests");lastCbHaptic=now;}
         try{
-            Vibrator v=(Vibrator)getSystemService(VIBRATOR_SERVICE);
-            if(v==null||!v.hasVibrator())return failure(204,"No Content");
+            Vibrator v=gameVibrator();
+            if(v==null||!v.hasVibrator())return failure(503,"Vibrator unavailable");
             long[] times;int[] amplitudes;
-            if("touch-hard".equals(kind)){times=new long[]{0,165,45,135};amplitudes=new int[]{0,245,0,205};}
-            else if("touch-firm".equals(kind)){times=new long[]{0,125,45,75};amplitudes=new int[]{0,165,0,115};}
-            else if("touch-soft".equals(kind)){times=new long[]{0,80};amplitudes=new int[]{0,100};}
-            else if("strong".equals(kind)){times=new long[]{0,125,35,105,35,80};amplitudes=new int[]{0,230,0,204,0,220};}
-            else if("medium".equals(kind)){times=new long[]{0,95,45,75,45,55};amplitudes=new int[]{0,155,0,125,0,140};}
-            else{times=new long[]{0,65,55,40};amplitudes=new int[]{0,82,0,65};}
-            if(Build.VERSION.SDK_INT>=26&&v.hasAmplitudeControl())v.vibrate(VibrationEffect.createWaveform(times,amplitudes,-1));
-            else if(Build.VERSION.SDK_INT>=26)v.vibrate(VibrationEffect.createWaveform(times,-1));
-            else v.vibrate(times,-1);
-            return failure(204,"No Content");
+            if("test".equals(kind)){times=new long[]{0,550};amplitudes=new int[]{0,255};}
+            else if("touch-hard".equals(kind)){times=new long[]{0,300,50,230};amplitudes=new int[]{0,255,0,240};}
+            else if("touch-firm".equals(kind)){times=new long[]{0,250,65,150};amplitudes=new int[]{0,230,0,195};}
+            else if("touch-soft".equals(kind)){times=new long[]{0,220};amplitudes=new int[]{0,180};}
+            else if("strong".equals(kind)){times=new long[]{0,230,45,170,45,80};amplitudes=new int[]{0,255,0,225,0,235};}
+            else if("medium".equals(kind)){times=new long[]{0,180,55,140};amplitudes=new int[]{0,220,0,175};}
+            else{times=new long[]{0,150,65,85};amplitudes=new int[]{0,160,0,140};}
+            if(Build.VERSION.SDK_INT>=26){
+                VibrationEffect effect=v.hasAmplitudeControl()?VibrationEffect.createWaveform(times,amplitudes,-1):VibrationEffect.createWaveform(times,-1);
+                if(Build.VERSION.SDK_INT>=33)v.vibrate(effect,new VibrationAttributes.Builder().setUsage(VibrationAttributes.USAGE_MEDIA).build());
+                else v.vibrate(effect,new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build());
+            }else v.vibrate(times,-1,new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).build());
+            // Success means a request was issued, not that physical motion was measured.
+            Map<String,String> headers=new HashMap<>();headers.put("Cache-Control","no-store");
+            return new WebResourceResponse("text/plain","UTF-8",200,"OK",headers,new ByteArrayInputStream(new byte[]{79,75}));
         }catch(RuntimeException|LinkageError ignored){return failure(503,"Vibrator unavailable");}
     }
     private WebResourceResponse serve(WebResourceRequest request) {
