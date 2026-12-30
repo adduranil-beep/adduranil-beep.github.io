@@ -260,7 +260,7 @@ public final class MainActivity extends Activity {
         if(path.equals("/flight")||path.equals("/flight/")) return "web/flight/index.html";
         if(path.equals("/mine")||path.equals("/mine/")) return "web/mine/index.html";
         if(path.equals("/mine/index.html")||path.equals("/mine/world.js")||path.equals("/mine/mine.js"))return "web"+path;
-        if(path.equals("/flight/index.html")||path.equals("/flight/flight.js")||path.equals("/flight/performance.js") || path.equals("/flight/ground.js")||path.equals("/flight/airport-detail.js")||path.equals("/flight/airport-detail-data.js")||path.equals("/flight/landcover.js")||path.equals("/flight/landcover-data.js")||path.equals("/flight/deck.js")||path.equals("/flight/airlines.js")||path.equals("/flight/brand-assets.js")||path.equals("/flight/indonesia-livery.js")||path.equals("/flight/panels.js")||path.equals("/flight/panel-ui.js")||path.equals("/flight/alerts.js")||path.equals("/flight/incidents.js")||path.equals("/flight/audio.js")||path.equals("/flight/systems.js")||path.equals("/flight/radar.js")||path.equals("/flight/weather.js")||path.equals("/flight/runways.js")||path.equals("/flight/navigation.js")||path.equals("/flight/elevation.js")||path.equals("/flight/elevation-offline.js")||path.equals("/flight/routes.js")||path.equals("/flight/airports.js")||path.equals("/flight/earth.webp")||path.equals("/flight/indonesia.webp")||path.equals("/flight/night-lights.webp")||path.equals("/flight/night-regions.webp")) return "web"+path;
+        if(path.equals("/flight/index.html")||path.equals("/flight/flight.js")||path.equals("/flight/performance.js") || path.equals("/flight/ground.js")||path.equals("/flight/airport-detail.js")||path.equals("/flight/airport-detail-data.js")||path.equals("/flight/airport-layout.js")||path.equals("/flight/airport-layout-data.js")||path.equals("/flight/landcover.js")||path.equals("/flight/landcover-data.js")||path.equals("/flight/deck.js")||path.equals("/flight/airlines.js")||path.equals("/flight/brand-assets.js")||path.equals("/flight/indonesia-livery.js")||path.equals("/flight/panels.js")||path.equals("/flight/panel-ui.js")||path.equals("/flight/alerts.js")||path.equals("/flight/incidents.js")||path.equals("/flight/audio.js")||path.equals("/flight/systems.js")||path.equals("/flight/radar.js")||path.equals("/flight/weather.js")||path.equals("/flight/runways.js")||path.equals("/flight/navigation.js")||path.equals("/flight/elevation.js")||path.equals("/flight/elevation-offline.js")||path.equals("/flight/routes.js")||path.equals("/flight/airports.js")||path.equals("/flight/earth.webp")||path.equals("/flight/indonesia.webp")||path.equals("/flight/night-lights.webp")||path.equals("/flight/night-regions.webp")) return "web"+path;
         if (path.equals("/index.html") || path.equals("/legenda/index.html") ||
             path.equals("/legenda/three.min.js") || path.equals("/tumbuhlah.mp3")) return "web"+path;
         // Exact, local raster asset names only; no arbitrary file path or network URL.
@@ -441,8 +441,34 @@ public final class MainActivity extends Activity {
             return new WebResourceResponse("application/json","UTF-8",200,"OK",hdr,new ByteArrayInputStream(out.toByteArray()));
         }catch(IOException|RuntimeException ex){return failure(503,"Service Unavailable");}finally{if(c!=null)c.disconnect();}
     }
+    static String airportLayoutUrl(Uri uri){
+        if(!local(uri)||uri.getFragment()!=null||!"/flight/airport-layout".equals(uri.getPath()))return null;
+        try{
+            if(uri.getQueryParameterNames().size()!=2||uri.getQueryParameters("lat").size()!=1||uri.getQueryParameters("lon").size()!=1)return null;
+            String a=uri.getQueryParameter("lat"),b=uri.getQueryParameter("lon");
+            if(a==null||b==null||!a.matches("-?[0-9]{1,3}\\.[0-9]{5}")||!b.matches("-?[0-9]{1,3}\\.[0-9]{5}"))return null;
+            double lat=Double.parseDouble(a),lon=Double.parseDouble(b);if(lat< -90||lat>90||lon< -180||lon>180)return null;
+            String q="[out:json][timeout:22];(way[\"aeroway\"~\"^(apron|terminal|taxiway|taxilane|parking_position|jet_bridge)$\"](around:7000,"+a+","+b+");node[\"aeroway\"~\"^(parking_position|gate)$\"](around:7000,"+a+","+b+"););out tags geom;";
+            return "https://overpass.kumi.systems/api/interpreter?data="+java.net.URLEncoder.encode(q,"UTF-8");
+        }catch(Exception ignored){return null;}
+    }
+    private long lastAirportLayoutRequest=0;
+    private WebResourceResponse airportLayoutRequest(WebResourceRequest req){
+        if(current==null||!current.startsWith(ORIGIN+"/flight/")||req.isForMainFrame()||!"GET".equals(req.getMethod()))return failure(403,"Forbidden");
+        String target=airportLayoutUrl(req.getUrl());if(target==null)return failure(400,"Bad Request");
+        synchronized(this){long t=android.os.SystemClock.elapsedRealtime();if(lastAirportLayoutRequest>0&&t-lastAirportLayoutRequest<15000)return failure(429,"Too Many Requests");lastAirportLayoutRequest=t;}
+        HttpsURLConnection c=null;try{
+            c=(HttpsURLConnection)new URL(target).openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(7000);c.setReadTimeout(23000);c.setUseCaches(false);
+            c.setRequestProperty("Accept","application/json");c.setRequestProperty("User-Agent","SkywaysGame/4.36 civil airport visual scenery");
+            if(c.getResponseCode()!=200||c.getContentLength()>7000000)return failure(503,"Service Unavailable");
+            ByteArrayOutputStream out=new ByteArrayOutputStream();try(InputStream in=c.getInputStream()){byte[] b=new byte[8192];int n;while((n=in.read(b))!=-1){if(out.size()+n>7000000)return failure(502,"Data too large");out.write(b,0,n);}}
+            Map<String,String> hdr=new HashMap<>();hdr.put("Cache-Control","no-store");hdr.put("X-Content-Type-Options","nosniff");
+            return new WebResourceResponse("application/json","UTF-8",200,"OK",hdr,new ByteArrayInputStream(out.toByteArray()));
+        }catch(IOException|RuntimeException e){return failure(503,"Service Unavailable");}finally{if(c!=null)c.disconnect();}
+    }
     private WebResourceResponse serve(WebResourceRequest request) {
         Uri uri=request.getUrl();
+        if(local(uri)&&"/flight/airport-layout".equals(uri.getPath()))return airportLayoutRequest(request);
         if(local(uri)&&"/flight/radio-speech".equals(uri.getPath()))return radioSpeechRequest(request);
         if(local(uri)&&"/flight/traffic-live".equals(uri.getPath()))return trafficRequest(request);
         if(local(uri)&&"/flight/elevation-live".equals(uri.getPath()))return elevationRequest(request);

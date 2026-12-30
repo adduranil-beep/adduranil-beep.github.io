@@ -44,3 +44,4 @@ Skyways v4.33: profil kecepatan 17 model, IAS EST/TAS/GS/Mach, jelajah sesuai re
 
 Skyways v4.34: dialog pilot dan ATC SIM dinamis mengikuti rute, posisi, fase, progres, cuaca dan radar; laporan otomatis sepanjang perjalanan.
 Skyways v4.35: radio SIM lebih jarang (jeda rutin 30 detik, laporan posisi tiap 5 menit), dialog ringkas, pilihan ATC EN/ID dan profil suara rendah berbeda untuk pilot, ATC, dan kabin.
+Skyways v4.36: semua runway dengan data lengkap, tata letak OSM apron/taxiway/terminal/stand beberapa bandara offline dan pemuatan area bandara lain saat diperlukan; fallback berlabel SIM.

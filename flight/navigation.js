@@ -122,7 +122,9 @@
    for(const a of s.airportMap.apron)fill(a,'#7d858477','#c9d0c088');
    for(const a of s.airportMap.taxi){line(a,'#303939a8',Math.max(1.3,27/metres*sy));line(a,'#f5cf69a8',Math.max(1,.45/metres*sy))}
    for(const a of s.airportMap.terminal)fill(a,'#6e899ee8','#d5e3e8');
-   const x=X(s.airportMap.gate.lon),y=Y(s.airportMap.gate.lat);if(x>=0&&x<=w&&y>=0&&y<=h){g.fillStyle='#ffdf8b';g.strokeStyle='#152435';g.lineWidth=2;g.beginPath();g.arc(x,y,4,0,2*Math.PI);g.fill();g.stroke();g.font='bold 11px sans-serif';g.strokeText('T3 SIM',x+7,y-7);g.fillText('T3 SIM',x+7,y-7)}
+   for(const a of (s.airportMap.stands||[])){const x=X(a.p.lon),y=Y(a.p.lat);if(x<0||x>w||y<0||y>h)continue;g.fillStyle='#f1ba43';g.fillRect(x-1.5,y-1.5,3,3);if(mapRange<=.028&&a.ref){g.font='9px sans-serif';g.fillText(a.ref,x+3,y-3)}}
+   for(const a of (s.airportMap.gates||[])){const x=X(a.p.lon),y=Y(a.p.lat);if(x<0||x>w||y<0||y>h)continue;g.fillStyle='#83d7ef';g.fillRect(x-1.5,y-1.5,3,3)}
+   if(s.airportMap.gate){const x=X(s.airportMap.gate.lon),y=Y(s.airportMap.gate.lat);if(x>=0&&x<=w&&y>=0&&y<=h){g.fillStyle='#ffdf8b';g.strokeStyle='#152435';g.lineWidth=2;g.beginPath();g.arc(x,y,4,0,2*Math.PI);g.fill();g.stroke();g.font='bold 11px sans-serif';g.strokeText(s.airportMap.label||'T3 SIM',x+7,y-7);g.fillText(s.airportMap.label||'T3 SIM',x+7,y-7)}}
   }
   if(cloudOverlay)drawClouds(g,s,X,Y,sy,w,h);
   const wx=$('nav-weather-info');if(wx){wx.hidden=!cloudOverlay;wx.textContent=(s.cloudWeather||'SIM OFFLINE')+' · '+(s.clouds?.length||0)+' sel lokal EST · panah +5 mnt';}
@@ -150,7 +152,7 @@
   if(h>=100&&w>=150){const km=mapRange*111.195,raw=km*w/h*.20,mag=Math.pow(10,Math.floor(Math.log10(raw))),nice=[1,2,5].map(n=>n*mag).filter(n=>n<=raw).pop()||mag/2;const px=nice/km*h;g.fillStyle='#102136e0';g.fillRect(w-px-16,h-28,px+12,24);g.strokeStyle='#e1f6ee';g.lineWidth=2;g.beginPath();g.moveTo(w-px-10,h-11);g.lineTo(w-px-10,h-7);g.lineTo(w-10,h-7);g.lineTo(w-10,h-11);g.stroke();g.fillStyle='#e1f6ee';g.textAlign='center';g.font='10px sans-serif';g.fillText(nice<1?Math.round(nice*1000)+' m':nice+' km',w-px/2-10,h-15);g.textAlign='left';}
   else if(h>=18){g.fillStyle='#102136e0';g.fillRect(w-52,2,50,14);g.fillStyle='#e1f6ee';g.textAlign='right';g.font='bold 9px sans-serif';g.fillText(scaleLabel(mapRange),w-5,12);g.textAlign='left'}
   $('nav-readout').textContent=String(Math.round(s.heading)%360).padStart(3,'0')+'° T  |  '+s.lat.toFixed(3)+', '+s.lon.toFixed(3);
-  updateZoom();$('nav-rwy').textContent=s.layout?(s.airport?.[0]+' • '+(s.layout.actual?(s.layout.other.length+1)+' runway data':'layout latihan')+(s.airportMap?' • © OpenStreetMap contributors':'') ):'';$('nav-source').textContent=using?'EOX 2024':'NASA offline';
+  updateZoom();$('nav-rwy').textContent=s.layout?(s.airport?.[0]+' • '+(s.layout.actual?(s.layout.other.length+1)+' runway data'+(s.layout.omitted?' · '+s.layout.omitted+' data kurang':''):'layout latihan')+(s.airportMap?' • '+(s.airportMap.stands?.length||0)+' stand peta • © OpenStreetMap contributors':' • apron SIM') ):'';$('nav-source').textContent=using?'EOX 2024':'NASA offline';
   $('nav-credit').hidden=!using;fitMapImage(s,w,h);
  }
  function tick(t){if(!opts||t-lastDraw<300)return;lastDraw=t;draw(opts.state())}

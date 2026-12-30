@@ -51,7 +51,13 @@ cases.extend((u,"null") for u in [
     host+"/private.txt",host+"/flight/brands/%2e%2e/private.webp","https://user@appassets.androidplatform.net/flight/brand-assets.js",
     "data:image/webp;base64,AAAA"])
 radio=java[java.index("    static String radioText(Uri uri)"):java.index("    private WebResourceResponse radioSpeechRequest")]
-from urllib.parse import quote
+from urllib.parse import quote, quote_plus
+layout_method=java[java.index("    static String airportLayoutUrl(Uri uri)"):java.index("    private long lastAirportLayoutRequest")]
+layout_url=host+"/flight/airport-layout?"
+query='[out:json][timeout:22];(way["aeroway"~"^(apron|terminal|taxiway|taxilane|parking_position|jet_bridge)$"](around:7000,-8.74800,115.16700);node["aeroway"~"^(parking_position|gate)$"](around:7000,-8.74800,115.16700););out tags geom;'
+# Java URLEncoder encodes tilde unlike Python's quote_plus.
+layout_cases=[(layout_url+"lat=-8.74800&lon=115.16700","https://overpass.kumi.systems/api/interpreter?data="+quote_plus(query).replace("~","%7E").replace("%2A","*"))]
+layout_cases.extend((u,"null") for u in [layout_url+"lat=91.00000&lon=0.00000",layout_url+"lat=1.00000&lon=181.00000",layout_url+"lat=1.00000&lon=2.00000&url=bad",layout_url+"lat=1.00000&lat=2.00000&lon=1.00000",layout_url+"lat=1.00000&lon=2.00000#fragment","https://other.example/flight/airport-layout?lat=1.00000&lon=2.00000"])
 radio_url=host+"/flight/radio-speech?"
 speech_cases=[
     (radio_url+"text=Skyways%20two%20one", "Skyways two one"),
@@ -90,11 +96,11 @@ public class RouteHarness {
   List<String> getQueryParameters(String key){return query().getOrDefault(key,Collections.emptyList());}
   String getQueryParameter(String key){List<String> a=getQueryParameters(key);return a.isEmpty()?null:a.get(0);}
  }
-"""+methods+radio+"""
+"""+methods+radio+layout_method+"""
  public static void main(String[] args) throws Exception {
   BufferedReader input=new BufferedReader(new InputStreamReader(System.in)); String line; int n=0;
   while((line=input.readLine())!=null){
-   String[] row=line.split("\\t",3);String actual=String.valueOf(row[0].equals("radio")?radioText(new Uri(row[1])):assetPath(new Uri(row[1])));
+   String[] row=line.split("\\t",3);String actual=String.valueOf(row[0].equals("layout")?airportLayoutUrl(new Uri(row[1])):row[0].equals("radio")?radioText(new Uri(row[1])):assetPath(new Uri(row[1])));
    if(!actual.equals(row[2]))throw new AssertionError(row[1]+" expected "+row[2]+" got "+actual);n++;
   }
   System.out.println(n+" actual Java asset and speech route checks passed");
@@ -108,5 +114,5 @@ with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["javac","-d",tmp,str(src)],check=True)
     else:
         subprocess.run(["java","-jar",os.environ["ECJ_JAR"],"-source","1.8","-target","1.8","-proc:none","-d",tmp,str(src)],check=True)
-    subprocess.run(["java","-cp",tmp,"RouteHarness"],input="".join(kind+"\t"+a+"\t"+b+"\n" for kind,rows in [("asset",cases),("radio",speech_cases)] for a,b in rows),text=True,check=True)
+    subprocess.run(["java","-cp",tmp,"RouteHarness"],input="".join(kind+"\t"+a+"\t"+b+"\n" for kind,rows in [("asset",cases),("radio",speech_cases),("layout",layout_cases)] for a,b in rows),text=True,check=True)
 print(f"{count} reference images byte-identical to source, all packaged files and scripts reachable")
