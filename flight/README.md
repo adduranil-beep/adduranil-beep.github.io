@@ -268,3 +268,6 @@ Getar CB / Landing ON/OFF di menu, default aktif dan tersimpan lokal. Getaran fi
 
 ### v4.38 — Diagnostik getar HP
 Tes Getar HP mengirim satu pulsa 550 ms melalui jalur yang sama dengan getaran simulasi. Android 31+ menggunakan vibrator default dari VibratorManager, Android 33+ memakai atribut USAGE_MEDIA; getaran tetap mengikuti pengaturan sistem. Status menunjukkan permintaan dikirim atau gagal, bukan verifikasi getaran fisik. Browser dapat menolak atau tidak menyediakan Vibration API. Intensitas CB/touchdown ditingkatkan, dan CB mulai saat benar-benar bertemu volume awan tanpa menunggu log insiden.
+
+### v4.39 — Pemicu otomatis getar
+Motor getar berhasil diuji langsung oleh pemilik di v4.38. Gunakan pulsa kontinu 550–850 ms seperti tes manual; intensitas relatif melalui durasi/jeda. Sampel kontak awan aktual (bukan kamera) diambil pada frame terbaru, termasuk volume awan badai dalam profil CB. Keluar dari awan menghentikan penjadwalan tetapi pulsa terakhir boleh selesai; landing mengambil prioritas dan tidak dibatalkan oleh penuntasan insiden. Status Info mencatat kejadian terakhir. Jeda/keluar/menonaktifkan tetap membatalkan getar.

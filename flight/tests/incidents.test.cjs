@@ -50,26 +50,29 @@ test('CB haptic profiles scale with aircraft cloud density and stop immediately 
  for(const x of [{density:0},{ground:true},{hidden:true},{active:false}])assert.equal(I.hapticPlan(i,{...env,...x}),null);
  I.finish(i,'impact');assert.equal(I.hapticPlan(i,env),null);
 });
-test('bounded, nonrepeating CB pulse train with cooldown, pause and toggle cancellation',()=>{
+test('continuous CB pulses use proven test duration, end naturally and cancel on pause',()=>{
  const i=I.create();i.cb=true;i.shake=.85;const env={active:true,hidden:false,ground:false,density:.85};
- const sent=[],c=I.hapticController(x=>sent.push(x));for(let t=0;t<=1600;t+=10)c.update(i,env,t);assert.deepEqual(sent,['strong','strong','strong']);
- c.update(i,{...env,density:0},1610);c.update(i,{...env,density:0},1620);assert.equal(sent.at(-1),'stop');assert.equal(sent.filter(x=>x==='stop').length,1);
- c.update(i,env,1700);c.setEnabled(false);assert.deepEqual(sent.slice(-2),['strong','stop']);c.update(i,env,9999);assert.equal(sent.at(-1),'stop');c.setEnabled(true);c.update(i,{...env,density:.15},10000);c.stop();assert.equal(sent.at(-1),'stop');
- for(const pattern of Object.values(I.hapticPatterns))assert(pattern.reduce((a,b)=>a+b,0)<=600);
+ const sent=[],c=I.hapticController(x=>sent.push(x));for(let t=0;t<=2200;t+=10)c.update(i,env,t);assert.deepEqual(sent,['strong','strong','strong']);
+ c.update(i,{...env,density:0},2210);c.update(i,{...env,density:0},2220);assert.equal(sent.at(-1),'strong','let final pulse complete');
+ c.update(i,{...env,active:false},2230);assert.equal(sent.at(-1),'stop','pause cancels ongoing pulse');
+ c.setEnabled(false);c.update(i,env,9999);assert.equal(sent.at(-1),'stop');c.setEnabled(true);c.update(i,{...env,density:.15},10000);c.stop();assert.equal(sent.at(-1),'stop');
+ for(const pattern of Object.values(I.hapticPatterns))assert(pattern.length===1&&pattern[0]>=550&&pattern[0]<=850);
 });
-test('production render uses aircraft CB intersection, independent of camera and audio; pause/reset stop',()=>{
- assert.match(source,/cbHaptics\?\.update\(incident,\{active:started&&!paused,hidden:document\.hidden,done:s\.done,ground:s\.ground,density:skyArt\.cbInside\|\|0\},t\)/);
+test('production render takes new raw aircraft intersection after weather, pause/reset cancel',()=>{
+ assert.match(source,/updateSky\(t\);updateFlightHaptics\(s,t\)/);
+ assert.match(source,/density=Math.max\(skyArt.cbRaw\|\|0,skyArt.profile\?\.cb/);
+ assert.match(source,/ad=cloudProximity\(air,a,airCenter\)/);
  assert.match(source,/function reset\(m,keepRadio=false\)\{cbHaptics\?\.stop\(\)/);
  assert.match(source,/if\(paused\)\{SkyAudio\.silence\(\);cbHaptics\?\.stop\(\)\}/);
 });
-
-test('touchdown emits one graded pulse after CB, finishes on the ground, and is interruptible by pause',()=>{
+test('touchdown has priority and natural incident completion does not cancel the queued pulse',()=>{
  const i=I.create(),sent=[],c=I.hapticController(k=>sent.push(k));i.cb=true;i.shake=.8;c.update(i,{active:true,ground:false,density:.8},1000);
  assert.equal(I.touchdownKind(-.5,'safe'),'touch-soft');assert.equal(I.touchdownKind(-2.8,'safe'),'touch-firm');assert.equal(I.touchdownKind(-5,'hard'),'touch-hard');
- c.touchdown(-2.5,'safe',1100);assert.deepEqual(sent,['strong','stop','touch-firm']);c.touchdown(-2.5,'safe',1130);
- c.update(i,{active:true,ground:true,density:0},1180);assert.equal(sent.at(-1),'touch-firm');c.update(i,{active:true,ground:true,density:0},1800);assert.equal(sent.filter(v=>v.startsWith('touch-')).length,1);
- c.touchdown(-6,'hard',2000);c.update(i,{active:false,ground:true,done:true},2020);assert.equal(sent.at(-1),'stop');
+ c.touchdown(-2.5,'safe',1100);c.finish();assert.deepEqual(sent,['strong','touch-firm']);c.touchdown(-2.5,'safe',1130);
+ c.update(i,{active:true,ground:true,density:0},1180);assert.equal(sent.at(-1),'touch-firm');c.update(i,{active:true,ground:true,density:0},2000);assert.equal(sent.filter(v=>v.startsWith('touch-')).length,1);
+ c.touchdown(-6,'hard',2200);c.update(i,{active:false,ground:true,done:true},2220);assert.equal(sent.at(-1),'stop');
 });
+
 test('actual simulator contact sends touchdown on gentle or hard landing only',()=>{
  const {ctx}=actualSim({x:0,z:0,y:3.311,v:65,vs:-2.5,ground:false,gear:true,flaps:1,thr:.3,p:-.02,r:0,h:0,airTime:1,spoiler:0,stage:0});
  const contact=[];ctx.cbHaptics={touchdown:(v,k)=>contact.push([v,k])};ctx.sim(1/60);if(!ctx.state.ground)ctx.sim(1/60);assert.equal(ctx.state.ground,true);assert.equal(contact.length,1);assert.equal(contact[0][1],'safe');for(let j=0;j<15;j++)ctx.sim(1/60);assert.equal(contact.length,1);
@@ -85,4 +88,21 @@ test('test button sends the fixed Android local event and distinguishes successf
  const handlers={},status={},button={addEventListener:(k,f)=>handlers[k]=f};const calls=[];
  const ctx={document:{hidden:false,getElementById:id=>id==='cb-haptic-test'?button:id==='cb-haptic-status'?status:null,addEventListener(){}},window:{addEventListener(){}},location:{hostname:'appassets.androidplatform.net'},fetch:async url=>{calls.push(url);return {status:503}},performance:{now:()=>1000},localStorage:{getItem:()=>null},module:{exports:{}}};
  vm.runInNewContext(fs.readFileSync(require.resolve('../incidents.js'),'utf8'),ctx);ctx.module.exports.deviceHaptics();handlers.click();await new Promise(r=>setImmediate(r));assert.deepEqual(calls,['/flight/cb-haptic?kind=test']);assert.match(status.textContent,/503/);
+});
+
+test('actual aircraft volume geometry and latest weather feed the real haptic controller',()=>{
+ const sent=[],i=I.create(),c=I.hapticController(k=>sent.push(k)),skyArt={cbRaw:0,airRaw:0,profile:{cb:{}}};
+ const ctx={skyArt,wxData:{kind:'storm'},started:true,paused:false,document:{hidden:false},incident:i,cbHaptics:c,clamp:(v,a,b)=>Math.max(a,Math.min(b,v))};
+ vm.runInNewContext(source.slice(source.indexOf('function cloudProximity('),source.indexOf('function setSkyWeather('))+';'+source.slice(source.indexOf('function updateFlightHaptics('),source.indexOf('function render(t)')),ctx);
+ const volume={volume:{position:{x:0,y:2000,z:0},scale:{x:1500,y:2500,z:1500}},cb:true},s={ground:false,done:false};
+ skyArt.cbRaw=ctx.cloudProximity({x:4000,y:2000,z:0},volume);ctx.updateFlightHaptics(s,1000);assert.deepEqual(sent,[]);
+ skyArt.cbRaw=ctx.cloudProximity({x:0,y:2000,z:0},volume);ctx.updateFlightHaptics(s,1100);assert.equal(sent[0],'strong');
+ skyArt.cbRaw=0;ctx.updateFlightHaptics(s,1200);assert.deepEqual(sent,['strong']);
+ c.touchdown(-.5,'safe',1400);ctx.updateFlightHaptics({ground:true,done:true},1450);assert.deepEqual(sent,['strong','touch-soft']);
+});
+test('short cloud encounter cannot discard the delayed Android request',async()=>{
+ const calls=[],ctx={document:{hidden:false,getElementById:()=>null,addEventListener(){}},window:{addEventListener(){}},location:{hostname:'appassets.androidplatform.net'},fetch:async url=>{calls.push(url);return {status:200}},performance:{now:()=>1000},localStorage:{getItem:()=>null},module:{exports:{}}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../incidents.js'),'utf8'),ctx);const h=ctx.module.exports.deviceHaptics(),i=I.create();
+ h.update(i,{active:true,ground:false,density:.8},1000);h.update(i,{active:true,ground:false,density:0},1010);h.touchdown(-.5,'safe',1020);h.finish();h.update(i,{active:true,ground:true,done:true,density:0},1030);
+ await new Promise(r=>setImmediate(r));assert.deepEqual(calls,['/flight/cb-haptic?kind=strong','/flight/cb-haptic?kind=touch-soft']);
 });

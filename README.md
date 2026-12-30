@@ -48,3 +48,5 @@ Skyways v4.36: semua runway dengan data lengkap, tata letak OSM apron/taxiway/te
 Skyways v4.37: getaran opsional saat benar-benar memasuki awan cumulonimbus SIM dan roda menyentuh daratan; tiga tingkat intensitas, berhenti saat keluar atau jeda.
 
 Skyways v4.38: getar CB/pendaratan lebih kuat dengan Tes Getar HP dan status jalur Android/browser.
+
+Skyways v4.39: pemicu getar dari kontak awan badai aktual dan roda; pulsa berkelanjutan seperti tombol Tes Getar, dengan status kejadian.
