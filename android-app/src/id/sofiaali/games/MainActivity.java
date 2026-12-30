@@ -496,15 +496,15 @@ public final class MainActivity extends Activity {
         if("stop".equals(kind)){cancelCbHaptic();return failure(204,"No Content");}
         if(!cbForeground||!cbFocused||!cbFlightSession)return failure(403,"Forbidden");
         long now=android.os.SystemClock.elapsedRealtime();boolean contact=kind.startsWith("touch-");
-        if(contact){if(now-lastTouchHaptic<650)return failure(429,"Too Many Requests");lastTouchHaptic=now;lastCbHaptic=now;}
-        else{if(now-lastCbHaptic<480)return failure(429,"Too Many Requests");lastCbHaptic=now;}
+        if(contact){if(now-lastTouchHaptic<1300)return failure(429,"Too Many Requests");lastTouchHaptic=now;lastCbHaptic=now;}
+        else{if(now-lastCbHaptic<1000)return failure(429,"Too Many Requests");lastCbHaptic=now;}
         try{
             Vibrator v=gameVibrator();
             if(v==null||!v.hasVibrator())return failure(503,"Vibrator unavailable");
-            // All game events use the exact sustained 550ms+ waveform confirmed
+            // All game events use the same sustained waveform confirmed
             // by the manual test. Short interrupted pulses may not spin up a rotor.
-            long duration="touch-hard".equals(kind)?850:"strong".equals(kind)?800:
-                "touch-firm".equals(kind)?700:"medium".equals(kind)?650:550;
+            long duration="touch-hard".equals(kind)?2200:"strong".equals(kind)?1800:
+                "touch-firm".equals(kind)?1800:"touch-soft".equals(kind)?1400:"medium".equals(kind)?1500:1200;
             long[] times=new long[]{0,duration};int[] amplitudes=new int[]{0,255};
             if(Build.VERSION.SDK_INT>=26){
                 VibrationEffect effect=v.hasAmplitudeControl()?VibrationEffect.createWaveform(times,amplitudes,-1):VibrationEffect.createWaveform(times,-1);

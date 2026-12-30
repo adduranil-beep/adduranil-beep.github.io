@@ -271,3 +271,6 @@ Tes Getar HP mengirim satu pulsa 550 ms melalui jalur yang sama dengan getaran s
 
 ### v4.39 — Pemicu otomatis getar
 Motor getar berhasil diuji langsung oleh pemilik di v4.38. Gunakan pulsa kontinu 550–850 ms seperti tes manual; intensitas relatif melalui durasi/jeda. Sampel kontak awan aktual (bukan kamera) diambil pada frame terbaru, termasuk volume awan badai dalam profil CB. Keluar dari awan menghentikan penjadwalan tetapi pulsa terakhir boleh selesai; landing mengambil prioritas dan tidak dibatalkan oleh penuntasan insiden. Status Info mencatat kejadian terakhir. Jeda/keluar/menonaktifkan tetap membatalkan getar.
+
+### v4.40 — Layar HP dan getaran lebih panjang
+Toolbar dan status/Detail/Radar disusun bertingkat secara alami pada portrait; posisi pesan, kamera, dan NAV mengikuti tinggi aktual, termasuk safe area dan font besar. ND/TRK dan label mesin diberi ruang. Getar CB kontinu 1,2–1,8 detik dengan jeda 0,35 detik; touchdown 1,4–2,2 detik sekali sesuai intensitas. Tes 1,2 detik. Jeda/OFF/background menghentikan getar; tidak ada loop native.
