@@ -298,7 +298,7 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
    const lampGlow=tex(64,64,(c,w,h)=>{const r=w/2,g=c.createRadialGradient(r,r,0,r,r,r);g.addColorStop(0,'rgba(255,255,252,1)');g.addColorStop(.11,'rgba(255,252,239,.98)');g.addColorStop(.25,'rgba(255,243,207,.73)');g.addColorStop(.51,'rgba(255,228,168,.20)');g.addColorStop(1,'rgba(255,212,130,0)');c.fillStyle=g;c.fillRect(0,0,w,h)});
    const lampFlare=new T.SpriteMaterial({map:lampGlow,transparent:true,opacity:.86,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,fog:false});
    const lampBeam=new T.MeshBasicMaterial({color:0xfff0c8,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false,fog:false});
-   const glass=new T.MeshPhysicalMaterial({color:0x213844,roughness:.17,metalness:.30,clearcoat:.80,clearcoatRoughness:.065,envMap:reflectionSky,envMapIntensity:.65});
+   const glass=new T.MeshPhysicalMaterial({color:0x112530,roughness:.19,metalness:.18,clearcoat:.62,clearcoatRoughness:.08,envMap:reflectionSky,envMapIntensity:.40});glass.userData.skyBoostReflection=.52;
    const frame=new T.MeshStandardMaterial({color:F.mask?0x18252e:0x35444b,roughness:.54,metalness:.15});
    parts.push(lampLens,lampFlare,lampBeam,glass,frame)
   }
