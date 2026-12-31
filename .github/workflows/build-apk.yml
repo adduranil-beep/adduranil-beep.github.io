@@ -41,6 +41,7 @@ jobs:
             printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/sofia.jks"
             printf '%s\n' "$KS_PASS" > "$RUNNER_TEMP/sofia.pass"
             echo "nama=Sofia-Ali-APK" >> "$GITHUB_OUTPUT"
+            echo "uji=0" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::Secret keystore belum diisi. APK ini memakai kunci sementara (hanya untuk uji coba)."
             openssl rand -hex 24 > "$RUNNER_TEMP/sofia.pass"
@@ -48,6 +49,7 @@ jobs:
               -storepass:file "$RUNNER_TEMP/sofia.pass" -alias sofia-ali \
               -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Uji Coba"
             echo "nama=Sofia-Ali-APK-UJI" >> "$GITHUB_OUTPUT"
+            echo "uji=1" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Build APK
@@ -57,7 +59,18 @@ jobs:
           export ECJ_JAR="$(readlink -f /usr/share/java/eclipse-jdt-core.jar)"
           export SOFIA_SIGNING_KEY="$RUNNER_TEMP/sofia.jks"
           export SOFIA_KEYSTORE_PASSWORD_FILE="$RUNNER_TEMP/sofia.pass"
+          export SOFIA_TEST_BUILD="${{ steps.kunci.outputs.uji }}"
           bash android-app/build.sh "$RUNNER_TEMP/apk"
+          if [[ "$SOFIA_TEST_BUILD" == 1 ]]; then
+            apk="$RUNNER_TEMP/apk/Sofia-Ali-v4.44-UJI.apk"
+            "$ANDROID_BUILD_TOOLS/aapt2" dump badging "$apk" | grep -F "package: name='id.sofiaali.games.test'"
+          else
+            apk="$RUNNER_TEMP/apk/Sofia-Ali-v4.44.apk"
+            "$ANDROID_BUILD_TOOLS/aapt2" dump badging "$apk" | grep -F "package: name='id.sofiaali.games'"
+            # Public certificate fingerprint from the installed v4.42 release;
+            # publishing a differently signed APK would prevent an in-place update.
+            "$ANDROID_BUILD_TOOLS/apksigner" verify --print-certs "$apk" | grep -Fi "SHA-256 digest: d9e4a2e1617ac37ba541f911400ff0b1c73a6d49b10c046f517bd901ebe8f6f6"
+          fi
 
       - uses: actions/upload-artifact@v5
         with:
