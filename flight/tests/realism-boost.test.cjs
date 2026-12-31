@@ -5,8 +5,8 @@ test('boost improves only selected aircraft materials and preserves livery, rubb
  const reflection=new T.CubeTexture(),map=new T.Texture(),skin=new T.MeshPhysicalMaterial({map,roughness:.45,metalness:.07,clearcoat:.3});
  const wingPaint=new T.MeshPhysicalMaterial({roughness:.4,metalness:.15}),metal=new T.MeshStandardMaterial({roughness:.28,metalness:.72}),rubber=new T.MeshStandardMaterial({roughness:.94,metalness:.03}),light=new T.MeshBasicMaterial();
  B.aircraft(T,{skin,wingPaint,metal},reflection,true);
- assert.equal(skin.map,map);assert.equal(skin.roughness,.30);assert.equal(skin.metalness,.07);assert.equal(skin.clearcoat,.56);
- assert.equal(metal.metalness,.72);assert.equal(metal.roughness,.24);
+ assert.equal(skin.map,map);assert.equal(skin.roughness,.22);assert.equal(skin.metalness,.07);assert.equal(skin.clearcoat,.74);
+ assert.equal(metal.metalness,.72);assert.equal(metal.roughness,.20);
  assert.equal(rubber.roughness,.94);assert.equal(light.toneMapped,true);
  assert.ok(skin.bumpMap&&skin.bumpMap===wingPaint.bumpMap);assert.equal(skin.bumpMap.image.width,128);
  const skinAI=new T.MeshStandardMaterial({roughness:.4});B.aircraft(T,{skin:skinAI},reflection,false);assert.equal(skinAI.bumpMap,null);
@@ -29,10 +29,29 @@ test('terrain boost excludes photo mode, ocean and much of the airfield',()=>{
 });
 test('boost is loaded after flight engine, before deferred startup, and packaged on Android',()=>{
  const html=fs.readFileSync(__dirname+'/../index.html','utf8');
- assert.ok(html.indexOf('flight.js?v=446')<html.indexOf('realism-boost.js?v=446'));
+ assert.ok(html.indexOf('flight.js?v=447')<html.indexOf('realism-boost.js?v=447'));
  assert.match(source,/DOMContentLoaded',startEngine,\{once:true\}/);assert.match(source,/SkyRealismBoost\.aircraft\(T,/);assert.match(source,/SkyRealismBoost\.atmosphere\(sm\)/);
  const p=fs.readFileSync(__dirname+'/../../android-app/prepare_assets.py','utf8'),java=fs.readFileSync(__dirname+'/../../android-app/src/id/sofiaali/games/MainActivity.java','utf8');
  assert.ok(p.includes('"realism-boost.js"'));assert.ok(java.includes('path.equals("/flight/realism-boost.js")'));
  const c={window:{}};vm.runInNewContext(fs.readFileSync(__dirname+'/../realism-boost.js','utf8'),c);
  assert.equal(typeof c.window.SkyRealismBoost.diagnostics,'function');
+});
+
+test('continuous directional environment has horizon and sky variation without cube edge seams',()=>{
+ assert.deepEqual(B.faceDirection(0,1,.25),B.faceDirection(5,-1,.25));
+ assert.deepEqual(B.faceDirection(0,-1,.25),B.faceDirection(4,1,.25));
+ const top=B.reflectionSample(0,1,0),horizon=B.reflectionSample(1,0,0),earth=B.reflectionSample(0,-1,0);
+ assert.notDeepEqual(top,horizon);assert.ok(top[2]>top[0]);assert.ok(horizon.reduce((a,b)=>a+b,0)>earth.reduce((a,b)=>a+b,0));
+ for(let side=0;side<6;side++)for(const u of [-1,0,1])for(const v of [-1,0,1])assert.ok(B.reflectionSample(...B.faceDirection(side,u,v)).every(n=>Number.isInteger(n)&&n>=0&&n<=255));
+ const cube=B.environment(T,()=>({getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}})}));
+ assert.equal(cube.image.length,6);assert.equal(cube.image[0].width,128);assert.equal(cube.encoding,T.sRGBEncoding);
+ assert.match(source,/SkyRealismBoost.environment\(T,/);
+});
+test('gloss weather response retains paint, darkens at night and attenuates overcast',()=>{
+ const m=new T.MeshPhysicalMaterial({roughness:.4,metalness:.07}),cube=new T.CubeTexture();
+ B.aircraft(T,{skin:m},cube,true);
+ B.aircraftWeather([m],R.lighting(1,0),1,0);const sunny=m.envMapIntensity;assert.equal(m.clearcoat,.74);
+ B.aircraftWeather([m],R.lighting(1,1),1,1);assert.ok(m.envMapIntensity<sunny*.7);
+ B.aircraftWeather([m],R.lighting(0,0),0,0);assert.ok(m.envMapIntensity<sunny*.2);assert.ok(m.clearcoat<.4);
+ assert.equal(m.metalness,.07);assert.ok(m.bumpScale<=.01);
 });
