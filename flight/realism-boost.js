@@ -10,8 +10,6 @@ const SkyRealismBoost=(()=>{
  function reflectionSample(x,y,z){
   const len=Math.hypot(x,y,z)||1;x/=len;y/=len;z/=len;
   const above=soft(Math.max(0,y)*1.25),below=soft(Math.max(0,-y)*1.55);
-  // One continuous hemispherical environment, sampled on all six cube faces.
-  // Broad procedural cloud reflections: not a photo or a live sky capture.
   const sky=[209,228,239].map((c,i)=>blend(c,[59,123,183][i],above));
   const ground=[146,158,147].map((c,i)=>blend(c,[64,76,60][i],below));
   const base=sky.map((c,i)=>blend(ground[i],c,soft((y+.065)/.13)));
@@ -83,16 +81,13 @@ const SkyRealismBoost=(()=>{
  function atmosphere(mat){
   const s=mat.fragmentShader;
   mat.fragmentShader=patch(s,'  col=mix(col,cl,alpha);',`
-  // Stronger directional aerosol and blue scattering for atmospheric depth.
   float rayleigh=(.085+.065*(1.0-s*s))*day*(1.0-storm*.55);
   float aerialDepth=exp(-up*7.5)*(1.0-altitude*.66);
   col+=vec3(.065,.20,.38)*rayleigh*pow(up,.48);
   col=mix(col,hz,aerialDepth*.12*(1.0-storm*.40)*day);
   col=mix(col,col*vec3(.76,.87,1.01),altitude*up*day*.28);
-  // Mie-like forward scatter, with a broad aureole and a tight solar halo.
   float mie=(pow(s,18.0)*.18+pow(s,70.0)*.12)*exp(-up*4.2)*day*(1.0-storm*.55);
   col+=sunTint*mie;
-  // Enhanced volumetric cloud highlights and shaded bases.
   float cloudEdge=smoothstep(.28,.85,n1-n2*.32);
   float sheetShade=smoothstep(.25,.75,n2*.65+n3*.35);
   cl=mix(cl*.86,cl*1.10,cloudEdge);
@@ -102,7 +97,6 @@ const SkyRealismBoost=(()=>{
   counts.atmosphere++;return mat;
  }
  function cloud(mat){
-  // Reshape the visible density, without changing the weather/hazard geometry.
   mat.fragmentShader=patch(mat.fragmentShader,'  return smoothstep(-.09,.40,f)*smoothstep',`
   f+=.075*(n2-.50)+.09*(n3-.50)*(1.0-convective*.55);
   return smoothstep(-.12,.43,f)*smoothstep`,'cloud density');
@@ -111,8 +105,6 @@ const SkyRealismBoost=(()=>{
     float core=smoothstep(.13,.82,den);
     lit*=mix(1.035,.80,core*(1.0-transmission));
     float powder=(1.0-exp(-den*3.1))*transmission;
-    // Low-cost forward phase lobe + internal multiple-scattering approximation.
-    // Retain the light-density sample and 20-step march.
     float mu=clamp(dot(rd,sunLocal),-1.,1.);
     float forwardPhase=pow(max(0.,mu),5.);
     float backFill=(1.0-transmission)*(.035+.035*(1.0-core));
@@ -125,13 +117,13 @@ const SkyRealismBoost=(()=>{
   shader.fragmentShader=patch(shader.fragmentShader,anchor,`
    float photoCoverage=max(max(wideW,nearW),detailW);
    float dryLand=(1.-uPhoto)*(1.-sea)*(1.-photoCoverage*.85);
-   float relief=mix(1.045,.86,smoothstep(.035,.30,slope));
-   float microContrast=mix(.89,1.12,clamp(detail*.7+macro*.3,0.,1.));
-   float textureDepth=mix(1.,microContrast,.88*fine);
-   // Subtle terrain color separation only in procedural land, with distance fade.
-   float canopyContrast=mix(.98,1.06,forest*(1.-rock));
-   natural*=mix(1.,relief*textureDepth*canopyContrast,dryLand*(1.-airfield*.75));
-   natural=mix(natural,natural*vec3(.97,1.018,1.035),dryLand*aerial*.20);
+   float relief=mix(1.08,.78,smoothstep(.025,.32,slope));
+   float microContrast=mix(.85,1.22,clamp(detail*.75+macro*.35,0.,1.));
+   float textureDepth=mix(1.,microContrast,.92*fine);
+   float canopyContrast=mix(.96,1.10,forest*(1.-rock));
+   float rockAccent=mix(1.,1.08,rock*(1.-forest));
+   natural*=mix(1.,relief*textureDepth*canopyContrast*rockAccent,dryLand*(1.-airfield*.7));
+   natural=mix(natural,natural*vec3(.95,1.025,1.05),dryLand*aerial*.28);
    diffuseColor.rgb*=natural`,'terrain');
   counts.terrain++;
  }
