@@ -67,6 +67,8 @@ jobs:
                     await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v449-cloud.png',timeout:30000});
                     await p.locator('#home').evaluate(el=>el.click());
                     await p.locator('#pilot-name').fill('Test');
+                    await p.locator('#airline-select').selectOption('id');
+                    await p.locator('#fleet-select').selectOption('A320');
                     await p.locator('[data-mission="free"]').evaluate(el=>el.click());
                     await p.waitForFunction(()=>document.querySelector('#overlay').hidden&&Number(document.querySelector('#metric-alt').textContent.replace(/[^0-9]/g,''))>300,undefined,{timeout:30000});
                     await p.evaluate(()=>SkyWeather.manual('clear'));
@@ -76,12 +78,14 @@ jobs:
                     // Inspect the front-quarter and directly forward angles on a portrait phone.
                     await p.setViewportSize({width:390,height:844});
                     for(let i=0;i<3;i++)await p.locator('#camera-left').evaluate(el=>el.click());
-                    await p.locator('#camera-plus').evaluate(el=>el.click());
+                    await p.locator('#camera-minus').evaluate(el=>el.click());
+                    await p.locator('#focus-toggle').evaluate(el=>el.click());
                     await p.waitForTimeout(1200);
                     await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v449-front-quarter.png',timeout:30000});
                     for(let i=0;i<2;i++)await p.locator('#camera-left').evaluate(el=>el.click());
                     await p.waitForTimeout(1000);
                     await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v449-front.png',timeout:30000});
+                    await p.locator('#focus-toggle').evaluate(el=>el.click());
                     await p.setViewportSize({width:844,height:390});
                     await p.evaluate(()=>SkyWeather.manual('storm'));
                     await p.waitForTimeout(1200);
