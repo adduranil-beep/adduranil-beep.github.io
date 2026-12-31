@@ -61,10 +61,18 @@ jobs:
                     await p.evaluate(()=>SkyWeather.manual('clear'));
                     await p.locator('#view').evaluate(el=>el.click());
                     await p.waitForTimeout(1200);
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v447-day.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v448-day.png',timeout:30000});
                     await p.evaluate(()=>SkyWeather.manual('scattered'));
                     await p.waitForTimeout(1200);
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v447-cloud.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v448-cloud.png',timeout:30000});
+                    await p.locator('#home').evaluate(el=>el.click());
+                    await p.locator('#pilot-name').fill('Test');
+                    await p.locator('[data-mission="free"]').evaluate(el=>el.click());
+                    await p.waitForFunction(()=>document.querySelector('#overlay').hidden&&Number(document.querySelector('#metric-alt').textContent.replace(/[^0-9]/g,''))>300,undefined,{timeout:30000});
+                    await p.evaluate(()=>SkyWeather.manual('clear'));
+                    await p.locator('#view').evaluate(el=>el.click());
+                    await p.waitForTimeout(1800);
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v448-airborne.png',timeout:30000});
                     await p.evaluate(()=>SkyWeather.manual('storm'));
                     await p.waitForTimeout(1200);
                     await p.evaluate(()=>SkyWeather.manual('night'));
@@ -83,5 +91,5 @@ jobs:
         if: always()
         with:
           name: Skyways-render-check
-          path: ${{ runner.temp }}/skyways-v447-*.png
+          path: ${{ runner.temp }}/skyways-v448-*.png
           if-no-files-found: warn
