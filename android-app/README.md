@@ -129,3 +129,5 @@ Versi 4.47 (versionCode 80): reflection cube prosedural 128px per sisi dengan ar
 Versi 4.48 (versionCode 81): normal relief PBR dari tekstur terrain yang sudah ada dengan masker citra, air, cuaca dan bandara; warna lahan sesuai kelas geografis bila tersedia; awan jauh lebih berlapis, hamburan horizon dan kilau cat basah yang pulih saat kering. Tidak ada langkah ray-march, aset eksternal atau izin tambahan.
 
 Versi 4.49 (versionCode 82): siluet nose/radome sculpted, enam panel kaca kokpit 3D dengan bingkai dan wiper, sambungan radome melengkung, detail pitot, bilah fan bertwist dan spiral spinner. Seluruh tipe pemain menggunakan panel 3D; model dekoratif memakai tekstur ringan. Livery, fisika, roda, lampu dan kamera tetap.
+
+Versi 4.50 (versionCode 83): bentuk pesawat pemain diperbaiki; radome membulat (Airbus lebih tumpul, Boeing lebih ramping), kaca kokpit gelap dengan ambang mendatar dan bingkai jelas, topeng kaca A350/787, bibir mesin logam poles, saluran masuk mesin tidak lagi tembus pandang, fairing perut lebih penuh, serta albedo cat yang tidak lagi terlalu terang. Fisika, livery, simpanan dan izin tetap.
