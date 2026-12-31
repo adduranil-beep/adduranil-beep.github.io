@@ -61,10 +61,10 @@ jobs:
                     await p.evaluate(()=>SkyWeather.manual('clear'));
                     await p.locator('#view').evaluate(el=>el.click());
                     await p.waitForTimeout(1200);
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v448-day.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v449-day.png',timeout:30000});
                     await p.evaluate(()=>SkyWeather.manual('scattered'));
                     await p.waitForTimeout(1200);
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v448-cloud.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v449-cloud.png',timeout:30000});
                     await p.locator('#home').evaluate(el=>el.click());
                     await p.locator('#pilot-name').fill('Test');
                     await p.locator('[data-mission="free"]').evaluate(el=>el.click());
@@ -72,7 +72,17 @@ jobs:
                     await p.evaluate(()=>SkyWeather.manual('clear'));
                     await p.locator('#view').evaluate(el=>el.click());
                     await p.waitForTimeout(1800);
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v448-airborne.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v449-airborne.png',timeout:30000});
+                    // Inspect the front-quarter and directly forward angles on a portrait phone.
+                    await p.setViewportSize({width:390,height:844});
+                    for(let i=0;i<3;i++)await p.locator('#camera-left').evaluate(el=>el.click());
+                    await p.locator('#camera-plus').evaluate(el=>el.click());
+                    await p.waitForTimeout(1200);
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v449-front-quarter.png',timeout:30000});
+                    for(let i=0;i<2;i++)await p.locator('#camera-left').evaluate(el=>el.click());
+                    await p.waitForTimeout(1000);
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v449-front.png',timeout:30000});
+                    await p.setViewportSize({width:844,height:390});
                     await p.evaluate(()=>SkyWeather.manual('storm'));
                     await p.waitForTimeout(1200);
                     await p.evaluate(()=>SkyWeather.manual('night'));
@@ -91,5 +101,5 @@ jobs:
         if: always()
         with:
           name: Skyways-render-check
-          path: ${{ runner.temp }}/skyways-v448-*.png
+          path: ${{ runner.temp }}/skyways-v449-*.png
           if-no-files-found: warn
