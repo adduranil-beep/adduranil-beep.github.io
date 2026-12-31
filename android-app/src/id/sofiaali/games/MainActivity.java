@@ -150,6 +150,8 @@ public final class MainActivity extends Activity {
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
+        // Volume keys always control game audio, not the ringer.
+        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
         // Do not enter immersive mode or construct WebView before the launcher is visible.
         // Always reopen the launcher after process restoration; saved game data stays local.
         try { home(); }
@@ -259,6 +261,13 @@ public final class MainActivity extends Activity {
         try { startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ONLINE))); }
         catch(ActivityNotFoundException e){Toast.makeText(this,"Browser belum tersedia.",Toast.LENGTH_SHORT).show();}
     }
+    private void warnIfMuted(){
+        try{
+            android.media.AudioManager audio=(android.media.AudioManager)getSystemService(AUDIO_SERVICE);
+            if(audio!=null&&audio.getStreamVolume(android.media.AudioManager.STREAM_MUSIC)==0)
+                Toast.makeText(this,"Volume media HP masih 0. Tekan tombol volume naik.",Toast.LENGTH_LONG).show();
+        }catch(RuntimeException ignored){}
+    }
     // The online WebView has its own client and no appassets/native handlers.
     private static boolean onlineFlightPage(Uri u) {
         return "https".equalsIgnoreCase(u.getScheme()) &&
@@ -274,7 +283,7 @@ public final class MainActivity extends Activity {
             s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);
             s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSupportMultipleWindows(false);
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-            s.setCacheMode(WebSettings.LOAD_NO_CACHE);s.setMediaPlaybackRequiresUserGesture(true);
+            s.setCacheMode(WebSettings.LOAD_NO_CACHE);s.setMediaPlaybackRequiresUserGesture(false);
             game.setWebChromeClient(new WebChromeClient(){@Override public void onPermissionRequest(PermissionRequest r){r.deny();}});
             game.setWebViewClient(new WebViewClient(){
                 @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){return !req.isForMainFrame()||!onlineFlightPage(req.getUrl());}
@@ -292,7 +301,7 @@ public final class MainActivity extends Activity {
                     if(game==view&&req.isForMainFrame())showStartupFailure("Skyways online",new IllegalStateException("Internet unavailable"));
                 }
             });
-            setContentView(game);game.loadUrl(ONLINE_FLIGHT);game.post(new Runnable(){public void run(){immersive();}});
+            setContentView(game);warnIfMuted();game.loadUrl(ONLINE_FLIGHT);game.post(new Runnable(){public void run(){immersive();}});
         }catch(RuntimeException|LinkageError e){showStartupFailure("Skyways online",e);}
     }
     static boolean local(Uri uri) {
@@ -615,7 +624,7 @@ public final class MainActivity extends Activity {
         s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setAllowFileAccessFromFileURLs(false);
         s.setAllowUniversalAccessFromFileURLs(false);s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setSupportMultipleWindows(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        s.setMediaPlaybackRequiresUserGesture(true);s.setBuiltInZoomControls(false);s.setDisplayZoomControls(false);
+        s.setMediaPlaybackRequiresUserGesture(false);s.setBuiltInZoomControls(false);s.setDisplayZoomControls(false);
         game.setWebChromeClient(new WebChromeClient(){@Override public void onPermissionRequest(PermissionRequest req){req.deny();}});
         game.setWebViewClient(new WebViewClient(){
             @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest req){return serve(req);}
@@ -631,7 +640,7 @@ public final class MainActivity extends Activity {
                 if(game==view&&request.isForMainFrame()) showStartupFailure("Halaman game",new IllegalStateException("Local page unavailable"));
             }
         });
-        setContentView(game);game.loadUrl(url);game.post(new Runnable(){public void run(){immersive();}});
+        setContentView(game);warnIfMuted();game.loadUrl(url);game.post(new Runnable(){public void run(){immersive();}});
     }
     @Override public void onBackPressed() {
         if(game==null){super.onBackPressed();return;}

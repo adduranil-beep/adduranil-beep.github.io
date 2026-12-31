@@ -135,3 +135,5 @@ Versi 4.50 (versionCode 83): bentuk pesawat pemain diperbaiki; radome membulat (
 Versi 4.51 (versionCode 84): suara mesin berlapis (putaran kipas, buzz-saw, gemuruh jet, dua mesin sedikit berbeda, inersia putaran), decit ban dan motor roda/flap; radio Inggris memakai bank suara neural lokal dengan frasa ATC, read-back pilot, serta efek radio VHF. Pengumuman kabin Inggris memakai suara neural; radio dan kabin bahasa Indonesia tetap memakai suara perangkat. Tanpa izin baru.
 
 Versi 4.52 (versionCode 85): suara neural lokal berbahasa Indonesia untuk pilot, ATC dan kapten (Supertonic 3); suara perangkat hanya cadangan. Tanpa izin baru.
+
+Versi 4.53 (versionCode 86): suara lebih keras dan terdengar di speaker HP, tombol Tes Suara di menu Skyways, tombol volume mengatur volume media, peringatan bila volume media 0, serta pemulihan otomatis bila keluaran audio macet. Tanpa izin baru.

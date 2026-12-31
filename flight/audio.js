@@ -24,7 +24,7 @@
    storm:storm?.045:0,airport:s.ground&&s.v<32?.045*(1-clamp(s.v/40)):0,
    warning:!s.ground&&s.v<52-(s.flaps||0)*3&&!s.done};
  }
- let ctx=null, master, limiter, noise, brown, engineBus, engineTone, n1=0, packs=new Map(), clipCache=new Map(), voiceStops=[], voiceSource=null, voiceGain=null, voiceResolve=null, voiceEpoch=0, voiceCache=new Map(), speech=null, speechTimer=0, speechActive=false, nodes={}, prev=null, opts=true, volume=.60,lastUpdate=0, nextWarn=0,nextThunder=0, active=false,alarms=true,lastClick=-Infinity;
+ let ctx=null, master, limiter, noise, brown, engineBus, engineTone, n1=0, packs=new Map(), clipCache=new Map(), voiceStops=[], meter=null, testing=false, lastError='', clockAt=0, clockTime=-1, rebuilt=0, chains={}, voiceSource=null, voiceGain=null, voiceResolve=null, voiceEpoch=0, voiceCache=new Map(), speech=null, speechTimer=0, speechActive=false, nodes={}, prev=null, opts=true, volume=.85,lastUpdate=0, nextWarn=0,nextThunder=0, active=false,alarms=true,lastClick=-Infinity;
  try{alarms=localStorage.getItem('skyways-alarms')!=='off';opts=localStorage.getItem('skyways-sfx')!=='off';const v=localStorage.getItem('skyways-sfx-volume');if(v!==null)volume=clamp(Number(v))}catch{}
  function remember(){try{localStorage.setItem('skyways-sfx',opts?'on':'off');localStorage.setItem('skyways-sfx-volume',String(volume));localStorage.setItem('skyways-alarms',alarms?'on':'off')}catch{}}
  function smooth(param,v,seconds=.13){if(!ctx||!param)return;param.setTargetAtTime(v,ctx.currentTime,seconds)}
@@ -46,9 +46,13 @@
  function flutter(target,depth){for(const hz of [.23,.61,1.37]){const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=hz*(1+Math.random()*.1);g.gain.value=depth;o.connect(g).connect(target);o.start()}}
  function create(){
   const Audio=window.AudioContext||window.webkitAudioContext;if(!Audio)return false;
-  ctx=new Audio();master=ctx.createGain();master.gain.value=0;
+  // 'playback' uses a larger, steadier output buffer than the low-latency path.
+  try{ctx=new Audio({latencyHint:'playback'})}catch{ctx=new Audio()}
+  master=ctx.createGain();master.gain.value=0;
   limiter=ctx.createDynamicsCompressor();limiter.threshold.value=-16;limiter.knee.value=10;limiter.ratio.value=8;limiter.attack.value=.004;limiter.release.value=.16;
-  master.connect(limiter).connect(ctx.destination);
+  // Make-up gain and soft ceiling after the limiter: phones need the level.
+  const lift=ctx.createGain(),ceiling=ctx.createWaveShaper(),curve=new Float32Array(1025);for(let i=0;i<1025;i++){const x=i/512-1;curve[i]=Math.abs(x)<.6?x:Math.sign(x)*(.6+.36*Math.tanh((Math.abs(x)-.6)/.36))}ceiling.curve=curve;lift.gain.value=1.35;
+  meter=ctx.createAnalyser();meter.fftSize=2048;master.connect(limiter).connect(lift).connect(ceiling);ceiling.connect(meter);ceiling.connect(ctx.destination);
   noise=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate);
   const samples=noise.getChannelData(0);let seed=49387;
   for(let i=0;i<samples.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;samples[i]=(seed/4294967296*2-1)*.72}
@@ -57,14 +61,36 @@
   {const b=brown.getChannelData(0),raw=new Float32Array(len+fade);let y=0,peak=0;for(let i=0;i<raw.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;y=y*.985+(seed/4294967296*2-1)*.17;raw[i]=y}
    for(let i=0;i<len;i++){const k=i<fade?i/fade:1;b[i]=raw[i]*Math.sqrt(k)+(i<fade?raw[len+i]*Math.sqrt(1-k):0);peak=Math.max(peak,Math.abs(b[i]))}for(let i=0;i<len;i++)b[i]*=.9/peak}
   engineBus=ctx.createGain();engineTone=ctx.createBiquadFilter();engineTone.type='lowpass';engineTone.frequency.value=9000;engineTone.Q.value=.3;engineBus.connect(engineTone).connect(master);
+  // Small speakers cannot move air below ~400 Hz. Saturating the low end creates the
+  // upper harmonics that let the ear still perceive a deep engine on a phone.
+  const low=ctx.createBiquadFilter(),drive=ctx.createWaveShaper(),upper=ctx.createBiquadFilter(),body=ctx.createGain(),bend=new Float32Array(1025);for(let i=0;i<1025;i++){const x=i/512-1;bend[i]=Math.tanh(x*7+.5)-Math.tanh(.5)}
+  low.type='lowpass';low.frequency.value=260;drive.curve=bend;upper.type='bandpass';upper.frequency.value=820;upper.Q.value=.45;body.gain.value=.62;engineBus.connect(low).connect(drive).connect(upper).connect(body).connect(master);
   const buzzWave=harmonics(36,(i,r)=>(.35+r*.65)/Math.pow(i,.35)),bladeWave=harmonics(5,i=>[0,1,.32,.16,.07,.04][i]),propWave=harmonics(14,(i,r)=>(.7+r*.3)/Math.pow(i,1.05));
   const buzzBus=enginePair(buzzWave,40,.0035);
   nodes={jet:noiseSource('lowpass',500,.55,brown,engineBus),rumble:noiseSource('lowpass',120,.8,brown,engineBus),hiss:noiseSource('bandpass',2600,.45,noise,engineBus),core:noiseSource('bandpass',3100,9,noise,engineBus),
    fan:enginePair(propWave,100,.0032),whine:enginePair(bladeWave,450,.0021),buzz:buzzBus,cabinAir:noiseSource('lowpass',620,.4,brown),wind:noiseSource('bandpass',1900,.37),roll:noiseSource('lowpass',110),gear:noiseSource('bandpass',330,.8),rain:noiseSource('highpass',3400),storm:noiseSource('lowpass',70),airport:noiseSource('bandpass',260,.6)};
-  flutter(engineBus.gain,.05);
+  engineBus.gain.value=1.7;flutter(engineBus.gain,.09);
   return true;
  }
- function gesture(){if(!opts||volume===0)return;try{if(!ctx&&!create())return;if(ctx.state==='suspended')ctx.resume().catch(()=>{})}catch{opts=false;paint()}}
+ function gesture(){if(!opts||volume===0)return;try{if(!ctx&&!create())return;if(ctx.state!=='running')ctx.resume().catch(e=>{lastError=String(e?.message||e)})}
+  catch(e){// Never leave a half-built graph or silently flip the player's sound setting.
+   lastError=String(e?.message||e);try{ctx?.close()}catch{}ctx=null;resetGraph()}}
+ function resetGraph(){active=false;prev=null;nodes={};chains={};clipCache.clear();voiceSource=voiceGain=null;voiceStops.length=0;speechActive=false;clockTime=-1}
+ // Some phones report 'running' while the output clock is stuck (route change, call).
+ function watchdog(){const t=performance.now();if(!ctx||ctx.state!=='running'||t-clockAt<2500)return;if(clockTime===ctx.currentTime&&rebuilt<3){rebuilt++;lastError='output clock stopped';stopVoice();try{ctx.close()}catch{}ctx=null;resetGraph();gesture()}else clockTime=ctx?ctx.currentTime:-1;clockAt=t}
+ function level(){if(!meter)return 0;const b=new Float32Array(meter.fftSize);meter.getFloatTimeDomainData(b);let m=0;for(const x of b)m=Math.max(m,Math.abs(x));return m}
+ // Player-triggered check from the menu: proves whether sound leaves the game.
+ async function test(){
+  if(testing)return null;opts=true;if(volume<.5)volume=.85;remember();paint();gesture();
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));for(let i=0;i<20&&ctx?.state!=='running';i++)await wait(100);
+  if(!ctx||ctx.state!=='running')return {ok:false,text:'Audio belum aktif ('+(ctx?.state||'tidak didukung')+(lastError?' · '+lastError:'')+'). Ketuk tombol ini sekali lagi.'};
+  testing=true;active=true;master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setValueAtTime(volume*.80,ctx.currentTime);
+  let peak=0;const timer=setInterval(()=>{peak=Math.max(peak,level())},40);let id=false;try{id=localStorage.getItem('skyways-radio-lang')==='id'}catch{}
+  cabinChime();await wait(650);const voice=await say(['call','ready'],id?'pilot-id':'pilot');clearInterval(timer);testing=false;silence();
+  if(voice===null)return {ok:false,text:'Berkas suara pilot gagal dibuka'+(lastError?' · '+lastError:'')+'.'};
+  if(peak<.02)return {ok:false,text:'Game tidak menghasilkan sinyal suara'+(lastError?' · '+lastError:'')+'.'};
+  return {ok:true,text:'Game mengirim suara ('+Math.round(peak*100)+'%). Tidak terdengar? Naikkan volume MEDIA HP dan cek Bluetooth.'}
+ }
  function silence(){stopVoice();active=false;n1=0;prev=null;lastUpdate=0;nextWarn=nextThunder=0;if(ctx){master.gain.cancelScheduledValues(ctx.currentTime);master.gain.setTargetAtTime(0,ctx.currentTime,.018)}}
  // Only the bundled original speech files can be played. SFX are ducked under radio.
  function stopVoice(){voiceEpoch++;if(speech){try{window.speechSynthesis.cancel()}catch{}speech=null}clearTimeout(speechTimer);speechActive=false;for(const v of voiceStops.splice(0))try{v.stop()}catch{}if(voiceSource){try{voiceSource.stop()}catch{}voiceSource.disconnect();voiceSource=null}if(voiceGain){voiceGain.disconnect();voiceGain=null}if(voiceResolve){const r=voiceResolve;voiceResolve=null;r(false)}}
@@ -81,7 +107,6 @@
  }
  // Speaker chains are built once. Radio: VHF AM band 320-2900 Hz, firm compression
  // and mild transmitter clipping. Cabin: small PA horn with a short room reflection.
- let chains={};
  function speaker(kind){
   if(chains[kind])return chains[kind];
   const input=ctx.createGain(),out=ctx.createGain(),filter=(type,hz,q=.7)=>{const f=ctx.createBiquadFilter();f.type=type;f.frequency.value=hz;f.Q.value=q;return f};
@@ -101,7 +126,7 @@
   if(!/^(pilot|tower|control|cabin|pilot-id|atc-id|cabin-id)$/.test(name))return null;
   if(!packs.has(name)){
    const load=(async()=>{const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
-    try{const res=await fetch('radio/'+name+'.bin?v=452',{signal:ctrl.signal});if(!res.ok)throw Error('voice pack');const bytes=await res.arrayBuffer();if(bytes.byteLength>1500000)throw Error('voice pack size');
+    try{const res=await fetch('radio/'+name+'.bin?v=453',{signal:ctrl.signal});if(!res.ok)throw Error('voice pack');const bytes=await res.arrayBuffer();if(bytes.byteLength>1500000)throw Error('voice pack size');
      const size=new DataView(bytes).getUint32(0,true);return {bytes,base:4+size,index:JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,4,size)))}}finally{clearTimeout(timer)}})();
    packs.set(name,load);load.catch(()=>packs.delete(name));
   }
@@ -122,7 +147,7 @@
  async function say(ids,name,onstart){
   if(!Array.isArray(ids)||!ids.length||ids.length>16||!ctx||!active||!opts||volume===0||document.hidden)return false;
   stopVoice();const token=voiceEpoch;speechActive=true;let clips;
-  try{clips=await Promise.all(ids.map(id=>clip(name,id)))}catch{if(token===voiceEpoch){speechActive=false;return null}return false}
+  try{clips=await Promise.all(ids.map(id=>clip(name,id)))}catch(e){lastError=String(e?.message||e);if(token===voiceEpoch){speechActive=false;return null}return false}
   if(token!==voiceEpoch||!active||!opts||document.hidden)return false;
   const cabin=name.startsWith('cabin'),crew=name.startsWith('pilot'),input=speaker(cabin?'cabin':crew?'pilot':'tower'),start=ctx.currentTime+(cabin?.05:.16);let t=start;
   clips.forEach((c,i)=>{const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=c.buffer;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.006);g.gain.setValueAtTime(1,t+c.length-.012);g.gain.linearRampToValueAtTime(0,t+c.length);
@@ -193,9 +218,10 @@
  }
  function feedback(){if(!ctx||!active||!opts||volume===0||document.hidden)return;const now=ctx.currentTime;if(now-lastClick<.09)return;lastClick=now;pulse('click',.65)}
  function update(s){
+  if(testing)return;watchdog();
   if(!s.active||!opts||volume===0||document.hidden){if(active)silence();return}
   if(!ctx||ctx.state!=='running')return;
-  const now=ctx.currentTime;if(!active){active=true;prev=null;n1=clamp(s.thr);smooth(master.gain,volume*.58,.10);let id=false;try{id=localStorage.getItem('skyways-radio-lang')==='id'}catch{}for(const k of id?['pilot-id','atc-id']:['pilot','tower'])pack(k).catch(()=>{})}
+  const now=ctx.currentTime;if(!active){active=true;prev=null;n1=clamp(s.thr);smooth(master.gain,volume*.80,.10);let id=false;try{id=localStorage.getItem('skyways-radio-lang')==='id'}catch{}for(const k of id?['pilot-id','atc-id']:['pilot','tower'])pack(k).catch(()=>{})}
   if(s.alertPlay)alertTone(s.alertPlay);if(prev&&now-lastUpdate<.08)return;
   // Large fans take seconds to spool; follow the lever with realistic inertia.
   {const dt=clamp(now-lastUpdate,0,.5),want=clamp(s.thr),rate=(want>n1?.13+n1*.34:.30)*(s.turboprop?1.8:1);n1+=Math.max(-rate*dt,Math.min(rate*dt,want-n1))}lastUpdate=now;
@@ -207,7 +233,7 @@
   smooth(nodes.fan.gain.gain,(s.turboprop?m.fan*1.15:0)*duck);nodes.fan.tune(m.blade);nodes.whine.tune(m.blade);nodes.buzz.tune(m.shaft);
   smooth(nodes.rumble.filter.frequency,85+n1*95);smooth(nodes.hiss.filter.frequency,1700+n1*1500);
   // Fuselage insulation removes most engine treble on the flight deck.
-  smooth(engineTone.frequency,s.view===0?820:9000);
+  smooth(engineTone.frequency,s.view===0?1500:9000);
   smooth(nodes.wind.filter.frequency,850+clamp(s.v/145)*1500);smooth(nodes.roll.filter.frequency,65+clamp(s.v/95)*145);
   if(prev){if(!prev.ground&&s.ground){const hard=.45+Math.min(.55,Math.abs(s.landing||0)/9);pulse('touch',hard);chirp(s.view===0?hard*.45:hard)}if(prev.gear!==s.gear){pulse('gear');motor(196,4.2,.030);setTimeout(()=>pulse('gear',.8),4100)}if(prev.flaps!==s.flaps){pulse('flap',.5);motor(268,2.1,.022)}if(!prev.brake&&s.brake)pulse('brake');if(s.alertPlay===undefined&&prev.automatic&&!s.automatic)beep()}
   prev={ground:s.ground,gear:s.gear,flaps:s.flaps,brake:s.brake,automatic:s.automatic};
@@ -218,12 +244,15 @@
  function init(){
   for(const id of ['audio-toggle','audio-menu-toggle'])document.getElementById(id)?.addEventListener('click',()=>{opts=!opts;remember();paint();if(opts)gesture();else silence()});
   document.getElementById('alarm-toggle')?.addEventListener('click',()=>{alarms=!alarms;remember();paint()});
-  document.getElementById('audio-volume')?.addEventListener('input',e=>{volume=clamp(Number(e.target.value)/100);remember();if(volume===0)silence();else{gesture();if(active)smooth(master.gain,volume*.58)}});
+  document.getElementById('audio-volume')?.addEventListener('input',e=>{volume=clamp(Number(e.target.value)/100);remember();if(volume===0)silence();else{gesture();if(active)smooth(master.gain,volume*.80)}});
   // Audio is unlocked only by the player's own click, never before consent/gesture.
   document.addEventListener('click',e=>{if(e.target.closest('button:not([disabled])')&&!e.target.closest('#audio-toggle,#audio-menu-toggle,#alarm-toggle')){gesture();feedback()}},true);
   document.addEventListener('pointerdown',e=>{if(e.target.closest('[data-hold],#pilot-stick,#throttle,.deck-slider input')){gesture();feedback()}},true);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)silence()});
+  // Touch end also counts as a user gesture and arrives when a click is swallowed.
+  document.addEventListener('touchend',()=>{if(ctx&&ctx.state!=='running')gesture()},{capture:true,passive:true});
+  document.getElementById('audio-test')?.addEventListener('click',async()=>{const out=document.getElementById('audio-test-status');out.textContent='Memutar suara tes…';const r=await test();if(r){out.textContent=r.text;out.dataset.ok=String(r.ok);out.scrollIntoView({block:'center'})}});
   window.addEventListener('pagehide',silence);paint();
  }
- window.SkyAudio={voiceProfile,maleScore,speechText,init,gesture,cabinChime,incident:()=>pulse('impact',.9),update,silence,voice,say,speak,stopVoice,reset:()=>{stopVoice();prev=null},mix,status:()=>({enabled:opts,alarms,volume,active,voice:!!voiceSource||speechActive,context:ctx?.state||'none',gains:ctx?Object.fromEntries(Object.entries(nodes).map(([k,n])=>[k,n.gain.gain.value])):{},master:master?.gain.value||0})};
+ window.SkyAudio={test,level,voiceProfile,maleScore,speechText,init,gesture,cabinChime,incident:()=>pulse('impact',.9),update,silence,voice,say,speak,stopVoice,reset:()=>{stopVoice();prev=null},mix,status:()=>({enabled:opts,alarms,volume,active,voice:!!voiceSource||speechActive,error:lastError,context:ctx?.state||'none',gains:ctx?Object.fromEntries(Object.entries(nodes).map(([k,n])=>[k,n.gain.gain.value])):{},master:master?.gain.value||0})};
 })();

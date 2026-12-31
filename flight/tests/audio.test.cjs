@@ -23,3 +23,9 @@ test('engine cues: spool raises shaft and blade tone, buzz-saw only near take-of
  assert.equal(mid.buzz,0);assert(full.buzz>.05);assert(full.rumble>mid.rumble*1.8);assert(deck.hiss<full.hiss/3);assert(deck.cabinAir>0&&full.cabinAir===0);
  assert.equal(mix({thr:1,view:1,turboprop:true}).buzz,0);
 });
+
+test('menu has a sound test and Android routes volume keys to media audio',()=>{
+ const p=require('node:path'),html=fs.readFileSync(p.join(__dirname,'../index.html'),'utf8'),java=fs.readFileSync(p.join(__dirname,'../../android-app/src/id/sofiaali/games/MainActivity.java'),'utf8');
+ assert.match(html,/id="audio-test"/);assert.match(html,/id="audio-test-status"/);assert.equal(typeof context.window.SkyAudio.test,'function');
+ assert.match(java,/setVolumeControlStream\(android\.media\.AudioManager\.STREAM_MUSIC\)/);assert.ok(!java.includes('setMediaPlaybackRequiresUserGesture(true)'));
+});
