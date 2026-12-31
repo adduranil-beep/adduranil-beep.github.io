@@ -591,7 +591,7 @@ function naturalMaterial(root,lo){
  if(cover?.rgba){const [s,w,n,e]=cover.bounds,t=new T.DataTexture(cover.rgba(),SkyCover.N,SkyCover.N);t.flipY=true;t.needsUpdate=true;u.uCover.value=t;u.uCoverBounds.value.set(w,s,e,n);u.uCoverReady.value=1}
  root.userData.natural={uniforms:u,textures:cover?.rgba?[u.uCover.value]:[],near:false,wide:false};
  const mat=new T.MeshStandardMaterial({color:0xffffff,roughness:.96,metalness:0});
- mat.customProgramCacheKey=()=>'skyways-natural-v446';
+ mat.customProgramCacheKey=()=>'skyways-natural-v447';
  mat.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,u);
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 terrainMeta;\nvarying vec3 vLandPos; varying vec3 vLandNormal; varying vec2 vLandMeta;')
@@ -2204,6 +2204,7 @@ function updateCruiseMap(){
 }
 let lastAirframeVisual=0,lastShadowModel=null;
 function createReflectionSky(){
+ if(typeof SkyRealismBoost!=='undefined'&&SkyRealismBoost.environment)return SkyRealismBoost.environment(T,()=>document.createElement('canvas'));
  // Small original 6-face environment texture: horizon, light sky and ground color.
  const faces=[];
  for(let side=0;side<6;side++){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createLinearGradient(0,0,0,64);
