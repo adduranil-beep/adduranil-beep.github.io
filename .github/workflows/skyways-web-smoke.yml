@@ -39,6 +39,7 @@ jobs:
                   await ctx.routeWebSocket(/.*/, socket=>socket.close());
                   const p=await ctx.newPage(),errors=[];
                   p.on('pageerror',err=>errors.push(err.message));
+                  if(route==='/flight/')p.on('console',msg=>{if(/THREE\.WebGLProgram.*(error|invalid)|shader error|VALIDATE_STATUS/i.test(msg.text()))errors.push(msg.text().slice(0,900))});
                   await p.goto(origin+route,{waitUntil:'domcontentloaded',timeout:90000});
                   await p.locator(button).waitFor({state:'visible',timeout:90000});
                   await p.addStyleTag({content:'*,*::before,*::after{animation:none!important;transition:none!important}'});
@@ -53,7 +54,18 @@ jobs:
                   await p.locator(button).evaluate(el=>el.click());
                   try{await p.waitForFunction(stateCheck,undefined,{timeout:30000})}catch(e){console.error('STATE',route,await p.evaluate(()=>({state:typeof state==='undefined'?null:state,level:typeof level==='undefined'?null:level,player:typeof P==='undefined'?null:!!P,rpg:typeof G==='undefined'?null:!!G,flightError:document.querySelector('#err')?.hidden===false?document.querySelector('#err').textContent:null})),errors);throw e}
                   await p.waitForTimeout(1200);
-                  if(route==='/flight/')assert.ok(await p.locator('#err').isHidden(),await p.locator('#err').textContent());
+                  if(route==='/flight/'){
+                    assert.ok(await p.locator('#err').isHidden(),await p.locator('#err').textContent());
+                    await p.waitForFunction(()=>typeof SkyRealismBoost!=='undefined'&&Object.values(SkyRealismBoost.diagnostics()).every(n=>n>0),undefined,{timeout:30000});
+                    console.log('BOOST',JSON.stringify(await p.evaluate(()=>SkyRealismBoost.diagnostics())));
+                    await p.evaluate(()=>SkyWeather.manual('clear'));
+                    await p.locator('#view').evaluate(el=>el.click());
+                    await p.waitForTimeout(1200);
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v446-day.png',timeout:30000});
+                    await p.evaluate(()=>SkyWeather.manual('storm'));
+                    await p.waitForTimeout(1200);
+                    assert.ok(await p.locator('#err').isHidden(),await p.locator('#err').textContent());
+                  }
                   assert.deepEqual(errors,[],route+' JavaScript errors');
                   console.log('PASS '+route+' portrait menu, landscape game startup');
                 }catch(e){failures.push(route+': '+e.message);console.error('FAIL',route,e.message)}finally{await ctx.close()}
@@ -62,3 +74,9 @@ jobs:
             assert.deepEqual(failures,[],'Browser smoke failures');
           })().catch(error=>{console.error(error);process.exit(1)});
           JS
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: Skyways-render-check
+          path: ${{ runner.temp }}/skyways-v446-day.png
+          if-no-files-found: warn

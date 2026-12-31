@@ -258,6 +258,7 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
    const lampBeam=new T.MeshBasicMaterial({color:0xfff0c8,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false,fog:false});
    parts.push(lampLens,lampFlare,lampBeam)
   }
+  if(typeof SkyRealismBoost!=='undefined')SkyRealismBoost.aircraft(T,{shell,trim,skin,wingPaint,finPaint,metal,bladeMat,enginePaint},reflectionSky,paint===0xe8ecee);
   aircraftMaterials.set(key,parts);
  }
  const [body,trim,dark,rubber,metal,wingPaint,panel,skin,navL,navR,beacon,whiteLight,finPaint,bladeMat,enginePaint,lampLens,lampFlare,lampBeam]=aircraftMaterials.get(key);
@@ -590,7 +591,7 @@ function naturalMaterial(root,lo){
  if(cover?.rgba){const [s,w,n,e]=cover.bounds,t=new T.DataTexture(cover.rgba(),SkyCover.N,SkyCover.N);t.flipY=true;t.needsUpdate=true;u.uCover.value=t;u.uCoverBounds.value.set(w,s,e,n);u.uCoverReady.value=1}
  root.userData.natural={uniforms:u,textures:cover?.rgba?[u.uCover.value]:[],near:false,wide:false};
  const mat=new T.MeshStandardMaterial({color:0xffffff,roughness:.96,metalness:0});
- mat.customProgramCacheKey=()=>'skyways-natural-v431';
+ mat.customProgramCacheKey=()=>'skyways-natural-v446';
  mat.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,u);
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 terrainMeta;\nvarying vec3 vLandPos; varying vec3 vLandNormal; varying vec2 vLandMeta;')
@@ -700,6 +701,7 @@ function naturalMaterial(root,lo){
     totalEmissiveRadiance+=cityEmission(geo,density,blocked,airfield,uWet);
    }
   `);
+  if(typeof SkyRealismBoost!=='undefined')SkyRealismBoost.terrain(shader);
  };
  root.userData.natural.material=mat;
  return mat
@@ -1639,6 +1641,7 @@ function buildSky(){
   col+=vec3(.31,.36,.42)*m;
   gl_FragColor=vec4(col,1.0);
  }`});
+ if(typeof SkyRealismBoost!=='undefined')SkyRealismBoost.atmosphere(sm);
  sky=mesh(scene,new T.SphereGeometry(26000,32,20),sm);sky.renderOrder=-100;
  // Distant soft cloud sprites remain a cheap horizon representation. The
  // nearest clouds are actual bounded 3D volumes, sharing geometry and noise.
@@ -1654,7 +1657,7 @@ function buildSky(){
 
 }
 function cloudVolumeMaterial(noise,index){
- return new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{
+ const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{
   eye:{value:new T.Vector3()},inside:{value:0},shapeSeed:{value:index*.137},phase:{value:0},sunLocal:{value:new T.Vector3(-.5,.65,-.5)},noiseMap:{value:noise},cloudDark:{value:color(0x899eac)},cloudLight:{value:color(0xf4f5f3)},thickness:{value:1},fade:{value:1},convective:{value:0}
  },vertexShader:'varying vec3 localPos;void main(){localPos=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',fragmentShader:`
  varying vec3 localPos;uniform vec3 eye,sunLocal,cloudDark,cloudLight;
@@ -1701,6 +1704,7 @@ function cloudVolumeMaterial(noise,index){
   }
   if(sum.a<.005)discard;gl_FragColor=vec4(sum.rgb/max(sum.a,.001),sum.a*fade);
  }`});
+ return typeof SkyRealismBoost!=='undefined'?SkyRealismBoost.cloud(mat):mat;
 }
 // A continuous weather-density estimate evaluated in real scene coordinates
 // for the aircraft and camera independently. It is a visual effect, not a
@@ -2349,7 +2353,7 @@ function applyWeather(d,loc,status){
  for(const m of (surf.glows||[]))m.opacity=clamp(night*.83+(d.vis<4500?.25:0),0,.95);
  if(airportRoot?.userData.natural)airportRoot.userData.natural.uniforms.uWet.value=weatherWet;
  if(surf.terminalGlass){surf.terminalGlass.emissive.set(0xe6b77a);surf.terminalGlass.emissiveIntensity=night*.49;surf.terminalGlass.envMapIntensity=(.12+daylight*.24)*light.reflection}
- if(jet){for(const m of aircraftMaterials.get(jet.userData.materialKey)||[])if(m.envMap){m.envMapIntensity=(.16+daylight*.44)*light.reflection*(1-overcast*.30);if(m.isMeshPhysicalMaterial&&m.clearcoat>0)m.clearcoat=light.clearcoat}}
+ if(jet){const parts=aircraftMaterials.get(jet.userData.materialKey)||[];if(typeof SkyRealismBoost!=='undefined')SkyRealismBoost.aircraftWeather(parts,light,daylight,overcast);else for(const m of parts)if(m.envMap){m.envMapIntensity=(.16+daylight*.44)*light.reflection*(1-overcast*.30);if(m.isMeshPhysicalMaterial&&m.clearcoat>0)m.clearcoat=light.clearcoat}}
 
 }
 function weatherFX(t){
@@ -2900,8 +2904,9 @@ document.addEventListener('contextmenu',e=>{if(!gameTextEditable(e))e.preventDef
 document.addEventListener('selectstart',e=>{if(!gameTextEditable(e))e.preventDefault()},true);
 document.addEventListener('pointerdown',e=>{if(!gameTextEditable(e)&&window.getSelection()?.rangeCount)window.getSelection().removeAllRanges()},true);
 window.addEventListener('resize',()=>{if(renderer)resize()});$('scene').addEventListener('webglcontextlost',e=>{e.preventDefault();paused=true;SkyAudio.silence();cbHaptics?.stop();$('err').textContent='Grafis 3D dihentikan perangkat. Muat ulang simulator untuk melanjutkan.';$('err').hidden=false});
-loadBrandImages().then(()=>{cbHaptics=SkyIncidents.deviceHaptics();SkyAudio.init();SkySystems.init();SkySystems.configure({refreshWeather:()=>WX.request(weatherLocation(),true)});SkyRadar.init();cameraInput();pilotInput();init()}).catch(e=>{
+function startEngine(){loadBrandImages().then(()=>{cbHaptics=SkyIncidents.deviceHaptics();SkyAudio.init();SkySystems.init();SkySystems.configure({refreshWeather:()=>WX.request(weatherLocation(),true)});SkyRadar.init();cameraInput();pilotInput();init()}).catch(e=>{
  console.error(e);const err=$('err');err.hidden=false;
  const detail=String(e?.message||e||'');err.textContent=/WebGL|context creation/i.test(detail)?'Grafis 3D gagal diinisialisasi. Tutup dan buka kembali Skyways.':'Skyways gagal memuat sistem permainan. Muat ulang atau gunakan pembaruan APK terbaru. ('+detail.slice(0,100)+')';
-});
+});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',startEngine,{once:true});else startEngine();
 })();
