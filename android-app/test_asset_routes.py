@@ -17,6 +17,11 @@ root=Path(__file__).resolve().parent.parent
 java=(root/"android-app/src/id/sofiaali/games/MainActivity.java").read_text()
 methods=java[java.index("    static boolean local(Uri uri)"):java.index("    static String mime(String path)")]
 host="https://appassets.androidplatform.net"
+online_method=java[java.index("    private static boolean onlineFlightPage(Uri u)"):java.index("    private void launchOnlineFlight()")]
+online_url="https://adduranil-beep.github.io/flight/"
+online_cases=[(online_url,"true"),(online_url+"index.html","true"),(online_url+"?v=444","true")]
+online_cases.extend((u,"false") for u in ["http://adduranil-beep.github.io/flight/","https://adduranil-beep.github.io/","https://other.example/flight/","https://adduranil-beep.github.io:444/flight/","https://user@adduranil-beep.github.io/flight/",host+"/flight/","https://adduranil-beep.github.io/flight/../index.html"])
+
 apk=Path(sys.argv[1])
 cases=[]
 with zipfile.ZipFile(apk) as z:
@@ -102,11 +107,11 @@ public class RouteHarness {
   List<String> getQueryParameters(String key){return query().getOrDefault(key,Collections.emptyList());}
   String getQueryParameter(String key){List<String> a=getQueryParameters(key);return a.isEmpty()?null:a.get(0);}
  }
-"""+methods+radio+layout_method+haptic_method+"""
+"""+methods+radio+layout_method+haptic_method+online_method+"""
  public static void main(String[] args) throws Exception {
   BufferedReader input=new BufferedReader(new InputStreamReader(System.in)); String line; int n=0;
   while((line=input.readLine())!=null){
-   String[] row=line.split("\\t",3);String actual=String.valueOf(row[0].equals("haptic")?cbHapticKind(new Uri(row[1])):row[0].equals("layout")?airportLayoutUrl(new Uri(row[1])):row[0].equals("radio")?radioText(new Uri(row[1])):assetPath(new Uri(row[1])));
+   String[] row=line.split("\\t",3);String actual=String.valueOf(row[0].equals("online")?onlineFlightPage(new Uri(row[1])):row[0].equals("haptic")?cbHapticKind(new Uri(row[1])):row[0].equals("layout")?airportLayoutUrl(new Uri(row[1])):row[0].equals("radio")?radioText(new Uri(row[1])):assetPath(new Uri(row[1])));
    if(!actual.equals(row[2]))throw new AssertionError(row[1]+" expected "+row[2]+" got "+actual);n++;
   }
   System.out.println(n+" actual Java asset and speech route checks passed");
@@ -120,5 +125,5 @@ with tempfile.TemporaryDirectory() as tmp:
         subprocess.run(["javac","-d",tmp,str(src)],check=True)
     else:
         subprocess.run(["java","-jar",os.environ["ECJ_JAR"],"-source","1.8","-target","1.8","-proc:none","-d",tmp,str(src)],check=True)
-    subprocess.run(["java","-cp",tmp,"RouteHarness"],input="".join(kind+"\t"+a+"\t"+b+"\n" for kind,rows in [("asset",cases),("radio",speech_cases),("layout",layout_cases),("haptic",haptic_cases)] for a,b in rows),text=True,check=True)
+    subprocess.run(["java","-cp",tmp,"RouteHarness"],input="".join(kind+"\t"+a+"\t"+b+"\n" for kind,rows in [("asset",cases),("radio",speech_cases),("layout",layout_cases),("haptic",haptic_cases),("online",online_cases)] for a,b in rows),text=True,check=True)
 print(f"{count} reference images byte-identical to source, all packaged files and scripts reachable")
