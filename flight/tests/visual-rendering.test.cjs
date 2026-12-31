@@ -44,7 +44,7 @@ test('ocean is a weather-aware wave shader and realism loads before flight engin
  const m=SkyRealism.ocean(T);assert.ok(m.uniforms.time&&m.uniforms.day&&m.uniforms.sunDir);
  assert.match(m.fragmentShader,/fresnel/);assert.match(m.fragmentShader,/reflect\(/);assert.match(s,/SkyRealism.ocean\(T\)/);
  const html=fs.readFileSync(__dirname+'/../index.html','utf8');
- assert.ok(html.indexOf('src="realism.js?v=449"')>=0&&html.indexOf('src="realism.js?v=449"')<html.indexOf('src="flight.js?v=449"'));
+ assert.ok(html.indexOf('src="realism.js?v=450"')>=0&&html.indexOf('src="realism.js?v=450"')<html.indexOf('src="flight.js?v=450"'));
 });
 
 test('HDR solar phases are independent of cloud cover and interpolate without jumps',()=>{
@@ -102,4 +102,11 @@ test('six cockpit panes are symmetric, outward-facing and sit above the actual l
  assert.match(s,/windshieldGeometry\(T,hullSections,F,boeing,hump,true\)/);
  assert.match(s,/if\(paint!==0xe8ecee\)\{if\(F.mask\)poly/);
  assert.match(s,/fan spinner spiral/);
+});
+
+test('radome cap is rounded, cowl lip is metal and inlet duct faces inward',()=>{
+ assert.match(s,/\[\.02,\.07,\.16,\.30,\.50,\.75\]\.map\(t=>\{const r=Math\.sqrt\(t\)/);
+ assert.match(s,/nacelle\(\[\[1\.17,-2\.78\],\[1\.20,-2\.83\][^;]*\],metal\)/);
+ const outward=(a,b)=>{const g=new T.LatheGeometry([a,b].map(p=>new T.Vector2(...p)),16),p=g.attributes.position,i=g.index;const v=k=>new T.Vector3().fromBufferAttribute(p,i.getX(k)),A=v(0),n=v(1).sub(A).cross(v(2).sub(A));if(n.lengthSq()<1e-9)return null;return Math.sign(n.x*A.x+n.z*A.z)};
+ assert.equal(outward([1.62,-2.1],[1.62,-1.4]),-outward([1.22,-1.7],[1.17,-2.44]));
 });
