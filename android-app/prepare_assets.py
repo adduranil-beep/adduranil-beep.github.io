@@ -11,7 +11,7 @@ web.mkdir(parents=True,exist_ok=True)
 (web/"legenda").mkdir(exist_ok=True)
 (web/"alb").mkdir(exist_ok=True)
 (web/"flight").mkdir(exist_ok=True)
-for name in ("index.html", "flight.js", "realism.js", "realism-boost.js", "performance.js", "ground.js", "airport-detail.js", "airport-detail-data.js", "airport-layout.js", "airport-layout-data.js", "landcover.js", "landcover-data.js", "deck.js", "airlines.js", "brand-assets.js", "indonesia-livery.js", "panels.js", "panel-ui.js", "alerts.js", "incidents.js", "audio.js", "systems.js", "radar.js", "routes.js", "airports.js", "weather.js", "runways.js", "navigation.js", "elevation.js", "elevation-offline.js", "earth.webp", "indonesia.webp", "night-lights.webp", "night-regions.webp"):
+for name in ("index.html", "flight.js", "realism.js", "realism-boost.js", "performance.js", "ground.js", "airport-detail.js", "airport-detail-data.js", "airport-layout.js", "airport-layout-data.js", "landcover.js", "landcover-data.js", "deck.js", "airlines.js", "brand-assets.js", "indonesia-livery.js", "panels.js", "panel-ui.js", "alerts.js", "incidents.js", "audio.js", "radio-voice.js", "systems.js", "radar.js", "routes.js", "airports.js", "weather.js", "runways.js", "navigation.js", "elevation.js", "elevation-offline.js", "earth.webp", "indonesia.webp", "night-lights.webp", "night-regions.webp"):
     shutil.copy2(root/"flight"/name, web/"flight"/name)
 
 if (root/"flight"/"flight.js").stat().st_size < 200_000:
@@ -69,6 +69,9 @@ for key in ("ready","climb","cruise","approach","landed","manual","weather","fre
     for role in ("p",):
         name=f"{key}-{role}.mp3"
         shutil.copy2(root/"flight"/"radio"/name,web/"flight"/"radio"/name)
+
+for name in ("pilot","tower","control","cabin"):
+    shutil.copy2(root/"flight"/"radio"/(name+".bin"),web/"flight"/"radio"/(name+".bin"))
 
 (web/"mine").mkdir(exist_ok=True)
 for name in ("index.html","world.js","mine.js"):
