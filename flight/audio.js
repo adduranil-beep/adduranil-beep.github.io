@@ -98,10 +98,10 @@
   out.connect(master);return chains[kind]=input;
  }
  async function pack(name){
-  if(!/^(pilot|tower|control|cabin)$/.test(name))return null;
+  if(!/^(pilot|tower|control|cabin|pilot-id|atc-id|cabin-id)$/.test(name))return null;
   if(!packs.has(name)){
    const load=(async()=>{const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
-    try{const res=await fetch('radio/'+name+'.bin?v=451',{signal:ctrl.signal});if(!res.ok)throw Error('voice pack');const bytes=await res.arrayBuffer();if(bytes.byteLength>1500000)throw Error('voice pack size');
+    try{const res=await fetch('radio/'+name+'.bin?v=452',{signal:ctrl.signal});if(!res.ok)throw Error('voice pack');const bytes=await res.arrayBuffer();if(bytes.byteLength>1500000)throw Error('voice pack size');
      const size=new DataView(bytes).getUint32(0,true);return {bytes,base:4+size,index:JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,4,size)))}}finally{clearTimeout(timer)}})();
    packs.set(name,load);load.catch(()=>packs.delete(name));
   }
@@ -124,13 +124,13 @@
   stopVoice();const token=voiceEpoch;speechActive=true;let clips;
   try{clips=await Promise.all(ids.map(id=>clip(name,id)))}catch{if(token===voiceEpoch){speechActive=false;return null}return false}
   if(token!==voiceEpoch||!active||!opts||document.hidden)return false;
-  const cabin=name==='cabin',input=speaker(cabin?'cabin':name==='pilot'?'pilot':'tower'),start=ctx.currentTime+(cabin?.05:.16);let t=start;
+  const cabin=name.startsWith('cabin'),crew=name.startsWith('pilot'),input=speaker(cabin?'cabin':crew?'pilot':'tower'),start=ctx.currentTime+(cabin?.05:.16);let t=start;
   clips.forEach((c,i)=>{const src=ctx.createBufferSource(),g=ctx.createGain();src.buffer=c.buffer;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.006);g.gain.setValueAtTime(1,t+c.length-.012);g.gain.linearRampToValueAtTime(0,t+c.length);
    src.connect(g).connect(input);src.start(t,c.from,c.length+.01);src.onended=()=>{src.disconnect();g.disconnect()};voiceStops.push(src);t+=c.length+(i<clips.length-1?gap(ids[i],cabin):0)});
   if(!cabin){
    // Open carrier: hiss under the voice, key-up click and squelch tail.
-   const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain(),level=name==='pilot'?.010:.026,on=start-.11,off=t+.05;src.buffer=noise;src.loop=true;f.type='bandpass';f.frequency.value=1750;f.Q.value=.5;
-   g.gain.setValueAtTime(0,on);g.gain.linearRampToValueAtTime(level*3.2,on+.008);g.gain.setTargetAtTime(level,on+.02,.02);g.gain.setValueAtTime(level,off);g.gain.linearRampToValueAtTime(name==='pilot'?.03:.11,off+.012);g.gain.setValueAtTime(name==='pilot'?.03:.11,off+.075);g.gain.linearRampToValueAtTime(0,off+.09);
+   const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain(),level=crew?.010:.026,on=start-.11,off=t+.05;src.buffer=noise;src.loop=true;f.type='bandpass';f.frequency.value=1750;f.Q.value=.5;
+   g.gain.setValueAtTime(0,on);g.gain.linearRampToValueAtTime(level*3.2,on+.008);g.gain.setTargetAtTime(level,on+.02,.02);g.gain.setValueAtTime(level,off);g.gain.linearRampToValueAtTime(crew?.03:.11,off+.012);g.gain.setValueAtTime(crew?.03:.11,off+.075);g.gain.linearRampToValueAtTime(0,off+.09);
    src.connect(f).connect(g).connect(master);src.start(on,Math.random()*2);src.stop(off+.12);src.onended=()=>{src.disconnect();f.disconnect();g.disconnect()};voiceStops.push(src);t=off+.10;
   }
   onstart?.();
@@ -195,7 +195,7 @@
  function update(s){
   if(!s.active||!opts||volume===0||document.hidden){if(active)silence();return}
   if(!ctx||ctx.state!=='running')return;
-  const now=ctx.currentTime;if(!active){active=true;prev=null;n1=clamp(s.thr);smooth(master.gain,volume*.58,.10);for(const k of ['pilot','tower'])pack(k).catch(()=>{})}
+  const now=ctx.currentTime;if(!active){active=true;prev=null;n1=clamp(s.thr);smooth(master.gain,volume*.58,.10);let id=false;try{id=localStorage.getItem('skyways-radio-lang')==='id'}catch{}for(const k of id?['pilot-id','atc-id']:['pilot','tower'])pack(k).catch(()=>{})}
   if(s.alertPlay)alertTone(s.alertPlay);if(prev&&now-lastUpdate<.08)return;
   // Large fans take seconds to spool; follow the lever with realistic inertia.
   {const dt=clamp(now-lastUpdate,0,.5),want=clamp(s.thr),rate=(want>n1?.13+n1*.34:.30)*(s.turboprop?1.8:1);n1+=Math.max(-rate*dt,Math.min(rate*dt,want-n1))}lastUpdate=now;

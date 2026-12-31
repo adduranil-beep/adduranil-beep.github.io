@@ -44,16 +44,15 @@ def trim(x,sr):
  e=np.convolve(np.abs(x),np.ones(sr//100)/(sr//100),'same');k=np.where(e>.006)[0]
  if not len(k):raise SystemExit('silent clip')
  a,b=max(0,k[0]-sr//100),min(len(x),k[-1]+sr//40);x=x[a:b].copy();f=sr//200;x[:f]*=np.linspace(0,1,f);x[-f:]*=np.linspace(1,0,f);return x
-def main():
- m=pathlib.Path(sys.argv[1]);wav=pathlib.Path(sys.argv[2]) if len(sys.argv)>2 else None
- tts=sherpa_onnx.OfflineTts(sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(kokoro=sherpa_onnx.OfflineTtsKokoroModelConfig(model=str(m/'model.onnx'),voices=str(m/'voices.bin'),tokens=str(m/'tokens.txt'),data_dir=str(m/'espeak-ng-data')),num_threads=2)))
- for name,(clips,sid,speed,rate,bits) in PACKS.items():
+def build(packs,speak,wav):
+ """packs: name -> (clips, speaker, tempo, rate, bitrate); speak(text,speaker,tempo) -> samples, rate."""
+ for name,(clips,sid,speed,rate,bits) in packs.items():
   index,blob,secs={},b'',0
   for key,text in clips.items():
    old=wav/name/(key+'.txt') if wav else None  # optional cache: only changed lines are re-spoken
    if old and old.exists() and old.read_text()==text:x,sr=sf.read(wav/name/(key+'.wav'))
    else:
-    a=tts.generate(text,sid=sid,speed=speed);sr=a.sample_rate;x=trim(np.asarray(a.samples,dtype=np.float64),sr)
+    x,sr=speak(text,sid,speed);x=trim(np.asarray(x,dtype=np.float64),sr)
     x=x/max(1e-6,np.sqrt(np.mean(x**2)))*.11;x=np.tanh(x*1.05)
     if wav:(wav/name).mkdir(parents=True,exist_ok=True);sf.write(wav/name/(key+'.wav'),x,sr);old.write_text(text)
    secs+=len(x)/sr
@@ -64,4 +63,10 @@ def main():
    index[key]=[len(blob),len(data)];blob+=data
   h=json.dumps(index,separators=(',',':')).encode();(root/(name+'.bin')).write_bytes(struct.pack('<I',len(h))+h+blob)
   print(name,len(clips),'clips',round(secs),'s',(len(h)+len(blob))//1024,'KB',flush=True)
+def main():
+ m=pathlib.Path(sys.argv[1]);wav=pathlib.Path(sys.argv[2]) if len(sys.argv)>2 else None
+ # sherpa-onnx 1.12: the 2.x series needs a separate lexicon for this model.
+ tts=sherpa_onnx.OfflineTts(sherpa_onnx.OfflineTtsConfig(model=sherpa_onnx.OfflineTtsModelConfig(kokoro=sherpa_onnx.OfflineTtsKokoroModelConfig(model=str(m/'model.onnx'),voices=str(m/'voices.bin'),tokens=str(m/'tokens.txt'),data_dir=str(m/'espeak-ng-data')),num_threads=2)))
+ def speak(text,sid,speed):a=tts.generate(text,sid=sid,speed=speed);return a.samples,a.sample_rate
+ build(PACKS,speak,wav)
 if __name__=='__main__':main()

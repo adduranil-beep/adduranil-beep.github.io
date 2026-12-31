@@ -70,7 +70,7 @@ for key in ("ready","climb","cruise","approach","landed","manual","weather","fre
         name=f"{key}-{role}.mp3"
         shutil.copy2(root/"flight"/"radio"/name,web/"flight"/"radio"/name)
 
-for name in ("pilot","tower","control","cabin"):
+for name in ("pilot","tower","control","cabin","pilot-id","atc-id","cabin-id"):
     shutil.copy2(root/"flight"/"radio"/(name+".bin"),web/"flight"/"radio"/(name+".bin"))
 
 (web/"mine").mkdir(exist_ok=True)

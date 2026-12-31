@@ -15,7 +15,7 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 mkdir -p "$WORK/assets" "$WORK/classes" "$WORK/dex"
 MANIFEST="$DIR/AndroidManifest.xml"
-APK_NAME="Sofia-Ali-v4.51.apk"
+APK_NAME="Sofia-Ali-v4.52.apk"
 # A temporary signing key must never impersonate the installed production app.
 # The test package has separate app storage and can coexist with the original.
 if [[ "${SOFIA_TEST_BUILD:-0}" == "1" ]]; then
@@ -33,7 +33,7 @@ for old,new in (
     s=s.replace(old,new,1)
 Path(sys.argv[2]).write_text(s,encoding="utf-8")
 PYMANIFEST
-    APK_NAME="Sofia-Ali-v4.51-UJI.apk"
+    APK_NAME="Sofia-Ali-v4.52-UJI.apk"
 fi
 python3 "$DIR/prepare_assets.py" "$WORK/assets"
 "$ANDROID_BUILD_TOOLS/aapt2" compile --dir "$DIR/res" -o "$WORK/res.zip"
