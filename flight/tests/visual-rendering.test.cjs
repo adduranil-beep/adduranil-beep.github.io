@@ -6,8 +6,8 @@ test('shared materials use updated defaults and retain explicit reflective overr
  const sky=new T.Texture(),c={T,reflectionSky:sky};
  vm.runInNewContext(s.slice(s.indexOf('function material('),s.indexOf('const palette='))+';this.material=material;',c);
  const base=c.material(0xffffff),shiny=c.material(0xffffff,.3,.2);
- assert.equal(base.roughness,.65);assert.equal(base.metalness,.08);
- assert.equal(shiny.roughness,.3);assert.equal(shiny.metalness,.2);assert.equal(shiny.envMap,sky);assert.equal(shiny.envMapIntensity,.55);
+ assert.equal(base.roughness,.52);assert.equal(base.metalness,.12);
+ assert.equal(shiny.roughness,.3);assert.equal(shiny.metalness,.2);assert.equal(shiny.envMap,sky);assert.equal(shiny.envMapIntensity,.85);
 });
 
 test('cloud volume uses finer marching, light absorption and a sun-facing silver lining',()=>{
@@ -20,9 +20,9 @@ test('cloud volume uses finer marching, light absorption and a sun-facing silver
 
 test('clear daytime sky and exposure survive weather updates while night stays dark',()=>{
  assert.match(s,/zenith:\{value:color\(0x2f78c2\)\}/);
- assert.match(s,/new T\.Color\(0x09142c\)\.lerp\(new T\.Color\(0x2f78c2\),daylight\)/);
+ assert.match(s,/new T\.Color\(0x09142c\)\.lerp\(new T\.Color\(0x0f4a8a\),daylight\)/);
  assert.match(s,/renderer\.toneMappingExposure=1\.15/);
  const exposure=s.match(/renderer\.toneMappingExposure=([^;]+);setSkyWeather/);
- assert.ok(exposure);assert.ok(Math.abs(vm.runInNewContext(exposure[1],{daylight:1})-1.15)<1e-9);
+ assert.ok(exposure);assert.ok(Math.abs(vm.runInNewContext(exposure[1],{daylight:1})-1.35)<1e-9);
  assert.equal(vm.runInNewContext(exposure[1],{daylight:0}),.79);
 });

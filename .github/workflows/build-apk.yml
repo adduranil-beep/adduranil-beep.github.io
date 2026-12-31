@@ -1,0 +1,65 @@
+name: Build APK Android
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Pasang alat build
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ecj ffmpeg
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Siapkan kunci tanda tangan
+        id: kunci
+        env:
+          KS_B64: ${{ secrets.SOFIA_KEYSTORE_BASE64 }}
+          KS_PASS: ${{ secrets.SOFIA_KEYSTORE_PASSWORD }}
+        run: |
+          umask 077
+          if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
+            printf '%s' "$KS_B64" | base64 -d > "$RUNNER_TEMP/sofia.jks"
+            printf '%s\n' "$KS_PASS" > "$RUNNER_TEMP/sofia.pass"
+            echo "nama=Sofia-Ali-APK" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Secret keystore belum diisi. APK ini memakai kunci sementara (hanya untuk uji coba)."
+            openssl rand -hex 24 > "$RUNNER_TEMP/sofia.pass"
+            keytool -genkeypair -keystore "$RUNNER_TEMP/sofia.jks" -storetype PKCS12 \
+              -storepass:file "$RUNNER_TEMP/sofia.pass" -alias sofia-ali \
+              -keyalg RSA -keysize 3072 -validity 10000 -dname "CN=Uji Coba"
+            echo "nama=Sofia-Ali-APK-UJI" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build APK
+        run: |
+          export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          export ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          export ECJ_JAR="$(readlink -f /usr/share/java/eclipse-jdt-core.jar)"
+          export SOFIA_SIGNING_KEY="$RUNNER_TEMP/sofia.jks"
+          export SOFIA_KEYSTORE_PASSWORD_FILE="$RUNNER_TEMP/sofia.pass"
+          bash android-app/build.sh "$RUNNER_TEMP/apk"
+
+      - uses: actions/upload-artifact@v5
+        with:
+          name: ${{ steps.kunci.outputs.nama }}
+          path: ${{ runner.temp }}/apk/*.apk
+          if-no-files-found: error
+
+      - name: Hapus kunci
+        if: always()
+        run: rm -f "$RUNNER_TEMP/sofia.jks" "$RUNNER_TEMP/sofia.pass"

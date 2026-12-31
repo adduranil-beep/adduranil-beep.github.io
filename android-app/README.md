@@ -112,3 +112,5 @@ Versi 3.5 (versionCode 28): antarmuka Skyways lebih rapi dengan kartu instrumen,
   Audio sumber tetap utuh dan tidak diubah; hanya encoding salinan APK disesuaikan agar unduhan di bawah 5 MiB.
 
 - v4.23 (versionCode 56): CGK memiliki apron, terminal dan jalur taxi berdasarkan peta OpenStreetMap, docking T3 SIM dan lapisan NAV; runway lebih kontras pada semua bandara. Tidak ada izin baru atau perubahan package/signing.
+
+- v4.43 (versionCode 76): flight.js dipulihkan, pencahayaan siang dan warna langit Skyways lebih kuat, pesan nama pilot lebih jelas, dan workflow GitHub Actions "Build APK Android". prepare_assets.py menolak flight.js yang terpotong. Tidak ada izin baru.
