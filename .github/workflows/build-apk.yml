@@ -2,6 +2,8 @@ name: Build APK Android
 
 on:
   workflow_dispatch:
+  push:
+    branches: [nil/android-game-apk]
 
 permissions:
   contents: read
@@ -17,6 +19,9 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+
+      - name: Uji simulator
+        run: node --test flight/tests/*.test.cjs mine/tests/*.test.cjs
 
       - name: Pasang alat build
         run: |
