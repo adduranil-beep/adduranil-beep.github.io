@@ -22,14 +22,15 @@ test('air and cloud shaders are enhanced without extra ray-march steps or textur
  assert.equal((shader.match(/texture2D\(noiseMap/g)||[]).length,3);
 });
 test('terrain boost excludes photo mode, ocean and much of the airfield',()=>{
- const shader={fragmentShader:'   float photoCoverage=max(max(wideW,nearW),detailW);diffuseColor.rgb*=natural'};
- B.terrain(shader);assert.match(shader.fragmentShader,/dryLand=\(1.-uPhoto\)\*\(1.-sea\)/);assert.match(shader.fragmentShader,/fine/);assert.match(shader.fragmentShader,/airfield\*\.75/);
+ const shader={fragmentShader:'   float photoCoverage=max(max(wideW,nearW),detailW);diffuseColor.rgb*=natural\n#include <normal_fragment_maps>'};
+ B.terrain(shader);assert.match(shader.fragmentShader,/dryLand=\(1.-uPhoto\)\*\(1.-max\(sea,boostWater\)\)/);assert.match(shader.fragmentShader,/fine/);assert.match(shader.fragmentShader,/airfield\*\.75/);
+ assert.match(shader.fragmentShader,/boostTerrainHeight=.*fine.*uPhoto.*boostWater.*photoCoverage/);assert.match(shader.fragmentShader,/dFdx\(boostTerrainHeight\)/);assert.ok(!shader.fragmentShader.includes('texture2D('));
  assert.match(source,/SkyRealismBoost\.terrain\(shader\)/);
  assert.throws(()=>B.terrain({fragmentShader:'broken anchor'}),/missing terrain shader anchor/);
 });
 test('boost is loaded after flight engine, before deferred startup, and packaged on Android',()=>{
  const html=fs.readFileSync(__dirname+'/../index.html','utf8');
- assert.ok(html.indexOf('flight.js?v=447')<html.indexOf('realism-boost.js?v=447'));
+ assert.ok(html.indexOf('flight.js?v=448')<html.indexOf('realism-boost.js?v=448'));
  assert.match(source,/DOMContentLoaded',startEngine,\{once:true\}/);assert.match(source,/SkyRealismBoost\.aircraft\(T,/);assert.match(source,/SkyRealismBoost\.atmosphere\(sm\)/);
  const p=fs.readFileSync(__dirname+'/../../android-app/prepare_assets.py','utf8'),java=fs.readFileSync(__dirname+'/../../android-app/src/id/sofiaali/games/MainActivity.java','utf8');
  assert.ok(p.includes('"realism-boost.js"'));assert.ok(java.includes('path.equals("/flight/realism-boost.js")'));
@@ -54,4 +55,14 @@ test('gloss weather response retains paint, darkens at night and attenuates over
  B.aircraftWeather([m],R.lighting(1,1),1,1);assert.ok(m.envMapIntensity<sunny*.7);
  B.aircraftWeather([m],R.lighting(0,0),0,0);assert.ok(m.envMapIntensity<sunny*.2);assert.ok(m.clearcoat<.4);
  assert.equal(m.metalness,.07);assert.ok(m.bumpScale<=.01);
+});
+
+test('wet paint changes roughness and clearcoat reversibly without changing untagged materials',()=>{
+ const cube=new T.CubeTexture(),skin=new T.MeshPhysicalMaterial({roughness:.45,metalness:.07}),rubber=new T.MeshStandardMaterial({roughness:.94,envMap:cube});
+ B.aircraft(T,{skin},cube,true);const dry=skin.roughness;
+ B.aircraftWeather([skin,rubber],R.lighting(1,0),1,0,1);
+ assert.ok(skin.roughness<dry);assert.ok(skin.clearcoat>.74);assert.equal(rubber.roughness,.94);
+ B.aircraftWeather([skin,rubber],R.lighting(1,0),1,0,0);
+ assert.equal(skin.roughness,dry);assert.equal(skin.clearcoat,.74);assert.equal(skin.clearcoatRoughness,.075);
+ assert.match(source,/aircraftWeather\(parts,light,daylight,overcast,weatherWet\)/);
 });
