@@ -61,6 +61,7 @@ public final class MainActivity extends Activity {
     static final String ORIGIN = "https://appassets.androidplatform.net";
     static final String HOST = "appassets.androidplatform.net";
     static final String ONLINE = "https://adduranil-beep.github.io/";
+    static final String ONLINE_FLIGHT = ONLINE+"flight/";
     private WebView game;
     private volatile String current;
     private volatile boolean cbForeground,cbFocused,cbFlightSession;
@@ -249,6 +250,7 @@ public final class MainActivity extends Activity {
         add(content,card("✈  Skyways — Simulator Penerbangan\nJet penumpang • kokpit 3D",0xff286989,new View.OnClickListener(){public void onClick(View v){launch(ORIGIN+"/flight/");}}),12);
         add(content,card("⛏  Coalworks — Simulator Tambang\n7 alat berat • tambang batubara 3D",0xff85602d,new View.OnClickListener(){public void onClick(View v){launch(ORIGIN+"/mine/");}}),12);
         add(content,label("Main sendiri tanpa internet. Cuaca aktual, citra dan elevasi detail Skyways memerlukan internet; progres tetap lokal.",13,0xffd2e3ff,Typeface.NORMAL),14);
+        add(content,card("🌐  Skyways online — visual terbaru\nMemerlukan internet",0xff326c82,new View.OnClickListener(){public void onClick(View v){launchOnlineFlight();}}),12);
         add(content,card("🌐  Buka versi web online",0xff3a776d,new View.OnClickListener(){public void onClick(View v){openOnline();}}),12);
         add(content,label("Versi web membuka browser, bukan ruang permainan offline.",12,0xffd2e3ff,Typeface.NORMAL),6);
         setContentView(scroll);
@@ -256,6 +258,42 @@ public final class MainActivity extends Activity {
     private void openOnline() {
         try { startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(ONLINE))); }
         catch(ActivityNotFoundException e){Toast.makeText(this,"Browser belum tersedia.",Toast.LENGTH_SHORT).show();}
+    }
+    // The online WebView has its own client and no appassets/native handlers.
+    private static boolean onlineFlightPage(Uri u) {
+        return "https".equalsIgnoreCase(u.getScheme()) &&
+            "adduranil-beep.github.io".equalsIgnoreCase(u.getHost()) &&
+            (u.getPort()==-1||u.getPort()==443)&&u.getUserInfo()==null &&
+            ("/flight/".equals(u.getPath())||"/flight/index.html".equals(u.getPath()));
+    }
+    private void launchOnlineFlight(){
+        try{
+            releaseGame();current=ONLINE_FLIGHT;game=new WebView(this);game.setBackgroundColor(0xff101a35);
+            WebSettings s=game.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
+            s.setAllowFileAccess(false);s.setAllowContentAccess(false);
+            s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);
+            s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSupportMultipleWindows(false);
+            s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+            s.setCacheMode(WebSettings.LOAD_NO_CACHE);s.setMediaPlaybackRequiresUserGesture(true);
+            game.setWebChromeClient(new WebChromeClient(){@Override public void onPermissionRequest(PermissionRequest r){r.deny();}});
+            game.setWebViewClient(new WebViewClient(){
+                @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){return !req.isForMainFrame()||!onlineFlightPage(req.getUrl());}
+                @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest req){
+                    Uri u=req.getUrl();
+                    if(!req.isForMainFrame()&&"data".equalsIgnoreCase(u.getScheme())&&u.toString().startsWith("data:image/"))return null;
+                    if(!"https".equalsIgnoreCase(u.getScheme())||u.getUserInfo()!=null||local(u)||
+                       (req.isForMainFrame()&&!onlineFlightPage(u)))return failure(403,"Forbidden");
+                    return null;
+                }
+                @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail){
+                    if(game==view)showStartupFailure("Skyways online",new IllegalStateException("Renderer stopped"));return true;
+                }
+                @Override public void onReceivedError(WebView view,WebResourceRequest req,WebResourceError error){
+                    if(game==view&&req.isForMainFrame())showStartupFailure("Skyways online",new IllegalStateException("Internet unavailable"));
+                }
+            });
+            setContentView(game);game.loadUrl(ONLINE_FLIGHT);game.post(new Runnable(){public void run(){immersive();}});
+        }catch(RuntimeException|LinkageError e){showStartupFailure("Skyways online",e);}
     }
     static boolean local(Uri uri) {
         return "https".equalsIgnoreCase(uri.getScheme()) && HOST.equalsIgnoreCase(uri.getHost()) &&
@@ -268,7 +306,7 @@ public final class MainActivity extends Activity {
         if(path.equals("/flight")||path.equals("/flight/")) return "web/flight/index.html";
         if(path.equals("/mine")||path.equals("/mine/")) return "web/mine/index.html";
         if(path.equals("/mine/index.html")||path.equals("/mine/world.js")||path.equals("/mine/mine.js"))return "web"+path;
-        if(path.equals("/flight/index.html")||path.equals("/flight/flight.js")||path.equals("/flight/performance.js") || path.equals("/flight/ground.js")||path.equals("/flight/airport-detail.js")||path.equals("/flight/airport-detail-data.js")||path.equals("/flight/airport-layout.js")||path.equals("/flight/airport-layout-data.js")||path.equals("/flight/landcover.js")||path.equals("/flight/landcover-data.js")||path.equals("/flight/deck.js")||path.equals("/flight/airlines.js")||path.equals("/flight/brand-assets.js")||path.equals("/flight/indonesia-livery.js")||path.equals("/flight/panels.js")||path.equals("/flight/panel-ui.js")||path.equals("/flight/alerts.js")||path.equals("/flight/incidents.js")||path.equals("/flight/audio.js")||path.equals("/flight/systems.js")||path.equals("/flight/radar.js")||path.equals("/flight/weather.js")||path.equals("/flight/runways.js")||path.equals("/flight/navigation.js")||path.equals("/flight/elevation.js")||path.equals("/flight/elevation-offline.js")||path.equals("/flight/routes.js")||path.equals("/flight/airports.js")||path.equals("/flight/earth.webp")||path.equals("/flight/indonesia.webp")||path.equals("/flight/night-lights.webp")||path.equals("/flight/night-regions.webp")) return "web"+path;
+        if(path.equals("/flight/index.html")||path.equals("/flight/realism.js")||path.equals("/flight/flight.js")||path.equals("/flight/performance.js") || path.equals("/flight/ground.js")||path.equals("/flight/airport-detail.js")||path.equals("/flight/airport-detail-data.js")||path.equals("/flight/airport-layout.js")||path.equals("/flight/airport-layout-data.js")||path.equals("/flight/landcover.js")||path.equals("/flight/landcover-data.js")||path.equals("/flight/deck.js")||path.equals("/flight/airlines.js")||path.equals("/flight/brand-assets.js")||path.equals("/flight/indonesia-livery.js")||path.equals("/flight/panels.js")||path.equals("/flight/panel-ui.js")||path.equals("/flight/alerts.js")||path.equals("/flight/incidents.js")||path.equals("/flight/audio.js")||path.equals("/flight/systems.js")||path.equals("/flight/radar.js")||path.equals("/flight/weather.js")||path.equals("/flight/runways.js")||path.equals("/flight/navigation.js")||path.equals("/flight/elevation.js")||path.equals("/flight/elevation-offline.js")||path.equals("/flight/routes.js")||path.equals("/flight/airports.js")||path.equals("/flight/earth.webp")||path.equals("/flight/indonesia.webp")||path.equals("/flight/night-lights.webp")||path.equals("/flight/night-regions.webp")) return "web"+path;
         if (path.equals("/index.html") || path.equals("/legenda/index.html") ||
             path.equals("/legenda/three.min.js") || path.equals("/tumbuhlah.mp3")) return "web"+path;
         // Exact, local raster asset names only; no arbitrary file path or network URL.
@@ -601,6 +639,7 @@ public final class MainActivity extends Activity {
             .setNegativeButton("Lanjut bermain",null)
             .setPositiveButton("Menu game",new android.content.DialogInterface.OnClickListener(){public void onClick(android.content.DialogInterface d,int w){
                 WebView g=game;
+                if(g==null||ONLINE_FLIGHT.equals(current)){home();return;}
                 g.evaluateJavascript("try{if(typeof gameSave==='function'&&state!=='title'){gameSave(true)}else if(typeof save==='function'&&state==='map'&&!busy){save()}}catch(e){}",new android.webkit.ValueCallback<String>(){public void onReceiveValue(String ignored){home();}});
             }}).show();
     }

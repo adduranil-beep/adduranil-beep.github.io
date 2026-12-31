@@ -1,0 +1,64 @@
+name: Skyways web smoke
+on:
+  push:
+    branches: [nil/skyways-realism-v444]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install browser test client
+        run: npm install --prefix "$RUNNER_TEMP/skyways-browser" --no-audit --no-fund playwright@1.51.1
+      - name: Test menus, level one and 3D flight in mobile viewports
+        env:
+          NODE_PATH: ${{ runner.temp }}/skyways-browser/node_modules
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/skyways-server.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          node <<'JS'
+          const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path');
+          const origin='http://127.0.0.1:8765';
+          (async()=>{
+            const failures=[];
+            const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+            try{
+              for(const [route,button,stateCheck] of [
+                ['/', '#hmPlay', ()=>typeof P!=='undefined'&&!!P&&level===1&&state!=='title'],
+                ['/legenda/','#bNew', ()=>typeof G!=='undefined'&&!!G&&G.L===0&&state==='map'],
+                ['/flight/','[data-mission="takeoff"]', ()=>document.querySelector('#overlay').hidden||getComputedStyle(document.querySelector('#overlay')).display==='none']
+              ]){
+                const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
+                try{
+                  // Exercise local game assets only; no public MQTT or personal/device data.
+                  await ctx.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.request().url().includes('three.min.js')?r.fulfill({path:path.resolve('legenda/three.min.js'),contentType:'application/javascript'}):r.abort());
+                  await ctx.routeWebSocket(/.*/, socket=>socket.close());
+                  const p=await ctx.newPage(),errors=[];
+                  p.on('pageerror',err=>errors.push(err.message));
+                  await p.goto(origin+route,{waitUntil:'domcontentloaded',timeout:90000});
+                  await p.locator(button).waitFor({state:'visible',timeout:90000});
+                  await p.addStyleTag({content:'*,*::before,*::after{animation:none!important;transition:none!important}'});
+                  console.log('START '+route);
+                  if(route==='/flight/'){
+                    await p.waitForFunction(()=>document.querySelector('#airline-select').options.length>1||!document.querySelector('#err').hidden,undefined,{timeout:90000});
+                    assert.ok(await p.locator('#err').isHidden(),await p.locator('#err').textContent());
+                    assert.ok(await p.evaluate(()=>typeof SkyRealism!=='undefined'&&SkyRealism.exposure===1.38));
+                    await p.locator('#pilot-name').fill('Test');
+                  }
+                  await p.setViewportSize({width:844,height:390});
+                  await p.locator(button).evaluate(el=>el.click());
+                  try{await p.waitForFunction(stateCheck,undefined,{timeout:30000})}catch(e){console.error('STATE',route,await p.evaluate(()=>({state:typeof state==='undefined'?null:state,level:typeof level==='undefined'?null:level,player:typeof P==='undefined'?null:!!P,rpg:typeof G==='undefined'?null:!!G,flightError:document.querySelector('#err')?.hidden===false?document.querySelector('#err').textContent:null})),errors);throw e}
+                  await p.waitForTimeout(1200);
+                  if(route==='/flight/')assert.ok(await p.locator('#err').isHidden(),await p.locator('#err').textContent());
+                  assert.deepEqual(errors,[],route+' JavaScript errors');
+                  console.log('PASS '+route+' portrait menu, landscape game startup');
+                }catch(e){failures.push(route+': '+e.message);console.error('FAIL',route,e.message)}finally{await ctx.close()}
+              }
+            }finally{await browser.close()}
+            assert.deepEqual(failures,[],'Browser smoke failures');
+          })().catch(error=>{console.error(error);process.exit(1)});
+          JS
