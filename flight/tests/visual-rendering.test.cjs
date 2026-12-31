@@ -44,7 +44,7 @@ test('ocean is a weather-aware wave shader and realism loads before flight engin
  const m=SkyRealism.ocean(T);assert.ok(m.uniforms.time&&m.uniforms.day&&m.uniforms.sunDir);
  assert.match(m.fragmentShader,/fresnel/);assert.match(m.fragmentShader,/reflect\(/);assert.match(s,/SkyRealism.ocean\(T\)/);
  const html=fs.readFileSync(__dirname+'/../index.html','utf8');
- assert.ok(html.indexOf('src="realism.js?v=448"')>=0&&html.indexOf('src="realism.js?v=448"')<html.indexOf('src="flight.js?v=448"'));
+ assert.ok(html.indexOf('src="realism.js?v=449"')>=0&&html.indexOf('src="realism.js?v=449"')<html.indexOf('src="flight.js?v=449"'));
 });
 
 test('HDR solar phases are independent of cloud cover and interpolate without jumps',()=>{
@@ -78,4 +78,28 @@ test('browser realism API is available without window renderer globals',()=>{
  for(const name of ['configure','material','lighting','skyColors','ocean','shadowLight','aircraftShadows','groundShadows','updateShadows']){
   assert.equal(typeof c.window.SkyRealism[name],'function',name);
  }
+});
+
+test('six cockpit panes are symmetric, outward-facing and sit above the actual loft',()=>{
+ const c={T};vm.runInNewContext(s.slice(s.indexOf('function windshieldPanes('),s.indexOf('function buildAircraft('))+';this.geometry=windshieldGeometry;this.panes=windshieldPanes;',c);
+ const hull=[[-19,.01,.01,-.46],[-18,.98,.95,-.15],[-17,1.5,1.4,0],[-16,1.83,1.82,.03],[-15,1.98,1.98,.02],[-13,2.05,2.09,0]];
+ for(const [F,B,hump] of [[{body:1,w:1},false,0],[{body:.92,w:.95},true,0],[{body:1.43,w:1.67,mask:true},true,0],[{body:1.61,w:1.83,deck:'hump'},true,1.08],[{body:.68,w:.7,prop:true},false,0]]){
+  const glass=c.geometry(T,hull,F,B,hump,true),frame=c.geometry(T,hull,F,B,hump,false),v=glass.attributes.position,n=glass.attributes.normal;
+  assert.equal(c.panes(F,B).length,3);
+  assert.equal(v.count,600);assert.equal(frame.attributes.position.count,800);
+  assert.equal(glass.index.count,6*9*9*6);
+  for(let i=0;i<300;i++){
+   assert.ok(Math.abs(v.getX(i)+v.getX(i+300))<1e-5);
+   assert.ok(Math.abs(v.getY(i)-v.getY(i+300))<1e-5);
+   assert.ok(Math.abs(v.getZ(i)-v.getZ(i+300))<1e-5);
+  }
+  for(let i=0;i<v.count;i++){
+   assert.ok(Number.isFinite(n.getX(i)+n.getY(i)+n.getZ(i)));
+   assert.ok(n.getX(i)*v.getX(i)+n.getY(i)*v.getY(i)>.05,'normal faces outward');
+   assert.ok(v.getZ(i)>-18&&v.getZ(i)<-13,'cockpit only');
+  }
+ }
+ assert.match(s,/windshieldGeometry\(T,hullSections,F,boeing,hump,true\)/);
+ assert.match(s,/if\(paint!==0xe8ecee\)\{if\(F.mask\)poly/);
+ assert.match(s,/fan spinner spiral/);
 });
