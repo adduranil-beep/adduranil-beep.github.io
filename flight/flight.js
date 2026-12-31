@@ -94,6 +94,45 @@ function addForwardLamp(parent,xyz,scale,kind,materials,nodes){
  nodes[kind].push(emit);nodes.forward.push({kind,fixture,emit,lens,glare,cone,glow});
  return fixture
 }
+// Original six-pane windshield layout, in angular/longitudinal coordinates.
+function windshieldPanes(F,boeing){
+ const shift=F.mask?-.18:boeing?-.08:F.prop?.12:0;
+ const panes=[
+  [[.045,-17.01],[.67,-16.62],[.63,-15.48],[.043,-15.78]],
+  [[.73,-16.58],[1.12,-15.54],[1.10,-14.49],[.69,-15.43]],
+  [[1.16,-15.46],[1.39,-14.79],[1.35,-13.77],[1.14,-14.42]]
+ ];
+ return panes.map(p=>p.map(([a,z])=>[a,z+shift]));
+}
+// A small tessellated surface follows the actual fuselage stations. Separate
+// frames, glass and wipers avoid painting flat blue triangles on the radome.
+function windshieldGeometry(T,sections,F,boeing,hump,glass){
+ const pos=[],idx=[],panes=windshieldPanes(F,boeing);
+ function surface(a,z,lift){
+  let j=1;while(j<sections.length-1&&sections[j][0]<z)j++;
+  const A=sections[j-1],B=sections[j],t=Math.max(0,Math.min(1,(z-A[0])/(B[0]-A[0])));
+  const radius=q=>A[q]+(B[q]-A[q])*t,cs=Math.cos(a),sn=Math.sin(a);
+  const bump=hump*Math.max(0,Math.min(1,(z+18)/3,(-2.8-z)/3.5))*Math.pow(Math.max(0,cs),1.5);
+  return [(radius(1)*F.body/F.w+lift)*sn,radius(3)+(radius(2)+lift)*cs+bump,z]
+ }
+ function patch(quad,side,inset,lift,steps=9){
+  const start=pos.length/3;
+  for(let j=0;j<=steps;j++)for(let i=0;i<=steps;i++){
+   const u=inset+(1-2*inset)*i/steps,v=inset+(1-2*inset)*j/steps;
+   const q=k=>(1-v)*((1-u)*quad[0][k]+u*quad[1][k])+v*((1-u)*quad[3][k]+u*quad[2][k]);
+   pos.push(...surface(q(0)*side,q(1),lift));
+  }
+  for(let j=0;j<steps;j++)for(let i=0;i<steps;i++){
+   const a=start+j*(steps+1)+i,b=a+steps+1;
+   if(side>0)idx.push(a,b,a+1,a+1,b,b+1);else idx.push(a,a+1,b,a+1,b+1,b)
+  }
+ }
+ for(const side of [-1,1]){
+  for(const quad of panes)patch(quad,side,glass?.045:0,glass?.038:.024);
+  if(!glass)patch([[.17,-16.63],[.51,-16.55],[.51,-16.51],[.17,-16.59]],side,0,.055,9);
+ }
+ const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g
+}
 function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null){
  // Visual profiles inspired by civil types, not exact engineering replicas; all share
  // the game flight model and runway datum. The gear is independent of the body loft.
@@ -192,16 +231,19 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
     }
     // Cockpit glazing follows curved nose instead of protruding rectangular blocks.
     const poly=(pts,fill)=>{c.beginPath();pts.forEach(([u,z],i)=>{const x=w*(side>0?u:1-u),y=zY(z);if(!i)c.moveTo(x,y);else c.lineTo(x,y)});c.closePath();c.fillStyle=fill;c.fill();c.strokeStyle='#829ba7';c.lineWidth=3;c.stroke()};
-    if(F.mask)poly([[.019,-16.78],[.125,-16.32],[.231,-15.20],[.238,-13.48],[.181,-13.56],[.087,-14.43],[.024,-14.80]],"#1a2934");
+    if(paint!==0xe8ecee){if(F.mask)poly([[.019,-16.78],[.125,-16.32],[.231,-15.20],[.238,-13.48],[.181,-13.56],[.087,-14.43],[.024,-14.80]],"#1a2934");
     const cockpit=c.createLinearGradient(0,zY(-16.6),0,zY(-13.9));cockpit.addColorStop(0,'#456c83');cockpit.addColorStop(.35,'#112c40');cockpit.addColorStop(1,'#172b37');
     poly([[.035,-16.55],[.104,-16.05],[.14,-14.85],[.063,-15.0]],cockpit);
     poly([[.112,-16.02],[.183,-15.24],[.19,-13.9],[.147,-14.81]],cockpit);
-    poly([[.19,-15.18],[.223,-14.59],[.22,-13.68],[.199,-13.88]],cockpit);
+    poly([[.19,-15.18],[.223,-14.59],[.22,-13.68],[.199,-13.88]],cockpit);}
     if(!indo){c.save();c.translate(w*(side>0?(F.deck?.065:.116):(F.deck?.935:.884)),zY(-8.6));c.rotate(side>0?Math.PI/2:-Math.PI/2);c.scale(1,-1);c.textAlign='center';c.textBaseline='middle';c.fillStyle='#'+color(trimColor).getHexString();c.font='bold '+(carrierName.length>16?34:43)+'px Arial';if(brand?.logo){drawBrand(c,brand.logo,620,F.deck?73:142)}else{c.fillText(carrierName,0,0,520);c.fillStyle='#4c849b';c.font='18px Arial';c.fillText(F.label+' · SIM',0,43*side)}c.restore();}
     c.save();c.translate(w*(side>0?.34:.66),zY(12));c.rotate(side>0?Math.PI/2:-Math.PI/2);c.scale(1,-1);c.font='bold 25px Arial';c.fillStyle='#2e4f63';c.textAlign='center';c.fillText('SIM-'+(carrier?.code||'SKY'),0,0);c.restore();
    }
    // Subtle radome seam, tailcone seam, cargo panels; no invented external image.
-   c.strokeStyle='rgba(89,111,125,.26)';c.lineWidth=2;for(const z of [-16.8,16.4]){c.beginPath();c.moveTo(0,zY(z));c.lineTo(w,zY(z));c.stroke()}
+   c.strokeStyle='rgba(89,111,125,.26)';c.lineWidth=2;for(const z of [16.4]){c.beginPath();c.moveTo(0,zY(z));c.lineTo(w,zY(z));c.stroke()}
+   c.strokeStyle='rgba(76,91,101,.46)';c.lineWidth=2.2;c.beginPath();for(let i=0;i<=80;i++){const u=i/80,z=-17.42+.29*(1-Math.cos(u*Math.PI*2));if(i)c.lineTo(w*u,zY(z));else c.moveTo(0,zY(z))}c.stroke();
+   for(const side of [-1,1]){const u=side>0?.24:.76;rounded(w*u-13,zY(-17.1)-8,26,16,4);c.strokeStyle='rgba(91,105,113,.34)';c.lineWidth=1.4;c.stroke();c.fillStyle='#657781';c.fillRect(w*u-2,zY(-17.1)-2,4,4)}
+
    for(const z of [-8,9.6]){rounded(w*.295,zY(z)-29,94,58,6);c.stroke();c.fillStyle='#606f78';c.fillRect(w*.295+75,zY(z)-4,7,2)}
    for(const z of [-17.8,16.9])for(const u of [.43,.57]){c.fillStyle='#88969b';c.fillRect(w*u,zY(z),3,8)}
    for(let i=0;i<160;i++){const u=.38+((i*71)%101)/101*.24,z=-10+((i*97)%257)/257*23;c.fillStyle=i%3?'rgba(75,86,91,.045)':'rgba(214,218,218,.08)';c.fillRect(w*u,zY(z),1+(i%3),3+(i%9))}
@@ -256,12 +298,14 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
    const lampGlow=tex(64,64,(c,w,h)=>{const r=w/2,g=c.createRadialGradient(r,r,0,r,r,r);g.addColorStop(0,'rgba(255,255,252,1)');g.addColorStop(.11,'rgba(255,252,239,.98)');g.addColorStop(.25,'rgba(255,243,207,.73)');g.addColorStop(.51,'rgba(255,228,168,.20)');g.addColorStop(1,'rgba(255,212,130,0)');c.fillStyle=g;c.fillRect(0,0,w,h)});
    const lampFlare=new T.SpriteMaterial({map:lampGlow,transparent:true,opacity:.86,depthWrite:false,blending:T.AdditiveBlending,toneMapped:false,fog:false});
    const lampBeam=new T.MeshBasicMaterial({color:0xfff0c8,transparent:true,opacity:0,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,toneMapped:false,fog:false});
-   parts.push(lampLens,lampFlare,lampBeam)
+   const glass=new T.MeshPhysicalMaterial({color:0x112530,roughness:.19,metalness:.18,clearcoat:.62,clearcoatRoughness:.08,envMap:reflectionSky,envMapIntensity:.40});glass.userData.skyBoostReflection=.52;
+   const frame=new T.MeshStandardMaterial({color:F.mask?0x18252e:0x35444b,roughness:.54,metalness:.15});
+   parts.push(lampLens,lampFlare,lampBeam,glass,frame)
   }
   if(typeof SkyRealismBoost!=='undefined')SkyRealismBoost.aircraft(T,{shell,trim,skin,wingPaint,finPaint,metal,bladeMat,enginePaint},reflectionSky,paint===0xe8ecee);
   aircraftMaterials.set(key,parts);
  }
- const [body,trim,dark,rubber,metal,wingPaint,panel,skin,navL,navR,beacon,whiteLight,finPaint,bladeMat,enginePaint,lampLens,lampFlare,lampBeam]=aircraftMaterials.get(key);
+ const [body,trim,dark,rubber,metal,wingPaint,panel,skin,navL,navR,beacon,whiteLight,finPaint,bladeMat,enginePaint,lampLens,lampFlare,lampBeam,glass,frame]=aircraftMaterials.get(key);
  const fans=[],propellers=[],exhausts=[],movableFlaps=[],movableAilerons=[],movableSpoilers=[],wheelSpin=[],wingRig=[],lightNodes={nav:[],strobe:[],landing:[],taxi:[],forward:[]};
  const isPlayer=paint===0xe8ecee;
  // Indexed, smoothly shaded cross-sections. Cockpit, constant-diameter cabin and upswept tail.
@@ -276,7 +320,7 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
   const normals=geo.attributes.normal;for(let j=0;j<sections.length;j++){const i=j*(n+1),k=i+n,v=new T.Vector3(normals.getX(i)+normals.getX(k),normals.getY(i)+normals.getY(k),normals.getZ(i)+normals.getZ(k)).normalize();normals.setXYZ(i,v.x,v.y,v.z);normals.setXYZ(k,v.x,v.y,v.z)}
   return geo;
  }
- const profile=[[-19,.015,.015,-.22],[-18.85,.48,.48,-.16],[-18.45,.9,.84,-.07],[-17.9,1.25,1.16,.03],[-17.2,1.58,1.48,.08],[-16.4,1.78,1.74,.05],[-15.4,1.96,1.96,.02],[-13.8,2.05,2.09,0],[-10,2.05,2.09,0],[0,2.05,2.09,0],[9.6,2.05,2.09,0],[11.7,1.98,2.0,.07],[13.3,1.74,1.78,.23],[15.2,1.33,1.44,.48],[16.6,.9,1.02,.72],[17.8,.48,.55,.85],[18.6,.23,.28,.85],[19,.02,.02,.80]];
+ const profile=[[-19,.015,.015,-.46],[-18.85,.39,.38,-.36],[-18.45,.76,.71,-.23],[-17.9,1.13,1.03,-.12],[-17.2,1.49,1.40,-.03],[-16.4,1.77,1.72,.035],[-15.4,1.96,1.96,.02],[-13.8,2.05,2.09,0],[-10,2.05,2.09,0],[0,2.05,2.09,0],[9.6,2.05,2.09,0],[11.7,1.98,2.0,.07],[13.3,1.74,1.78,.23],[15.2,1.33,1.44,.48],[16.6,.9,1.02,.72],[17.8,.48,.55,.85],[18.6,.23,.28,.85],[19,.02,.02,.80]];
  // 737's pointed, low nose; Airbus's rounded radome; the 787/350 use
  // longer, more smoothly sculpted windshields. A380 has a taller oval section.
  if(boeing&&!F.deck){for(let j=1;j<7;j++){profile[j][1]*=[1,.78,.88,.91,.94,.97,1][j];profile[j][2]*=[1,.82,.86,.91,.95,.98,1][j];profile[j][3]-=.15*(1-j/7)}}
@@ -297,7 +341,17 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
    }result.push(v)}
   }result.push(rows[rows.length-1]);return result
  }
- const fuselage=mesh(airframe,barrel(smoothSections(profile),isPlayer?80:40),skin);fuselage.name='fuselage';
+ const hullSections=smoothSections(profile);
+ const fuselage=mesh(airframe,barrel(hullSections,isPlayer?80:40),skin);fuselage.name='fuselage';
+ if(isPlayer){
+  mesh(airframe,windshieldGeometry(T,hullSections,F,boeing,hump,false),frame).name='windshield frames and wipers';
+  mesh(airframe,windshieldGeometry(T,hullSections,F,boeing,hump,true),glass).name='six curved cockpit panes';
+  // Small pitot tubes below the cockpit; no changes to flight model/sensors.
+  for(const side of [-1,1]){const z=-15.96,radial=1.85*F.body/F.w;
+   const mount=mesh(airframe,new T.SphereGeometry(.073,10,8),metal,side*radial,-.04,z);mount.scale.set(.8,1,1.6);
+   const probe=cyl(airframe,side*(radial+.045),-.04,z-.15,.026,.030,.33,metal,10);probe.rotation.x=Math.PI/2;
+  }
+ }
  // Loft a rounded leading edge and tapered trailing edge; all sections share the same winding.
  function foil(sections,side,vertical=false,mat=wingPaint){
   const pts=[],uv=[],idx=[],n=18;
@@ -376,13 +430,17 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
   // Curved fan blades, not rectangular spokes. Circumferential sweep and
   // stagger are modelled as an original small indexed mesh.
   const bladeGeo=new T.BufferGeometry();
-  bladeGeo.setAttribute('position',new T.Float32BufferAttribute([-.055,.26,.01,.12,.30,.08,-.24,.70,.06,.05,.76,-.02,-.40,1.12,.10,-.12,1.14,-.10],3));
-  bladeGeo.setIndex([0,1,2,1,3,2,2,3,4,3,5,4]);bladeGeo.computeVertexNormals();
+  bladeGeo.setAttribute('position',new T.Float32BufferAttribute([-.045,.25,.05,.105,.28,.12,-.13,.53,.09,.095,.56,-.06,-.26,.84,.13,-.012,.87,-.09,-.39,1.10,.14,-.15,1.135,-.10],3));
+  bladeGeo.setIndex([0,1,2,1,3,2,2,3,4,3,5,4,4,5,6,5,7,6]);bladeGeo.computeVertexNormals();
+  if(isPlayer){bladeMat.color.setHex(0x79878f);bladeMat.roughness=.30}
   const bladeCount=F.eng>=1.4?22:24,blades=new T.InstancedMesh(bladeGeo,bladeMat,bladeCount),dummy=new T.Object3D();
-  for(let i=0;i<bladeCount;i++){dummy.rotation.set(0,0,i*Math.PI*2/bladeCount);dummy.updateMatrix();blades.setMatrixAt(i,dummy.matrix);blades.setColorAt(i,new T.Color(0xffffff))}blades.instanceColor.needsUpdate=true;
+  for(let i=0;i<bladeCount;i++){dummy.rotation.set(0,0,i*Math.PI*2/bladeCount);dummy.updateMatrix();blades.setMatrixAt(i,dummy.matrix);blades.setColorAt(i,new T.Color().setScalar(isPlayer?.81+(i%4)*.05:1))}blades.instanceColor.needsUpdate=true;
   rotor.add(blades);fans.push(rotor);if(isPlayer){const outlet=new T.Object3D();outlet.position.set(0,0,2.82);eg.add(outlet);exhausts.push(outlet)}
   const spinner=mesh(rotor,new T.SphereGeometry(.29,24,16),dark,0,0,-.20);spinner.scale.z=1.72;
-  const spinnerTip=mesh(rotor,new T.SphereGeometry(.075,12,8),metal,0,0,-.66);
+  if(isPlayer){
+   const spiral=[];for(let i=0;i<=36;i++){const t=i/36,a=t*Math.PI*2.15,r=.025+t*.205;spiral.push(new T.Vector3(Math.sin(a)*r,Math.cos(a)*r,-.20-.50*Math.sqrt(1-(r/.29)**2)-.009))}
+   mesh(rotor,new T.TubeGeometry(new T.CatmullRomCurve3(spiral),36,.014,5,false),panel).name='fan spinner spiral';
+  }else mesh(rotor,new T.SphereGeometry(.075,12,8),metal,0,0,-.66);
   nacelle([[.83,2.15],[.79,2.42],[.65,2.58],[.56,2.65],[.45,2.65]],metal);
   let nozzle=cyl(eg,0,0,2.42,.52,.52,.10,dark,32);nozzle.rotation.x=Math.PI/2;
   const exhaust=mesh(eg,new T.ConeGeometry(.33,.75,28),metal,0,0,2.63);exhaust.rotation.x=Math.PI/2;
