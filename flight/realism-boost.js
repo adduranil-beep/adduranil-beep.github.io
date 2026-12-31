@@ -2,8 +2,40 @@
    loads. No window.renderer, timers, global scene traversals or physics changes. */
 'use strict';
 const SkyRealismBoost=(()=>{
- const counts={aircraft:0,atmosphere:0,cloud:0,terrain:0};
+ const counts={aircraft:0,atmosphere:0,cloud:0,terrain:0,environment:0};
  let micro=null;
+ const saturate=x=>Math.max(0,Math.min(1,x));
+ const blend=(a,b,t)=>a+(b-a)*t;
+ const soft=t=>{t=saturate(t);return t*t*(3-2*t)};
+ function reflectionSample(x,y,z){
+  const len=Math.hypot(x,y,z)||1;x/=len;y/=len;z/=len;
+  const above=soft(Math.max(0,y)*1.25),below=soft(Math.max(0,-y)*1.55);
+  // One continuous hemispherical environment, sampled on all six cube faces.
+  // Broad procedural cloud reflections: not a photo or a live sky capture.
+  const sky=[209,228,239].map((c,i)=>blend(c,[59,123,183][i],above));
+  const ground=[146,158,147].map((c,i)=>blend(c,[64,76,60][i],below));
+  const base=sky.map((c,i)=>blend(ground[i],c,soft((y+.065)/.13)));
+  const veil=soft((Math.sin(x*9+z*5+y*8)*.5+Math.sin(z*17-x*11+y*4)*.25+.25)*1.15)*soft((y+.03)*5)*(1.-above*.72);
+  const sun=Math.max(0,(-.5*x+.45*y-.7*z)/Math.hypot(.5,.45,.7));
+  const glow=(Math.pow(sun,45)*.15+Math.pow(sun,260)*.55)*soft((y+.03)*5);
+  return base.map((c,i)=>Math.round(Math.min(255,blend(c,[235,241,244][i],veil*.55)+[255,232,193][i]*glow)));
+ }
+ function faceDirection(side,u,v){
+  switch(side){case 0:return [1,-v,-u];case 1:return [-1,-v,u];case 2:return [u,1,v];case 3:return [u,-1,-v];case 4:return [u,-v,1];default:return [-u,-v,-1]}
+ }
+ function environment(T,canvasFactory){
+  const size=128,faces=[];
+  for(let side=0;side<6;side++){
+   const c=canvasFactory();c.width=c.height=size;const ctx=c.getContext('2d'),pixels=ctx.createImageData(size,size);
+   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const u=(x+.5)/size*2-1,v=(y+.5)/size*2-1;
+    const rgb=reflectionSample(...faceDirection(side,u,v)),i=(y*size+x)*4;
+    pixels.data[i]=rgb[0];pixels.data[i+1]=rgb[1];pixels.data[i+2]=rgb[2];pixels.data[i+3]=255;
+   }
+   ctx.putImageData(pixels,0,0);faces.push(c);
+  }
+  const cube=new T.CubeTexture(faces);cube.encoding=T.sRGBEncoding;cube.needsUpdate=true;counts.environment++;return cube;
+ }
  function microSurface(T){
   if(micro)return micro;
   const size=128,data=new Uint8Array(size*size*4);
@@ -22,17 +54,17 @@ const SkyRealismBoost=(()=>{
   const {shell,trim,skin,wingPaint,finPaint,metal,bladeMat,enginePaint}=parts;
   for(const m of new Set([shell,trim,skin,wingPaint,finPaint,enginePaint])){
    if(!m||!m.isMeshStandardMaterial)continue;
-   m.roughness=Math.min(m.roughness,m===wingPaint?.28:.22);
+   m.roughness=Math.min(m.roughness,m===wingPaint?.28:m===skin?.22:.26);
    m.metalness=Math.min(m.metalness,.12);
    if(reflection){m.envMap=reflection;m.envMapIntensity=1.15;}
    m.userData.skyBoostReflection=m===skin?1.55:1.35;
-   if(m.isMeshPhysicalMaterial){m.clearcoat=.72;m.clearcoatRoughness=.06}
-   if(player&&(m===skin||m===wingPaint)){m.bumpMap=microSurface(T);m.bumpScale=m===skin?.022:.015}
+   if(m.isMeshPhysicalMaterial){m.clearcoat=.74;m.clearcoatRoughness=.075}
+   if(player&&(m===skin||m===wingPaint)){m.bumpMap=microSurface(T);m.bumpScale=m===skin?.009:.006}
    m.needsUpdate=true;
   }
   for(const m of new Set([metal,bladeMat])){
    if(!m||!m.isMeshStandardMaterial)continue;
-   m.roughness=Math.min(m.roughness,.18);m.userData.skyBoostReflection=1.45;m.needsUpdate=true;
+   m.roughness=Math.min(m.roughness,.20);m.userData.skyBoostReflection=1.45;m.needsUpdate=true;
   }
   counts.aircraft++;
  }
@@ -40,8 +72,8 @@ const SkyRealismBoost=(()=>{
   for(const m of parts){
    if(!m.envMap)continue;
    const factor=m.userData.skyBoostReflection||1;
-   m.envMapIntensity=(.22+daylight*.58)*light.reflection*(1-overcast*.22)*factor;
-   if(m.isMeshPhysicalMaterial&&m.clearcoat>0)m.clearcoat=Math.min(.78,light.clearcoat*(factor>1?1.18:1));
+   m.envMapIntensity=(.18+daylight*.57)*light.reflection*(1-overcast*.35)*factor;
+   if(m.isMeshPhysicalMaterial&&m.clearcoat>0)m.clearcoat=Math.min(.74,light.clearcoat*(factor>1?1.48:1));
   }
  }
  function patch(source,anchor,value,label){
@@ -53,23 +85,39 @@ const SkyRealismBoost=(()=>{
   mat.fragmentShader=patch(s,'  col=mix(col,cl,alpha);',`
   // Stronger directional aerosol and blue scattering for atmospheric depth.
   float rayleigh=(.085+.065*(1.0-s*s))*day*(1.0-storm*.55);
+  float aerialDepth=exp(-up*7.5)*(1.0-altitude*.66);
   col+=vec3(.065,.20,.38)*rayleigh*pow(up,.48);
-  float mie=pow(s,18.0)*exp(-up*4.2)*day*(1.0-storm*.45);
-  col+=sunTint*mie*.22;
+  col=mix(col,hz,aerialDepth*.12*(1.0-storm*.40)*day);
+  col=mix(col,col*vec3(.76,.87,1.01),altitude*up*day*.28);
+  // Mie-like forward scatter, with a broad aureole and a tight solar halo.
+  float mie=(pow(s,18.0)*.18+pow(s,70.0)*.12)*exp(-up*4.2)*day*(1.0-storm*.55);
+  col+=sunTint*mie;
   // Enhanced volumetric cloud highlights and shaded bases.
   float cloudEdge=smoothstep(.28,.85,n1-n2*.32);
-  cl=mix(cl*.88,cl*1.12,cloudEdge);
-  cl+=cloudLight*pow(s,16.0)*cloudEdge*.14*(1.0-storm*.7)*day;
+  float sheetShade=smoothstep(.25,.75,n2*.65+n3*.35);
+  cl=mix(cl*.86,cl*1.10,cloudEdge);
+  cl*=mix(.93,1.07,sheetShade);
+  cl+=cloudLight*pow(s,16.0)*cloudEdge*.12*(1.0-storm*.7)*day;
   col=mix(col,cl,alpha);`,'atmosphere');
   counts.atmosphere++;return mat;
  }
  function cloud(mat){
-  mat.fragmentShader=patch(mat.fragmentShader,'    lit+=cloudLight*silver;',`
+  // Reshape the visible density, without changing the weather/hazard geometry.
+  mat.fragmentShader=patch(mat.fragmentShader,'  return smoothstep(-.09,.40,f)*smoothstep',`
+  f+=.075*(n2-.50)+.09*(n3-.50)*(1.0-convective*.55);
+  return smoothstep(-.12,.43,f)*smoothstep`,'cloud density');
+  mat.fragmentShader=patch(mat.fragmentShader,'    lit+=cloudLight*silver;', `
     lit+=cloudLight*silver;
-    float core=smoothstep(.12,.78,den);
-    lit*=mix(1.055,.78,core*(1.0-transmission));
-    float powder=(1.0-exp(-den*3.4))*transmission;
-    lit+=cloudLight*powder*.12;`,'cloud');
+    float core=smoothstep(.13,.82,den);
+    lit*=mix(1.035,.80,core*(1.0-transmission));
+    float powder=(1.0-exp(-den*3.1))*transmission;
+    // Low-cost forward phase lobe + internal multiple-scattering approximation.
+    // Retain the light-density sample and 20-step march.
+    float mu=clamp(dot(rd,sunLocal),-1.,1.);
+    float forwardPhase=pow(max(0.,mu),5.);
+    float backFill=(1.0-transmission)*(.035+.035*(1.0-core));
+    lit+=cloudLight*(powder*.105+forwardPhase*transmission*(1.0-core)*.085+backFill);
+    lit=min(lit,vec3(1.02));`,'cloud');
   counts.cloud++;return mat;
  }
  function terrain(shader){
@@ -77,12 +125,16 @@ const SkyRealismBoost=(()=>{
   shader.fragmentShader=patch(shader.fragmentShader,anchor,`
    float photoCoverage=max(max(wideW,nearW),detailW);
    float dryLand=(1.-uPhoto)*(1.-sea)*(1.-photoCoverage*.85);
-   float relief=mix(1.05,.82,smoothstep(.03,.28,slope));
-   float microContrast=mix(.88,1.15,clamp(detail*.7+macro*.4,0.,1.));
-   natural*=mix(1.,relief*mix(1.,microContrast,.85*fine),dryLand*(1.-airfield*.7));
+   float relief=mix(1.045,.86,smoothstep(.035,.30,slope));
+   float microContrast=mix(.89,1.12,clamp(detail*.7+macro*.3,0.,1.));
+   float textureDepth=mix(1.,microContrast,.88*fine);
+   // Subtle terrain color separation only in procedural land, with distance fade.
+   float canopyContrast=mix(.98,1.06,forest*(1.-rock));
+   natural*=mix(1.,relief*textureDepth*canopyContrast,dryLand*(1.-airfield*.75));
+   natural=mix(natural,natural*vec3(.97,1.018,1.035),dryLand*aerial*.20);
    diffuseColor.rgb*=natural`,'terrain');
   counts.terrain++;
  }
- return Object.freeze({aircraft,aircraftWeather,atmosphere,cloud,terrain,diagnostics:()=>({...counts})});
+ return Object.freeze({aircraft,aircraftWeather,atmosphere,cloud,terrain,environment,reflectionSample,faceDirection,diagnostics:()=>({...counts})});
 })();
 if(typeof module!=='undefined')module.exports=SkyRealismBoost;else window.SkyRealismBoost=SkyRealismBoost;
