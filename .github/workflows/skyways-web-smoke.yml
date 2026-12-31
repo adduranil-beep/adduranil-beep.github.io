@@ -1,7 +1,7 @@
 name: Skyways web smoke
 on:
   push:
-    branches: [nil/skyways-realism-v444]
+    branches: [main, 'nil/hdr-realism-*']
   workflow_dispatch:
 permissions:
   contents: read
@@ -46,7 +46,7 @@ jobs:
                   if(route==='/flight/'){
                     await p.waitForFunction(()=>document.querySelector('#airline-select').options.length>1||!document.querySelector('#err').hidden,undefined,{timeout:90000});
                     assert.ok(await p.locator('#err').isHidden(),await p.locator('#err').textContent());
-                    assert.ok(await p.evaluate(()=>typeof SkyRealism!=='undefined'&&SkyRealism.exposure===1.38));
+                    assert.ok(await p.evaluate(()=>typeof SkyRealism!=='undefined'&&SkyRealism.lighting(1,0).exposure===1.32&&SkyRealism.lighting(SkyRealism.twilight,0).exposure===1.52&&SkyRealism.lighting(0,0).exposure===1.72));
                     await p.locator('#pilot-name').fill('Test');
                   }
                   await p.setViewportSize({width:844,height:390});
