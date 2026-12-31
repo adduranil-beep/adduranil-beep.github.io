@@ -17,7 +17,7 @@ const W={runwayZ:0,length:3400,width:52,heading:0,other:[]}, T=window.THREE;
 if(!T){$('err').hidden=false;return}
 let seed=7261; const rnd=()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296};
 const color=c=>new T.Color(c);
-function material(c,roughness=.38,metalness=.22){return SkyRealism.material(T,c,roughness,metalness,reflectionSky)}
+function material(c,roughness=.34,metalness=.24){return SkyRealism.material(T,c,roughness,metalness,reflectionSky)}
 const palette={grass:0x667f43,asphalt:0x353b3c,concrete:0x9b9d96,white:0xdce3e5,glass:0x355465,roof:0x657b89,metal:0x838f94,yellow:0xd9b54c};
 const aircraftMaterials=new Map();
 const brandImages=new Map();
@@ -2335,22 +2335,21 @@ function applyWeather(d,loc,status){
  const elevation=solar.elevation,az=rad(solar.azimuth-(W.heading||0)),el=rad(elevation),direction=new T.Vector3(Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el));
  const daylight=clamp((elevation+7)/27,0,1),night=1-daylight,dusk=clamp(1-Math.abs(elevation-3)/12,0,1),overcast=clamp(d.cloud/100,0,1),storm=d.kind==='storm',rain=d.kind==='rain'||storm;
  weatherSun=daylight;if(cityUniforms)cityUniforms.uCityNight.value=cityNight(daylight);
- const zen=new T.Color(0x09142c).lerp(new T.Color(SkyRealism.zenith),daylight).lerp(new T.Color(0x8b676c),dusk*.28).lerp(new T.Color(daylight>.4?(storm?0x4a596b:0x75828f):0x202a39),overcast*.80);
- const hor=new T.Color(0x17263d).lerp(new T.Color(SkyRealism.horizon),daylight).lerp(new T.Color(0xe8a66e),dusk*.72).lerp(new T.Color(daylight>.45?(storm?0x7b8798:0xaebcc6):0x303845),overcast*.55);
+ const light=SkyRealism.lighting(daylight,overcast),colors=SkyRealism.skyColors(T,daylight,overcast,storm),zen=colors.zenith,hor=colors.horizon;
  sky.material.uniforms.zenith.value.copy(zen);sky.material.uniforms.horizon.value.copy(hor);sky.material.uniforms.sunDir.value.copy(direction);
  sky.material.uniforms.sunTint.value.copy(new T.Color(dusk>.4?0xffb362:0xffedc7).multiplyScalar(daylight*(1-overcast*.91)));
- scene.fog.color.copy(hor);scene.fog.density=clamp(1.35/Math.max(d.vis,120),.000033,.009);if(routeSession&&routeSession.phase==='cruise')scene.fog.density=Math.min(scene.fog.density,.00017);skyArt.baseFog=scene.fog.density;
+ scene.fog.color.copy(hor);scene.fog.density=clamp(1.35/Math.max(d.vis,120),light.minFog,.009);if(routeSession&&routeSession.phase==='cruise')scene.fog.density=Math.min(scene.fog.density,.00017);skyArt.baseFog=scene.fog.density;
  sun.position.copy(direction.clone().multiplyScalar(8000));if(sun.position.y<100)sun.position.y=100;
- sun.color.set(dusk>.4?0xffbb80:0xffefdf);const light=SkyRealism.lighting(daylight,overcast);sun.intensity=light.sun;
- hemi.color.set(daylight>.55?0xe3efff:0x617ea3);hemi.groundColor.set(daylight>.5?0x676f52:0x28344b);hemi.intensity=light.hemi;
+ sun.color.copy(SkyRealism.timeColor(T,daylight,0x90a0b0,0xff8855,0xfffaf0));sun.intensity=light.sun;
+ hemi.color.copy(SkyRealism.timeColor(T,daylight,0x3a5a7a,0xffaa88,0xf8fcff));hemi.groundColor.copy(SkyRealism.timeColor(T,daylight,0x1a2a1a,0x3a2a20,0x5c6c4c));hemi.intensity=light.hemi;
  renderer.toneMappingExposure=light.exposure;if(water){water.material.uniforms.day.value=daylight;water.material.uniforms.sunDir.value.copy(direction)}setSkyWeather(d,daylight,dusk,overcast,storm);
  weatherWet=rain?clamp(.52+d.precip*.4,.55,1):d.kind==='snow'?.34:0;
  const surf=makeAirport.weatherSurfaces||{};for(const m of [surf.runway,surf.secondaryRunway,surf.apron,surf.taxiway,surf.shoulder]){if(!m)continue;if(!m.userData.weatherBase)m.userData.weatherBase={color:m.color.clone(),roughness:m.roughness,metalness:m.metalness};const base=m.userData.weatherBase;m.color.copy(base.color).multiplyScalar(1-weatherWet*.29);m.roughness=mix(base.roughness,.30,weatherWet);m.metalness=mix(base.metalness,.12,weatherWet);m.envMapIntensity=mix(.10,.56,weatherWet);if(reflectionSky&&!m.envMap){m.envMap=reflectionSky;m.needsUpdate=true}}
  for(const m of (surf.lights||[])){if(!m.userData.weatherLight)m.userData.weatherLight=m.color.clone();m.color.copy(m.userData.weatherLight).multiplyScalar(1+night*1.8+overcast*.16);if(m.toneMapped!==(daylight>.65)){m.toneMapped=daylight>.65;m.needsUpdate=true}}
  for(const m of (surf.glows||[]))m.opacity=clamp(night*.83+(d.vis<4500?.25:0),0,.95);
  if(airportRoot?.userData.natural)airportRoot.userData.natural.uniforms.uWet.value=weatherWet;
- if(surf.terminalGlass){surf.terminalGlass.emissive.set(0xe6b77a);surf.terminalGlass.emissiveIntensity=night*.49;surf.terminalGlass.envMapIntensity=.12+daylight*.24}
- if(jet){for(const m of aircraftMaterials.get(jet.userData.materialKey)||[])if(m.envMap){m.envMapIntensity=(.16+daylight*.44)*(1-overcast*.30)}}
+ if(surf.terminalGlass){surf.terminalGlass.emissive.set(0xe6b77a);surf.terminalGlass.emissiveIntensity=night*.49;surf.terminalGlass.envMapIntensity=(.12+daylight*.24)*light.reflection}
+ if(jet){for(const m of aircraftMaterials.get(jet.userData.materialKey)||[])if(m.envMap){m.envMapIntensity=(.16+daylight*.44)*light.reflection*(1-overcast*.30);if(m.isMeshPhysicalMaterial&&m.clearcoat>0)m.clearcoat=light.clearcoat}}
 
 }
 function weatherFX(t){
