@@ -591,7 +591,7 @@ function naturalMaterial(root,lo){
  if(cover?.rgba){const [s,w,n,e]=cover.bounds,t=new T.DataTexture(cover.rgba(),SkyCover.N,SkyCover.N);t.flipY=true;t.needsUpdate=true;u.uCover.value=t;u.uCoverBounds.value.set(w,s,e,n);u.uCoverReady.value=1}
  root.userData.natural={uniforms:u,textures:cover?.rgba?[u.uCover.value]:[],near:false,wide:false};
  const mat=new T.MeshStandardMaterial({color:0xffffff,roughness:.96,metalness:0});
- mat.customProgramCacheKey=()=>'skyways-natural-v447';
+ mat.customProgramCacheKey=()=>'skyways-natural-v448';
  mat.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,u);
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 terrainMeta;\nvarying vec3 vLandPos; varying vec3 vLandNormal; varying vec2 vLandMeta;')
@@ -1594,7 +1594,7 @@ function cloudPuffTexture(index,flat){
  for(let i=0;i<6;i++)lobes.push([.22+i*.11,.40+Math.sin(i*2.2+index)*.11,.12,.23+(flat?-.06:0)]);
  const t=tex(256,128,(c,w,h)=>{const im=c.createImageData(w,h),density=new Float32Array(w*h),fall=(x,a,b)=>clamp((x-a)/(b-a),0,1);
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){const u=x/(w-1),v=y/(h-1);let d=0;for(const [px,py,rx,ry] of lobes){const k=1-Math.hypot((u-px)/rx,(v-py)/ry);d=Math.max(d,k)}const edge=fall(u,0,.09)*fall(1-u,0,.09)*fall(v,0,.09)*fall(1-v,0,.09),q=clamp((d+(n(u,v)-.49)*.65)*2.8,0,1);density[y*w+x]=q*edge}
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=y*w+x,u=x/(w-1),v=y/(h-1),alpha=density[p];const top=density[Math.max(0,y-3)*w+Math.max(0,x-3)],base=clamp(.68+.36*(1-v)+.12*(alpha-top)+.10*(n2(u,v)-.5),.60,1);im.data[4*p]=Math.round(255*base);im.data[4*p+1]=Math.round(255*base);im.data[4*p+2]=Math.round(255*Math.min(1,base+.018));im.data[4*p+3]=Math.round(alpha*255)}c.putImageData(im,0,0)
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=y*w+x,u=x/(w-1),v=y/(h-1),alpha=density[p];const top=density[Math.max(0,y-4)*w+Math.max(0,x-4)],side=density[y*w+Math.min(w-1,x+4)],rim=Math.max(0,alpha-top),core=alpha*(.45+.55*v),base=clamp(.70+.32*(1-v)+.19*rim-.10*core+.07*(alpha-side)+.11*(n2(u,v)-.5),.54,1);im.data[4*p]=Math.round(255*base);im.data[4*p+1]=Math.round(255*base);im.data[4*p+2]=Math.round(255*Math.min(1,base+.018));im.data[4*p+3]=Math.round(alpha*255)}c.putImageData(im,0,0)
  });
  return t;
 }
@@ -2354,7 +2354,7 @@ function applyWeather(d,loc,status){
  for(const m of (surf.glows||[]))m.opacity=clamp(night*.83+(d.vis<4500?.25:0),0,.95);
  if(airportRoot?.userData.natural)airportRoot.userData.natural.uniforms.uWet.value=weatherWet;
  if(surf.terminalGlass){surf.terminalGlass.emissive.set(0xe6b77a);surf.terminalGlass.emissiveIntensity=night*.49;surf.terminalGlass.envMapIntensity=(.12+daylight*.24)*light.reflection}
- if(jet){const parts=aircraftMaterials.get(jet.userData.materialKey)||[];if(typeof SkyRealismBoost!=='undefined')SkyRealismBoost.aircraftWeather(parts,light,daylight,overcast);else for(const m of parts)if(m.envMap){m.envMapIntensity=(.16+daylight*.44)*light.reflection*(1-overcast*.30);if(m.isMeshPhysicalMaterial&&m.clearcoat>0)m.clearcoat=light.clearcoat}}
+ if(jet){const parts=aircraftMaterials.get(jet.userData.materialKey)||[];if(typeof SkyRealismBoost!=='undefined')SkyRealismBoost.aircraftWeather(parts,light,daylight,overcast,weatherWet);else for(const m of parts)if(m.envMap){m.envMapIntensity=(.16+daylight*.44)*light.reflection*(1-overcast*.30);if(m.isMeshPhysicalMaterial&&m.clearcoat>0)m.clearcoat=light.clearcoat}}
 
 }
 function weatherFX(t){
