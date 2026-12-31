@@ -2,11 +2,16 @@ name: Build APK Android
 
 on:
   workflow_dispatch:
+    inputs:
+      terbitkan:
+        description: Terbitkan APK sebagai GitHub Release
+        type: boolean
+        default: false
   push:
     branches: [nil/android-game-apk]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
@@ -77,6 +82,17 @@ jobs:
           name: ${{ steps.kunci.outputs.nama }}
           path: ${{ runner.temp }}/apk/*.apk
           if-no-files-found: error
+
+      - name: Terbitkan sebagai Release
+        if: github.event_name == 'workflow_dispatch' && inputs.terbitkan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="$(ls "$RUNNER_TEMP"/apk/*.apk)"
+          nama="$(basename "$apk" .apk)"
+          (cd "$RUNNER_TEMP/apk" && sha256sum *.apk)
+          gh release create "$nama" "$apk" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "$nama" --notes "APK Android 7 ke atas. Edisi UJI terpasang berdampingan dengan aplikasi asli dan datanya terpisah."
 
       - name: Hapus kunci
         if: always()
