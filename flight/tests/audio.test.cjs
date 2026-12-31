@@ -16,3 +16,10 @@ test('male voice metadata preferred, local locale, distinct lower pitch speech p
  const a=context.window.SkyAudio;assert(a.maleScore({name:'Daniel Male',lang:'en-US'},'en')>a.maleScore({name:'Female',lang:'en-US'},'en'));assert(a.maleScore({name:'Bima',lang:'id-ID'},'id')>a.maleScore({name:'Unnamed',lang:'id-ID'},'id'));
  assert(a.voiceProfile('pilot').pitch<a.voiceProfile('atc').pitch);assert(a.voiceProfile('cabin').pitch<1);assert.match(a.speechText('CGK → DPS • 240°','id'),/CGK ke DPS . 240 derajat/);
 });
+
+test('engine cues: spool raises shaft and blade tone, buzz-saw only near take-off, cockpit hides treble',()=>{
+ const idle=mix({thr:0,view:1}),mid=mix({thr:.5,view:1}),full=mix({thr:1,view:1}),deck=mix({thr:1,view:0});
+ assert(idle.shaft<mid.shaft&&mid.shaft<full.shaft);assert(Math.abs(full.blade-full.shaft*24)<1e-9);
+ assert.equal(mid.buzz,0);assert(full.buzz>.05);assert(full.rumble>mid.rumble*1.8);assert(deck.hiss<full.hiss/3);assert(deck.cabinAir>0&&full.cabinAir===0);
+ assert.equal(mix({thr:1,view:1,turboprop:true}).buzz,0);
+});

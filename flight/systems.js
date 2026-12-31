@@ -129,7 +129,27 @@
  let phaseBefore=null,last=null,lastSpoken=null,running=false,pending=null,epoch=0,heard=[],snap=null,nextAuto=0,voiceStatus='STANDBY',refreshWeather=null,lastAutoAt=-Infinity,lastOff=null,lastStation=null,cabinPending=null,phaseAt=0,nextCabin=0,lastIncident=-Infinity,announced=new Set();
  const RADIO_GAP=30000,CRUISE_GAP=300000,PHASE_SETTLE=1500,PA_GAP=12000;
  const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
- function radioSpeech(result,lang,role,key,s){
+ let lastPlan=null;
+ // Bundled neural voices for English radio. Returns null when unavailable, so the
+ // device voice below still covers Indonesian radio and older cached versions.
+ async function packedSpeech(role,key,s){
+  const V=window.SkyRadioVoice;if(!V||!SkyAudio.say)return null;
+  let plan;
+  if(key==='repeat'){if(role!=='atc'||!lastPlan)return null;plan={atc:lastPlan.atc,desk:lastPlan.desk}}
+  else{
+   const r=routeContext(s),w=s.weather||{},live=currentWeather(s,Date.now()),manual=w.mode!=='live'&&w.data;
+   plan=V.exchange(key,{station:r.station,altitude:s.ground?null:s.altitude,heading:s.heading,runway:s.runway,offRoute:r.offRoute,weather:live||manual?w.data:null,traffic:s.traffic});
+  }
+  if(!plan)return null;
+  const token=epoch,show=(who,ids)=>{if(token===epoch)$('radio-caption').textContent=who+' · '+V.text(ids)};
+  if(role==='pilot')return SkyAudio.say(plan.pilot,'pilot',()=>show('PILOT',plan.pilot));
+  if(key!=='repeat')lastPlan=plan;
+  const ok=await SkyAudio.say(plan.atc,plan.desk,()=>show('ATC SIM',plan.atc));
+  if(ok&&plan.readback&&token===epoch){await sleep(420);if(token===epoch)await SkyAudio.say(plan.readback,'pilot',()=>show('PILOT',plan.readback))}
+  return ok;
+ }
+ async function radioSpeech(result,lang,role,key,s){
+  if(lang==='en'){const done=await packedSpeech(role,key,s);if(done!==null)return done}
   let line=lang==='id'?result.id:result.en;
   // Longer weather/traffic reports and explicit repeats retain the full details.
   if(!['weather','traffic','repeat'].includes(key)){
@@ -188,7 +208,7 @@
   running=true;const id=++epoch;setRadioStatus('PA KABIN · ID / EN');announced.add(phase(snap));SkyAudio.cabinChime?.();
   const valid=()=>id===epoch&&enabled&&snap?.active&&!document.hidden;
   transcript('id',msg.id);const spokenId=await SkyAudio.speak?.(msg.id,'id','cabin');if(!valid())return;await sleep(650);if(!valid())return;
-  transcript('en',msg.en);const spokenEn=await SkyAudio.speak?.(msg.en,'en','cabin');if(!valid())return;
+  transcript('en',msg.en);let spokenEn=null;const clips=SkyAudio.say&&window.SkyRadioVoice?.cabin(phase(snap),code(snap.route?.to));if(clips)spokenEn=await SkyAudio.say(clips,'cabin');if(!valid())return;if(spokenEn===null)spokenEn=await SkyAudio.speak?.(msg.en,'en','cabin');if(!valid())return;
   running=false;nextAuto=Math.max(nextAuto,performance.now()+PA_GAP);nextCabin=performance.now()+RADIO_GAP;
   const sound=SkyAudio.status();setRadioStatus((spokenId===false||spokenEn===false)&&sound.enabled&&sound.volume>0?'TEKS • SUARA KABIN BELUM LENGKAP':'STANDBY');
   setTimeout(()=>{if(id===epoch&&!running)$('radio-caption').hidden=true},4500);
