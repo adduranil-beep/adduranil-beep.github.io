@@ -119,3 +119,5 @@ Versi 4.44 (versionCode 77): SkyRealism diintegrasikan langsung dengan renderer,
 
 Jika secret produksi tidak tersedia, workflow membuat **Sofia-Ali-v4.44-UJI.apk** dengan package ID `id.sofiaali.games.test`, label UJI dan kunci sementara. Bisa dipasang berdampingan dengan aplikasi produksi. Data simpanan uji terpisah. Kunci uji berubah antar-build; jangan menghapus aplikasi produksi untuk memasang APK uji.
 Workflow memverifikasi package ID edisi uji dan sidik jari sertifikat publik produksi terhadap APK v4.42 sebelum upload, agar APK yang salah sertifikat tidak dianggap pembaruan produksi.
+
+Versi 4.45 (versionCode 78): HDR Skyways memakai posisi matahari simulasi (bukan intensitas lampu yang berubah), exposure siang 1.32, senja 1.52, malam 1.72 dengan transisi halus; warna langit, cahaya, fog, refleksi dan clearcoat mengikuti waktu/cuaca. Shadow map lokal dan shader laut v4.44 dipertahankan. Night lighting tetap rendah untuk menjaga kontras lampu runway. Mode online dan offline, package ID, izin, dan data simpanan tidak berubah. Tanpa keystore produksi, hasil build adalah Sofia-Ali-v4.45-UJI.apk.
