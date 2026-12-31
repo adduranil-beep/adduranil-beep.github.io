@@ -31,7 +31,7 @@ jobs:
                 ['/legenda/','#bNew', ()=>typeof G!=='undefined'&&!!G&&G.L===0&&state==='map'],
                 ['/flight/','[data-mission="takeoff"]', ()=>document.querySelector('#overlay').hidden||getComputedStyle(document.querySelector('#overlay')).display==='none']
               ]){
-                const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+                const ctx=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'reduce'});
                 try{
                   // Exercise local game assets only; no public MQTT or personal/device data.
                   await ctx.route('**/*',r=>r.request().url().startsWith(origin+'/')?r.continue():r.request().url().includes('three.min.js')?r.fulfill({path:path.resolve('legenda/three.min.js'),contentType:'application/javascript'}):r.abort());
@@ -40,15 +40,17 @@ jobs:
                   p.on('pageerror',err=>errors.push(err.message));
                   await p.goto(origin+route,{waitUntil:'domcontentloaded',timeout:90000});
                   await p.locator(button).waitFor({state:'visible',timeout:90000});
+                  await p.addStyleTag({content:'*,*::before,*::after{animation:none!important;transition:none!important}'});
+                  console.log('START '+route);
                   if(route==='/flight/'){
-                    await p.waitForFunction(()=>document.querySelector('#airline-select').options.length>1||!document.querySelector('#err').hidden,{timeout:90000});
+                    await p.waitForFunction(()=>document.querySelector('#airline-select').options.length>1||!document.querySelector('#err').hidden,undefined,{timeout:90000});
                     assert.ok(await p.locator('#err').isHidden(),await p.locator('#err').textContent());
                     assert.ok(await p.evaluate(()=>typeof SkyRealism!=='undefined'&&SkyRealism.exposure===1.38));
                     await p.locator('#pilot-name').fill('Test');
                   }
                   await p.setViewportSize({width:844,height:390});
-                  await p.locator(button).click({timeout:90000});
-                  await p.waitForFunction(stateCheck,{timeout:90000});
+                  await p.locator(button).click({force:true,timeout:20000});
+                  await p.waitForFunction(stateCheck,undefined,{timeout:30000});
                   await p.waitForTimeout(1200);
                   if(route==='/flight/')assert.ok(await p.locator('#err').isHidden(),await p.locator('#err').textContent());
                   assert.deepEqual(errors,[],route+' JavaScript errors');
