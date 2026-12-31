@@ -53,6 +53,7 @@ const SkyRealismBoost=(()=>{
   for(const m of new Set([shell,trim,skin,wingPaint,finPaint,enginePaint])){
    if(!m||!m.isMeshStandardMaterial)continue;
    m.roughness=Math.min(m.roughness,m===wingPaint?.28:m===skin?.22:.26);
+   m.userData.skyDryRoughness=m.roughness;
    m.metalness=Math.min(m.metalness,.12);
    if(reflection){m.envMap=reflection;m.envMapIntensity=1.15;}
    m.userData.skyBoostReflection=m===skin?1.55:1.35;
@@ -66,12 +67,18 @@ const SkyRealismBoost=(()=>{
   }
   counts.aircraft++;
  }
- function aircraftWeather(parts,light,daylight,overcast){
+ function aircraftWeather(parts,light,daylight,overcast,wet=0){
+  wet=saturate(wet);
   for(const m of parts){
    if(!m.envMap)continue;
    const factor=m.userData.skyBoostReflection||1;
-   m.envMapIntensity=(.18+daylight*.57)*light.reflection*(1-overcast*.35)*factor;
-   if(m.isMeshPhysicalMaterial&&m.clearcoat>0)m.clearcoat=Math.min(.74,light.clearcoat*(factor>1?1.48:1));
+   const paint=typeof m.userData.skyDryRoughness==='number';
+   if(paint)m.roughness=m.userData.skyDryRoughness*(1-.14*wet);
+   m.envMapIntensity=(.18+daylight*.57)*light.reflection*(1-overcast*.35)*factor*(1+(paint?.08:0)*wet);
+   if(m.isMeshPhysicalMaterial&&m.clearcoat>0){
+    m.clearcoat=Math.min(paint?.74+.04*wet:.74,light.clearcoat*(factor>1?1.48:1)*(1+(paint?.12:0)*wet));
+    if(paint)m.clearcoatRoughness=.075-.018*wet;
+   }
   }
  }
  function patch(source,anchor,value,label){
@@ -88,6 +95,8 @@ const SkyRealismBoost=(()=>{
   col=mix(col,col*vec3(.76,.87,1.01),altitude*up*day*.28);
   float mie=(pow(s,18.0)*.18+pow(s,70.0)*.12)*exp(-up*4.2)*day*(1.0-storm*.55);
   col+=sunTint*mie;
+  float horizonScatter=exp(-up*13.0)*(1.0-altitude*.75)*day*(1.0-storm*.48);
+  col=mix(col,hz+sunTint*pow(s,10.0)*dusk*.10,horizonScatter*.095);
   float cloudEdge=smoothstep(.28,.85,n1-n2*.32);
   float sheetShade=smoothstep(.25,.75,n2*.65+n3*.35);
   cl=mix(cl*.86,cl*1.10,cloudEdge);
@@ -108,7 +117,8 @@ const SkyRealismBoost=(()=>{
     float mu=clamp(dot(rd,sunLocal),-1.,1.);
     float forwardPhase=pow(max(0.,mu),5.);
     float backFill=(1.0-transmission)*(.035+.035*(1.0-core));
-    lit+=cloudLight*(powder*.105+forwardPhase*transmission*(1.0-core)*.085+backFill);
+    lit+=cloudLight*(powder*.13+forwardPhase*transmission*(1.0-core)*.11+backFill);
+    lit*=mix(.92,1.04,smoothstep(.16,.86,transmission));
     lit=min(lit,vec3(1.02));`,'cloud');
   counts.cloud++;return mat;
  }
@@ -116,15 +126,33 @@ const SkyRealismBoost=(()=>{
   const anchor='   float photoCoverage=max(max(wideW,nearW),detailW);diffuseColor.rgb*=natural';
   shader.fragmentShader=patch(shader.fragmentShader,anchor,`
    float photoCoverage=max(max(wideW,nearW),detailW);
-   float dryLand=(1.-uPhoto)*(1.-sea)*(1.-photoCoverage*.85);
-   float relief=mix(1.08,.78,smoothstep(.025,.32,slope));
-   float microContrast=mix(.85,1.22,clamp(detail*.75+macro*.35,0.,1.));
-   float textureDepth=mix(1.,microContrast,.92*fine);
-   float canopyContrast=mix(.96,1.10,forest*(1.-rock));
-   float rockAccent=mix(1.,1.08,rock*(1.-forest));
-   natural*=mix(1.,relief*textureDepth*canopyContrast*rockAccent,dryLand*(1.-airfield*.7));
+   // Preserve mapped water and source imagery; use real cover class where present.
+   float boostWater=mapW*step(7.5,cc)*step(cc,9.5);
+   float dryLand=(1.-uPhoto)*(1.-max(sea,boostWater))*(1.-photoCoverage*.85);
+   float boostForest=mix(forest,(cc==1.||cc==10.)?1.:0.,mapW);
+   float boostRock=mix(rock,cc==6.?1.:0.,mapW);
+   float relief=mix(1.075,.82,smoothstep(.025,.32,slope));
+   float microContrast=mix(.86,1.19,clamp(detail*.75+macro*.35,0.,1.));
+   float textureDepth=mix(1.,microContrast,mix(.62,.93,fine)*(1.-uWet*.28));
+   float canopyContrast=mix(.98,1.11,boostForest*(1.-boostRock));
+   float rockAccent=mix(1.,1.09,boostRock*(1.-boostForest));
+   natural*=mix(1.,relief*textureDepth*canopyContrast*rockAccent,dryLand*(1.-airfield*.75));
    natural=mix(natural,natural*vec3(.95,1.025,1.05),dryLand*aerial*.28);
+   // Metre-scale normal relief from already sampled textures, not new geometry.
+   vec3 boostLuma=vec3(.2126,.7152,.0722);
+   float boostBump=mix(dot(grain,boostLuma)*.8,dot(canopy,boostLuma)*1.25,boostForest);
+   boostBump=mix(boostBump,dot(stone,boostLuma)*1.5,boostRock);
+   float boostTerrainHeight=boostBump*.16*fine*(1.-uPhoto)*(1.-max(sea,boostWater))*(1.-photoCoverage)*(1.-airfield*.85)*(1.-uWet*.35);
    diffuseColor.rgb*=natural`,'terrain');
+  shader.fragmentShader=patch(shader.fragmentShader,'#include <normal_fragment_maps>',`
+   #include <normal_fragment_maps>
+   vec3 boostDx=dFdx(-vViewPosition),boostDy=dFdy(-vViewPosition);
+   vec3 boostR1=cross(boostDy,normal),boostR2=cross(normal,boostDx);
+   float boostDet=dot(boostDx,boostR1);
+   vec3 boostGrad=sign(boostDet)*(dFdx(boostTerrainHeight)*boostR1+dFdy(boostTerrainHeight)*boostR2);
+   vec3 boostNormal=abs(boostDet)*normal-boostGrad;
+   if(abs(boostDet)>1e-8&&dot(boostNormal,boostNormal)>1e-12)normal=normalize(boostNormal);
+  `,'terrain normals');
   counts.terrain++;
  }
  return Object.freeze({aircraft,aircraftWeather,atmosphere,cloud,terrain,environment,reflectionSample,faceDirection,diagnostics:()=>({...counts})});
