@@ -311,7 +311,7 @@ public final class MainActivity extends Activity {
             path.equals("/legenda/three.min.js") || path.equals("/tumbuhlah.mp3")) return "web"+path;
         // Exact, local raster asset names only; no arbitrary file path or network URL.
         if(path.matches("/flight/brands/(ga|qg|jt|id|qz|iu|ip|sq|mh|tg|cx|nh|jl|ke|qf|ql|ek|ey|qr|tk|lh|af|ba|kl|dl|iw|il|tn-atr|nz|pg|fy|6e|jc)-(logo|tail|bodyLogo)\\.webp")) return "web"+path;
-        if(path.matches("/flight/radio/(pilot|tower|control|cabin)\\.bin")) return "web"+path;
+        if(path.matches("/flight/radio/(pilot|tower|control|cabin|pilot-id|atc-id|cabin-id)\\.bin")) return "web"+path;
         if(path.matches("/flight/radio/(ready|climb|cruise|approach|landed|manual|weather|free)-p\\.mp3")) return "web"+path;
         if(path.matches("/alb/n(?:0[1-9]|1[0-7])\\.webp")) return "web"+path;
         return null;

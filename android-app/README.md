@@ -133,3 +133,5 @@ Versi 4.49 (versionCode 82): siluet nose/radome sculpted, enam panel kaca kokpit
 Versi 4.50 (versionCode 83): bentuk pesawat pemain diperbaiki; radome membulat (Airbus lebih tumpul, Boeing lebih ramping), kaca kokpit gelap dengan ambang mendatar dan bingkai jelas, topeng kaca A350/787, bibir mesin logam poles, saluran masuk mesin tidak lagi tembus pandang, fairing perut lebih penuh, serta albedo cat yang tidak lagi terlalu terang. Fisika, livery, simpanan dan izin tetap.
 
 Versi 4.51 (versionCode 84): suara mesin berlapis (putaran kipas, buzz-saw, gemuruh jet, dua mesin sedikit berbeda, inersia putaran), decit ban dan motor roda/flap; radio Inggris memakai bank suara neural lokal dengan frasa ATC, read-back pilot, serta efek radio VHF. Pengumuman kabin Inggris memakai suara neural; radio dan kabin bahasa Indonesia tetap memakai suara perangkat. Tanpa izin baru.
+
+Versi 4.52 (versionCode 85): suara neural lokal berbahasa Indonesia untuk pilot, ATC dan kapten (Supertonic 3); suara perangkat hanya cadangan. Tanpa izin baru.
