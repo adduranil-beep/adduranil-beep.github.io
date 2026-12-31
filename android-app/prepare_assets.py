@@ -14,6 +14,9 @@ web.mkdir(parents=True,exist_ok=True)
 for name in ("index.html", "flight.js", "performance.js", "ground.js", "airport-detail.js", "airport-detail-data.js", "airport-layout.js", "airport-layout-data.js", "landcover.js", "landcover-data.js", "deck.js", "airlines.js", "brand-assets.js", "indonesia-livery.js", "panels.js", "panel-ui.js", "alerts.js", "incidents.js", "audio.js", "systems.js", "radar.js", "routes.js", "airports.js", "weather.js", "runways.js", "navigation.js", "elevation.js", "elevation-offline.js", "earth.webp", "indonesia.webp", "night-lights.webp", "night-regions.webp"):
     shutil.copy2(root/"flight"/name, web/"flight"/name)
 
+if (root/"flight"/"flight.js").stat().st_size < 200_000:
+    raise SystemExit("flight/flight.js terpotong/placeholder: pulihkan dulu sebelum build APK")
+
 # Strip only standalone // comments from these two plain scripts in the APK.
 # No template literals occur in either; preserve line breaks and source assets.
 for name in ("navigation.js", "weather.js"):
