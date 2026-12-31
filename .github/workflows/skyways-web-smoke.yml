@@ -61,10 +61,14 @@ jobs:
                     await p.evaluate(()=>SkyWeather.manual('clear'));
                     await p.locator('#view').evaluate(el=>el.click());
                     await p.waitForTimeout(1200);
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v447-day.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v448-day.png',timeout:30000});
                     await p.evaluate(()=>SkyWeather.manual('scattered'));
                     await p.waitForTimeout(1200);
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v447-cloud.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v448-cloud.png',timeout:30000});
+                    await p.evaluate(()=>{reset('free');SkyWeather.manual('clear')});
+                    await p.waitForTimeout(1800);
+                    assert.ok(await p.evaluate(()=>!state.ground&&state.y>100),'airborne terrain check');
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v448-airborne.png',timeout:30000});
                     await p.evaluate(()=>SkyWeather.manual('storm'));
                     await p.waitForTimeout(1200);
                     await p.evaluate(()=>SkyWeather.manual('night'));
@@ -83,5 +87,5 @@ jobs:
         if: always()
         with:
           name: Skyways-render-check
-          path: ${{ runner.temp }}/skyways-v447-*.png
+          path: ${{ runner.temp }}/skyways-v448-*.png
           if-no-files-found: warn
