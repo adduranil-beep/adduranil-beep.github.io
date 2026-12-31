@@ -52,18 +52,20 @@ const SkyRealismBoost=(()=>{
   const {shell,trim,skin,wingPaint,finPaint,metal,bladeMat,enginePaint}=parts;
   for(const m of new Set([shell,trim,skin,wingPaint,finPaint,enginePaint])){
    if(!m||!m.isMeshStandardMaterial)continue;
-   m.roughness=Math.min(m.roughness,m===wingPaint?.28:m===skin?.22:.26);
+   // More realistic paint finish for better front-view recognition
+   m.roughness=Math.min(m.roughness,m===wingPaint?.22:m===skin?.16:.20);
    m.userData.skyDryRoughness=m.roughness;
-   m.metalness=Math.min(m.metalness,.12);
-   if(reflection){m.envMap=reflection;m.envMapIntensity=1.15;}
-   m.userData.skyBoostReflection=m===skin?1.55:1.35;
-   if(m.isMeshPhysicalMaterial){m.clearcoat=.74;m.clearcoatRoughness=.075}
-   if(player&&(m===skin||m===wingPaint)){m.bumpMap=microSurface(T);m.bumpScale=m===skin?.009:.006}
+   m.metalness=Math.min(m.metalness,.08);
+   if(reflection){m.envMap=reflection;m.envMapIntensity=1.35;}
+   m.userData.skyBoostReflection=m===skin?1.75:1.5;
+   if(m.isMeshPhysicalMaterial){m.clearcoat=.85;m.clearcoatRoughness=.045}
+   if(player&&(m===skin||m===wingPaint)){m.bumpMap=microSurface(T);m.bumpScale=m===skin?.012:.008}
    m.needsUpdate=true;
   }
   for(const m of new Set([metal,bladeMat])){
    if(!m||!m.isMeshStandardMaterial)continue;
-   m.roughness=Math.min(m.roughness,.20);m.userData.skyBoostReflection=1.45;m.needsUpdate=true;
+   m.roughness=Math.min(m.roughness,.14);m.metalness=Math.max(m.metalness||0,.35);
+   m.userData.skyBoostReflection=1.65;m.needsUpdate=true;
   }
   counts.aircraft++;
  }
@@ -73,11 +75,11 @@ const SkyRealismBoost=(()=>{
    if(!m.envMap)continue;
    const factor=m.userData.skyBoostReflection||1;
    const paint=typeof m.userData.skyDryRoughness==='number';
-   if(paint)m.roughness=m.userData.skyDryRoughness*(1-.14*wet);
-   m.envMapIntensity=(.18+daylight*.57)*light.reflection*(1-overcast*.35)*factor*(1+(paint?.08:0)*wet);
+   if(paint)m.roughness=m.userData.skyDryRoughness*(1-.18*wet);
+   m.envMapIntensity=(.25+daylight*.65)*light.reflection*(1-overcast*.28)*factor*(1+(paint?.12:0)*wet);
    if(m.isMeshPhysicalMaterial&&m.clearcoat>0){
-    m.clearcoat=Math.min(paint?.74+.04*wet:.74,light.clearcoat*(factor>1?1.48:1)*(1+(paint?.12:0)*wet));
-    if(paint)m.clearcoatRoughness=.075-.018*wet;
+    m.clearcoat=Math.min(paint?.88+.05*wet:.88,light.clearcoat*(factor>1?1.55:1)*(1+(paint?.15:0)*wet));
+    if(paint)m.clearcoatRoughness=.045-.02*wet;
    }
   }
  }
@@ -126,7 +128,6 @@ const SkyRealismBoost=(()=>{
   const anchor='   float photoCoverage=max(max(wideW,nearW),detailW);diffuseColor.rgb*=natural';
   shader.fragmentShader=patch(shader.fragmentShader,anchor,`
    float photoCoverage=max(max(wideW,nearW),detailW);
-   // Preserve mapped water and source imagery; use real cover class where present.
    float boostWater=mapW*step(7.5,cc)*step(cc,9.5);
    float dryLand=(1.-uPhoto)*(1.-max(sea,boostWater))*(1.-photoCoverage*.85);
    float boostForest=mix(forest,(cc==1.||cc==10.)?1.:0.,mapW);
@@ -138,7 +139,6 @@ const SkyRealismBoost=(()=>{
    float rockAccent=mix(1.,1.09,boostRock*(1.-boostForest));
    natural*=mix(1.,relief*textureDepth*canopyContrast*rockAccent,dryLand*(1.-airfield*.75));
    natural=mix(natural,natural*vec3(.95,1.025,1.05),dryLand*aerial*.28);
-   // Metre-scale normal relief from already sampled textures, not new geometry.
    vec3 boostLuma=vec3(.2126,.7152,.0722);
    float boostBump=mix(dot(grain,boostLuma)*.8,dot(canopy,boostLuma)*1.25,boostForest);
    boostBump=mix(boostBump,dot(stone,boostLuma)*1.5,boostRock);
