@@ -1,0 +1,62 @@
+name: Regional DEM sample
+on:
+  push:
+    branches: ['nil/scenery-v455-data']
+permissions:
+  contents: read
+jobs:
+  sample:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Install PNG decoder
+        run: python3 -m pip install --disable-pip-version-check Pillow
+      - name: Sample open terrain tiles
+        run: |
+          python3 <<'PY'
+          import base64, concurrent.futures, io, json, math, struct, urllib.request
+          from PIL import Image
+          z=8
+          regions={
+            'JAVA_WEST':[-8.8,104.6,-5.0,109.2],
+            'JAVA_CENTRAL':[-9.0,108.4,-5.8,113.6],
+            'JAVA_EAST_BALI':[-10.0,112.8,-7.0,117.3],
+          }
+          n=401
+          def coord(lat,lon):
+            return (lon+180)/360*2**z*256-.5,(1-math.asinh(math.tan(math.radians(lat)))/math.pi)*.5*2**z*256-.5
+          keys=set()
+          for s,w,no,e in regions.values():
+            x0,y0=coord(no,w);x1,y1=coord(s,e)
+            for x in range(int(x0)//256,(int(x1)+1)//256+1):
+              for y in range(int(y0)//256,(int(y1)+1)//256+1): keys.add((x,y))
+          assert len(keys)<=40
+          def fetch(k):
+            x,y=k
+            url=f'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
+            with urllib.request.urlopen(url,timeout=25) as r: data=r.read(600001)
+            assert 100<len(data)<600001
+            im=Image.open(io.BytesIO(data)).convert('RGB');assert im.size==(256,256)
+            return k,im.load()
+          with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            tiles=dict(pool.map(fetch,sorted(keys)))
+          def raw(x,y):
+            r,g,b=tiles[(x//256,y//256)][x%256,y%256]
+            return r*256+g+b/256-32768
+          def height(lat,lon):
+            px,py=coord(lat,lon);x=math.floor(px);y=math.floor(py);a=px-x;b=py-y
+            return (raw(x,y)*(1-a)+raw(x+1,y)*a)*(1-b)+(raw(x,y+1)*(1-a)+raw(x+1,y+1)*a)*b
+          out={}
+          for key,(s,w,no,e) in regions.items():
+            values=[max(-8192,min(8191,round(height(no-(no-s)*j/(n-1),w+(e-w)*i/(n-1))/4))) for j in range(n) for i in range(n)]
+            assert max(values)>450 and min(values)<-20
+            out[key]={'n':n,'bounds':[s,w,no,e],'data':base64.b64encode(struct.pack('<'+'h'*len(values),*values)).decode()}
+            print(key,'min/max metres',min(values)*4,max(values)*4,flush=True)
+          print('tiles',len(keys),flush=True)
+          with open('regional-elevation.json','w') as f: json.dump(out,f,separators=(',',':'))
+          PY
+      - uses: actions/upload-artifact@v5
+        with:
+          name: regional-elevation
+          path: regional-elevation.json
+          if-no-files-found: error
