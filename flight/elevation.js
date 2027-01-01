@@ -29,6 +29,7 @@
  const regional=Object.entries(offline.airports||{}).map(([code,info])=>({code,info}));
  const broad=Object.entries(offline.regions||{}).map(([code,info])=>({code,info}));
  const fine=Object.entries(offline.details||{}).map(([code,info])=>({code,info}));
+ const pro=Object.entries(offline.proDetails||{}).map(([code,info])=>({code,info}));
  function regionalWeight(info,lat,lon){
   const [s,w,n,e]=info.bounds,u=(lon-w)/(e-w),v=(n-lat)/(n-s);
   return clamp(Math.min(u,1-u,v,1-v)*9,0,1);
@@ -55,9 +56,23 @@
  function scenery(lat,lon){
   lon=wrap(lon);const world=global(lat,lon);
   // Wide regional terrain first, fine airport grids on top, smooth borders.
-  return sampleRegional(fine,lat,lon,sampleRegional(regional,lat,lon,sampleRegional(broad,lat,lon,world)));
+  return sampleRegional(pro,lat,lon,sampleRegional(fine,lat,lon,sampleRegional(regional,lat,lon,sampleRegional(broad,lat,lon,world))));
  }
- function scenerySource(lat,lon){return [...regional,...broad,...fine].some(({info})=>regionalWeight(info,lat,wrap(lon))>0)?'DEM offline regional':'DEM offline kasar'}
+ function installPro(grids){
+  const items=Object.entries(grids);
+  if(items.length!==2||items.some(([code,v])=>!/_PRO$/.test(code)||v.n!==641||v.encoding!=='delta-row-v1'))throw Error('DEM tidak sesuai');
+  pro.length=0;for(const [code,info] of items){locals.delete(code);pro.push({code,info})}
+ }
+ // Cull non-overlapping grids once per mesh instead of at every vertex.
+ function sampler(lat,lon,dy,dx){
+  if(Math.abs(wrap(lon))+dx/2>=180)return scenery;
+  const groups=[broad,regional,fine,pro].map(group=>group.filter(({info})=>{
+   const [s,w,n,e]=info.bounds;
+   return n>=lat-dy/2&&s<=lat+dy/2&&e>=wrap(lon)-dx/2&&w<=wrap(lon)+dx/2;
+  })).filter(g=>g.length);
+  return (y,x)=>{x=wrap(x);let h=global(y,x);for(const g of groups)h=sampleRegional(g,y,x,h);return h};
+ }
+ function scenerySource(lat,lon){return [...regional,...broad,...fine,...pro].some(({info})=>regionalWeight(info,lat,wrap(lon))>0)?'DEM offline regional':'DEM offline kasar'}
  async function tile(z,x,y){
   const n=2**z;x=(x%n+n)%n;if(y<0||y>=n)return null;const id=key(z,x,y);
   if(cache.has(id)){const v=cache.get(id);cache.delete(id);cache.set(id,v);return v}
@@ -111,5 +126,5 @@
   const q=loadField(lat,lon,.52,true).then(f=>{if(f){fields.set(code,f);while(fields.size>6)fields.delete(fields.keys().next().value)}return f}).finally(()=>fieldPending.delete(code));
   fieldPending.set(code,q);return q
  }
- window.SkyElevation={global,scenery,scenerySource,airport,loadAirport,loadField,coord,plan,tileUrl};
+ window.SkyElevation={sampler,installPro,global,scenery,scenerySource,airport,loadAirport,loadField,coord,plan,tileUrl};
 })();

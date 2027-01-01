@@ -12,8 +12,10 @@
  function scaleLabel(range){const km=range*111.195;return (km<10?km.toFixed(1):Math.round(km))+' km'}
  function wantedSpan(range,w,h){const needed=range*Math.max(1,w/Math.max(1,h))*1.25;return spans.find(x=>x>=needed)||spans[spans.length-1]}
  // The rendered terrain uses geographic metres, not a compressed continental map.
- function sceneExtent(lat,photo=false){
-  const width=photo?32000:76000,latSpan=width/metres;
+ function sceneExtent(lat,photo=false,footprint=0){
+  // A 32 km square clips wide phone screens in the downward camera at cruise.
+  // Quantize the extent to avoid rebuilding the DEM on every small zoom change.
+  const width=photo?(footprint<=32000?32000:footprint<=76000?76000:112000):76000,latSpan=width/metres;
   return {width,latSpan,lonSpan:latSpan/Math.max(.12,Math.cos(rad(clamp(lat,-84,84))))};
  }
  function scenerySpan(altitude,photoSpan=null){
@@ -54,18 +56,19 @@
   for(const [k,v] of Object.entries(q))u.searchParams.set(k,v);return u.href;
  }
  function covers(image,lat,lon,margin=.17){if(!image)return false;const b=image.bounds,dx=(b.east-b.west)*margin,dy=(b.north-b.south)*margin;return lon>=b.west+dx&&lon<=b.east-dx&&lat>=b.south+dy&&lat<=b.north-dy}
- async function imageAt(lat,lon,span=.12){
+ async function imageAt(lat,lon,span=.12,refine=false){
   if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>84)return null;
   const b=bounds(lat,lon,span),resolution=!native&&window.SkyProUltra?.highResolution()?4096:2048,key=b.lat+','+b.lon+','+b.span+','+resolution;
-  for(const v of imgCache.values())if(v.resolution===resolution&&v.bounds.span===b.span&&covers(v,lat,lon,.12))return v;
   const atlas=window.SkyUltra,region=atlas?.select(b);
+  if(!refine&&region&&atlas.hasLocal?.(region.id)){const tile=await atlas.imageAt(b,region);if(tile)return tile}
+  for(const v of imgCache.values())if(v.resolution===resolution&&v.bounds.span===b.span&&covers(v,lat,lon,.12))return v;
   // Prefer the packaged high-resolution image when it covers the requested span.
   // For very close views, try the live 2K snapshot, falling back to the atlas.
   if(pending.has(key))return pending.get(key);
   if(failed.has(key)&&Date.now()-failed.get(key)<120000)return region?atlas.imageAt(b,region):null;
   const p=(async()=>{let timer,objectUrl;try{
-   if(region&&atlas.pixels(region,b)>=650&&(resolution===2048||region.width>=4096)){const local=await atlas.imageAt(b,region);if(local)return local}
-   const ctrl=new AbortController();timer=setTimeout(()=>ctrl.abort(),12000);
+   if(!refine&&region&&(atlas.pixels(region,b)>=650||region.width>=4096)){const local=await atlas.imageAt(b,region);if(local)return local}
+   const ctrl=new AbortController();timer=setTimeout(()=>ctrl.abort(),region&&!refine?3000:10000);
    const response=await fetch(url(b,resolution),{method:'GET',credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal});if(!response.ok||!String(response.headers.get('content-type')).includes('image/'))throw Error('Citra tidak tersedia');
    const blob=await response.blob();if(blob.size>(resolution===4096?18000000:6500000)||blob.size<200)throw Error('Ukuran citra tidak sesuai');objectUrl=URL.createObjectURL(blob);const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=objectUrl});if(img.naturalWidth!==resolution||img.naturalHeight!==resolution)throw Error('Gambar tidak sesuai');
    const v={image:img,bounds:b,source:'live',resolution};if(imgCache.size>=3)imgCache.delete(imgCache.keys().next().value);imgCache.set(key,v);return v;

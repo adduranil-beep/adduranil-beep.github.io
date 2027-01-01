@@ -20,6 +20,20 @@ jobs:
           python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/skyways-server.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
+          # Exercise the ZIP reader + persistent Blob cache with one public tile.
+          # No private pack or live network required. Only this fixture changes the index.
+          python3 - <<'PY'
+          from pathlib import Path
+          import os,zipfile,json,hashlib
+          tmp=Path(os.environ['RUNNER_TEMP'])
+          files={'jakarta':Path('flight/ultra/jakarta.webp').read_bytes(),'dem':b'{"fixture":true}'}
+          with zipfile.ZipFile(tmp/'fixture.zip','w',compression=zipfile.ZIP_STORED) as z:
+              z.writestr('overlay/flight/ultra/jakarta.webp',files['jakarta'])
+              z.writestr('Sumber-elevasi-Pro.json',files['dem'])
+          spec=[[key,len(data),hashlib.sha256(data).hexdigest()] for key,data in files.items()]
+          js=Path('flight/ultra.js').read_text()
+          (tmp/'fixture.js').write_text(js[:js.index('const packSpec=')]+'const packSpec='+json.dumps(spec)+';'+js[js.index('const storeKey='):])
+          PY
           node <<'JS'
           const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path');
           const origin='http://127.0.0.1:8765';
@@ -27,6 +41,27 @@ jobs:
             const failures=[];
             const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try{
+              const pack=await browser.newPage();
+              await pack.route('**/fixture',r=>r.fulfill({contentType:'text/html',body:'<input type="file"><output></output>'}));
+              const loadPack=async()=>{
+                await pack.goto(origin+'/fixture');
+                await pack.addScriptTag({path:'flight/ultra-manifest.js'});
+                await pack.addScriptTag({path:process.env.RUNNER_TEMP+'/fixture.js'});
+                await pack.evaluate(async()=>{
+                  window.SkyElevation={installPro:grids=>{if(!grids.fixture)throw Error('bad DEM')}};
+                  await SkyUltra.bind(document.querySelector('input'),document.querySelector('output'),()=>{});
+                });
+              };
+              await loadPack();
+              await pack.locator('input').setInputFiles(process.env.RUNNER_TEMP+'/fixture.zip');
+              await pack.waitForFunction(()=>document.querySelector('output').textContent.includes('tersimpan'));
+              await loadPack();
+              assert.ok(await pack.evaluate(async()=>{
+                const r=SkyUltra.regions().find(r=>r.id==='jakarta');
+                return SkyUltra.hasLocal(r.id)&&(await SkyUltra.imageAt({},r))?.image.naturalWidth===2048;
+              }));
+              console.log('PASS ZIP verification, IndexedDB reload and offline WebP decoding');
+              await pack.close();
               for(const [route,button,stateCheck] of [
                 ['/', '#hmPlay', ()=>typeof P!=='undefined'&&!!P&&level===1&&state!=='title'],
                 ['/legenda/','#bNew', ()=>typeof G!=='undefined'&&!!G&&G.L===0&&state==='map'],
@@ -40,7 +75,7 @@ jobs:
                   // No debug hook in the repository's production game.
                   if(route==='/flight/')await ctx.route('**/flight/flight.js?*',async r=>{
                     const source=require('node:fs').readFileSync('flight/flight.js','utf8');
-                    const hook="window.__skywaysCruiseTest=(lat=-6.315,lon=107.233,alt=10500,h=1.2,pitch=0)=>{paused=true;freeSector=true;freeGeo={lat,lon};routeSession=null;state.x=0;state.z=0;state.y=alt;state.ground=false;state.gear=false;state.p=0;state.r=0;state.vs=0;state.h=h;state.v=221;view=1;resetCamera();cameraViews[view].pitch=pitch;updateCameraUI();cruiseScenery(true);updateCruiseMap();return cruisePlane.visible};window.__skywaysVisualStats=()=>{const a=cruisePlane.geometry.attributes.cruiseElev.array;return {heightRange:Math.max(...a)-Math.min(...a),cloudDeck:skyArt.deck.visible,cloudStrength:skyArt.deck.material.uniforms.strength.value,atlas:cruiseAerial?.near?.source||cruiseAerial?.wide?.source||null,region:cruiseAerial?.near?.region||cruiseAerial?.wide?.region||null,quality:graphicsMode,cruiseVertices:a.length,raySteps:SkyProUltra.preset(graphicsMode).cloudSteps}};";
+                    const hook="window.__skywaysCruiseTest=(lat=-6.315,lon=107.233,alt=10500,h=1.2,pitch=0)=>{paused=true;freeSector=true;freeGeo={lat,lon};routeSession=null;state.x=0;state.z=0;state.y=alt;state.ground=false;state.gear=false;state.p=0;state.r=0;state.vs=0;state.h=h;state.v=221;view=1;resetCamera();cameraViews[view].pitch=pitch;updateCameraUI();cruiseScenery(true);updateCruiseMap();return cruisePlane.visible};window.__skywaysVisualStats=()=>{const a=cruisePlane.geometry.attributes.cruiseElev.array;return {photo:photoMode(),plane:jet.visible,fade:cruiseAerial.uniforms.uHorizonFade.value,heightRange:Math.max(...a)-Math.min(...a),cloudDeck:skyArt.deck.visible,cloudStrength:skyArt.deck.material.uniforms.strength.value,atlas:cruiseAerial?.near?.source||cruiseAerial?.wide?.source||null,region:cruiseAerial?.near?.region||cruiseAerial?.wide?.region||null,quality:graphicsMode,cruiseVertices:a.length,raySteps:SkyProUltra.preset(graphicsMode).cloudSteps}};";
                     assert.ok(source.trimEnd().endsWith('})();'));
                     await r.fulfill({contentType:'application/javascript',body:source.trimEnd().slice(0,-5)+hook+'})();'});
                   });
@@ -69,10 +104,10 @@ jobs:
                     await p.evaluate(()=>SkyWeather.manual('clear'));
                     await p.locator('#view').evaluate(el=>el.click());
                     await p.waitForTimeout(1200);
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v457-day.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v458-day.png',timeout:30000});
                     await p.evaluate(()=>SkyWeather.manual('scattered'));
                     await p.waitForTimeout(1200);
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v457-cloud.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v458-cloud.png',timeout:30000});
                     await p.locator('#home').evaluate(el=>el.click());
                     await p.locator('#pilot-name').fill('Test');
                     await p.locator('#airline-select').selectOption('id');
@@ -82,28 +117,36 @@ jobs:
                     await p.evaluate(()=>SkyWeather.manual('clear'));
                     await p.locator('#view').evaluate(el=>el.click());
                     await p.waitForTimeout(1800);
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v457-airborne.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v458-airborne.png',timeout:30000});
                     // Inspect the front-quarter and directly forward angles on a portrait phone.
                     for(let i=0;i<3;i++)await p.locator('#camera-left').evaluate(el=>el.click());
                     await p.locator('#focus-toggle').evaluate(el=>el.click());
                     await p.waitForTimeout(1200);
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v457-front-quarter.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v458-front-quarter.png',timeout:30000});
                     await p.setViewportSize({width:390,height:844});
                     for(let i=0;i<2;i++)await p.locator('#camera-left').evaluate(el=>el.click());
                     await p.waitForTimeout(1000);
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v457-front.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v458-front.png',timeout:30000});
                     await p.locator('#focus-toggle').evaluate(el=>el.click());
                     await p.setViewportSize({width:844,height:390});
                     await p.evaluate(()=>SkyWeather.manual('scattered'));
                     assert.ok(await p.evaluate(()=>window.__skywaysCruiseTest()),'cruise terrain visible');
                     await p.waitForTimeout(1800);
                     assert.ok(await p.evaluate(()=>Number(document.querySelector('#metric-alt').textContent.replace(/[^0-9]/g,''))>30000),'high-altitude cruise');
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v457-cruise-horizon.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v458-cruise-horizon.png',timeout:30000});
                     await p.waitForFunction(()=>window.__skywaysVisualStats().atlas==='ultra',undefined,{timeout:30000});
                     const cruiseStats=await p.evaluate(()=>window.__skywaysVisualStats());
                     console.log('CRUISE',JSON.stringify(cruiseStats));
                     assert.ok(cruiseStats.cloudDeck&&cruiseStats.cloudStrength>0,'distant weather deck at cruise');
                     assert.equal(cruiseStats.quality,'pro');assert.equal(cruiseStats.cruiseVertices,289*289);assert.equal(cruiseStats.raySteps,64);
+                    for(let i=0;i<2;i++)await p.locator('#view').evaluate(el=>el.click());
+                    await p.waitForFunction(()=>{const s=window.__skywaysVisualStats();return s.photo&&!s.plane&&!s.cloudDeck&&s.fade===0},undefined,{timeout:25000});
+                    await p.waitForTimeout(700);
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v458-citra.png',timeout:30000});
+                    await p.locator('#camera-photo').evaluate(el=>el.click());
+                    await p.waitForFunction(()=>{const s=window.__skywaysVisualStats();return !s.photo&&s.plane&&s.fade===1},undefined,{timeout:25000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v458-return-3d.png',timeout:30000});
+                    await p.locator('#camera-photo').evaluate(el=>el.click());
                     await p.evaluate(()=>SkyWeather.manual('clear'));
                     assert.ok(await p.evaluate(()=>window.__skywaysCruiseTest(-6.90,107.58,3400,1.45)));
                     await p.waitForTimeout(1800);
@@ -111,14 +154,14 @@ jobs:
                     console.log('MOUNTAIN',JSON.stringify(mountainStats));
                     assert.ok(mountainStats.heightRange>600,'regional DEM relief');
                     assert.ok(!mountainStats.cloudDeck,'clear-weather deck hidden');
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v457-mountains.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v458-mountains.png',timeout:30000});
                     assert.ok(await p.evaluate(()=>window.__skywaysCruiseTest(-7.84,112.72,3300,.40,.11)));
                     await p.waitForTimeout(1800);
                     await p.waitForFunction(()=>window.__skywaysVisualStats().atlas==='ultra',undefined,{timeout:30000});
                     const volcanoStats=await p.evaluate(()=>window.__skywaysVisualStats());
                     console.log('JAVA_EAST',JSON.stringify(volcanoStats));
                     assert.ok(volcanoStats.heightRange>2000,'broader offline volcanic relief');
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v457-java-east.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v458-java-east.png',timeout:30000});
                     await p.evaluate(()=>SkyWeather.manual('storm'));
                     await p.waitForTimeout(1200);
                     await p.evaluate(()=>SkyWeather.manual('night'));
@@ -137,5 +180,5 @@ jobs:
         if: always()
         with:
           name: Skyways-render-check
-          path: ${{ runner.temp }}/skyways-v457-*.png
+          path: ${{ runner.temp }}/skyways-v458-*.png
           if-no-files-found: warn
