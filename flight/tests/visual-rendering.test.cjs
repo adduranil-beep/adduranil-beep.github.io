@@ -14,7 +14,7 @@ test('cloud volume uses finer marching, light absorption and a sun-facing silver
  const c={T,color:v=>new T.Color(v)};
  vm.runInNewContext(s.slice(s.indexOf('function cloudVolumeMaterial('),s.indexOf('// A continuous weather-density estimate'))+';this.material=cloudVolumeMaterial;',c);
  const shader=c.material(new T.Texture(),0).fragmentShader;
- assert.match(shader,/const int STEPS=20/);assert.match(shader,/transmission=exp\(-lightDen\*2\.4\*thickness\)/);
+ assert.match(shader,/const int STEPS=32/);assert.match(shader,/transmission=exp\(-\(lightDen\*1\.75\+lightDepth\*\.85\)\*thickness\)/);
  assert.match(shader,/dot\(rd,sunLocal\)/);assert.match(shader,/lit\+=cloudLight\*silver/);assert.match(shader,/exp\(-den\*stepLen\*6\.2\*thickness\)/);
 });
 
@@ -35,7 +35,7 @@ test('renderer and bounded aircraft shadow map are explicitly active',()=>{
  assert.equal(r.shadowMap.enabled,true);assert.equal(r.shadowMap.type,T.PCFSoftShadowMap);
  const sun=new T.DirectionalLight(),scene=new T.Scene(),jet=new T.Group(),hull=new T.Mesh(new T.BoxGeometry(),new T.MeshStandardMaterial());
  jet.add(hull);scene.add(sun,jet);SkyRealism.shadowLight(sun,scene);SkyRealism.aircraftShadows(jet);
- assert.equal(hull.castShadow,true);assert.equal(hull.receiveShadow,true);assert.equal(sun.shadow.mapSize.x,1024);
+ assert.equal(hull.castShadow,true);assert.equal(hull.receiveShadow,true);assert.equal(sun.shadow.mapSize.x,2048);
  const direction=new T.Vector3(0,1,0);SkyRealism.updateShadows(sun,jet,direction,1,true);assert.equal(sun.castShadow,true);
  SkyRealism.updateShadows(sun,jet,direction,0,true);assert.equal(sun.castShadow,false);
  SkyRealism.updateShadows(sun,jet,direction,1,false);assert.equal(sun.castShadow,false);
@@ -44,7 +44,7 @@ test('ocean is a weather-aware wave shader and realism loads before flight engin
  const m=SkyRealism.ocean(T);assert.ok(m.uniforms.time&&m.uniforms.day&&m.uniforms.sunDir);
  assert.match(m.fragmentShader,/fresnel/);assert.match(m.fragmentShader,/reflect\(/);assert.match(s,/SkyRealism.ocean\(T\)/);
  const html=fs.readFileSync(__dirname+'/../index.html','utf8');
- assert.ok(html.indexOf('src="realism.js?v=455"')>=0&&html.indexOf('src="realism.js?v=455"')<html.indexOf('src="flight.js?v=455"'));
+ assert.ok(html.indexOf('src="realism.js?v=456"')>=0&&html.indexOf('src="realism.js?v=456"')<html.indexOf('src="flight.js?v=456"'));
 });
 
 test('HDR solar phases are independent of cloud cover and interpolate without jumps',()=>{
@@ -148,7 +148,7 @@ test('regional offline elevations retain measured hills and seamless coarse fall
  assert.match(s,/E\?\.scenery\|\|E\?\.global/);
 });
 test('cruise has measured elevation, slope and climate-dependent colors without modifying photo mode',()=>{
- assert.match(s,/PlaneGeometry\(76000,76000,112,112\)/);
+ assert.match(s,/PlaneGeometry\(76000,76000,176,176\)/);
  assert.match(s,/cruiseElev/);assert.match(s,/elev\.setX\(i,absolute\)/);
  assert.match(s,/land3D=\(1.-blueSea\)\*uHorizonFade/);
  assert.match(s,/land3D\*mix\(\.75,\.14,actualPhoto\)/);
@@ -160,9 +160,9 @@ test('distant cloud tops reuse existing noise with height, weather and photo gat
  assert.match(s,/camera\.position\.y>b\.top-st\.datum\+900/);
  assert.match(s,/o\.visible=!!layer&&!photoMode\(\)&&st\.coverage>\.10/);
  assert.match(s,/o\.position\.set\(camera\.position\.x,height,camera\.position\.z\)/);
- assert.match(s,/near\.slice\(0,5\)/);
+ assert.match(s,/near\.slice\(0,graphicsMode==="ultra"\?6:4\)/);
  const part=s.slice(s.indexOf('function buildCloudDeck('),s.indexOf('function cloudVolumeMaterial('));
- assert.equal((part.match(/texture2D\(noiseMap/g)||[]).length,4);
+ assert.equal((part.match(/texture2D\(noiseMap/g)||[]).length,6);
  assert.match(part,/depthWrite:false,depthTest:true/);
  assert.match(part,/o\.renderOrder=-10/);
 });

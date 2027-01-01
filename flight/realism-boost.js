@@ -22,7 +22,7 @@ const SkyRealismBoost=(()=>{
   switch(side){case 0:return [1,-v,-u];case 1:return [-1,-v,u];case 2:return [u,1,v];case 3:return [u,-1,-v];case 4:return [u,-v,1];default:return [-u,-v,-1]}
  }
  function environment(T,canvasFactory){
-  const size=128,faces=[];
+  const size=256,faces=[];
   for(let side=0;side<6;side++){
    const c=canvasFactory();c.width=c.height=size;const ctx=c.getContext('2d'),pixels=ctx.createImageData(size,size);
    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
@@ -36,7 +36,7 @@ const SkyRealismBoost=(()=>{
  }
  function microSurface(T){
   if(micro)return micro;
-  const size=128,data=new Uint8Array(size*size*4);
+  const size=256,data=new Uint8Array(size*size*4);
   for(let y=0;y<size;y++)for(let x=0;x<size;x++){
    const i=(y*size+x)*4;
    const n=((x*1973+y*9277+(x*y)*37)^(x*31337+y*7919))>>>0;
@@ -55,14 +55,14 @@ const SkyRealismBoost=(()=>{
    // Distinguish gloss paint from satin wings and metal; strong but bounded
    // reflections preserve fuselage curvature and livery under HDR daylight.
    const wing=m===wingPaint,body=m===skin,engine=m===enginePaint&&m!==shell;
-   m.roughness=Math.min(m.roughness,wing?.27:body?.19:engine?.22:.24);
+   m.roughness=Math.min(m.roughness,wing?.27:body?.19:engine?.21:.24);
    m.userData.skyDryRoughness=m.roughness;
    m.metalness=Math.min(m.metalness,.08);
    if(reflection){m.envMap=reflection;m.envMapIntensity=1.24;}
    m.userData.skyBoostReflection=body?1.18:wing?.87:engine?.97:1.0;
    if(!m.userData.skyPaintAlbedo){m.userData.skyPaintAlbedo=body?.63:wing?.70:.68;m.color.multiplyScalar(m.userData.skyPaintAlbedo)}
    if(m.isMeshPhysicalMaterial){
-    m.userData.skyDryCoat=m.clearcoat=wing?.60:body?.80:.71;
+    m.userData.skyDryCoat=m.clearcoat=wing?.60:body?.80:engine?.83:.71;
     m.userData.skyDryCoatRoughness=m.clearcoatRoughness=wing?.11:.07;
    }
    if(player&&(body||wing)){m.bumpMap=microSurface(T);m.bumpScale=body?.008:.005}

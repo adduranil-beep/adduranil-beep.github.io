@@ -43,6 +43,11 @@ with zipfile.ZipFile(apk) as z:
             actual=z.read("assets/web/flight/"+ref)
             assert actual==base64.b64decode(entry[field].split(",",1)[1]),ref
             count+=1
+    ultra=json.loads(re.search(r"SKY_ULTRA_REGIONS=(\[.*\]);",z.read("assets/web/flight/ultra-manifest.js").decode()).group(1))
+    assert len(ultra)>=20 and all(t["width"]==2048 and t["height"]==2048 for t in ultra)
+    for tile in ultra:
+        asset="assets/web/flight/"+tile["path"]
+        assert asset in names and z.read(asset)==(root/"flight"/tile["path"]).read_bytes(),asset
     # Check each flight script referenced by the exact packaged entry point.
     html=z.read("assets/web/flight/index.html").decode()
     import posixpath
@@ -56,7 +61,7 @@ cases.extend([(host+"/","web/index.html"),(host+"/flight/","web/flight/index.htm
 cases.extend((u,"null") for u in [
     "https://other.example/flight/brand-assets.js","http://appassets.androidplatform.net/flight/brand-assets.js",
     host+"/flight/brands/unknown-logo.webp",host+"/flight/brands/ga-logo.js",host+"/flight/brands/../brand-assets.js",
-    host+"/private.txt",host+"/flight/brands/%2e%2e/private.webp","https://user@appassets.androidplatform.net/flight/brand-assets.js",
+    host+"/flight/ultra/unknown.webp",host+"/flight/ultra/../private.webp",host+"/private.txt",host+"/flight/brands/%2e%2e/private.webp","https://user@appassets.androidplatform.net/flight/brand-assets.js",
     "data:image/webp;base64,AAAA"])
 radio=java[java.index("    static String radioText(Uri uri)"):java.index("    private WebResourceResponse radioSpeechRequest")]
 from urllib.parse import quote, quote_plus

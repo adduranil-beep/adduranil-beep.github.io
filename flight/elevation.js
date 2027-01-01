@@ -28,6 +28,7 @@
  // blend back to the coarse world model; no invented mountains or new downloads.
  const regional=Object.entries(offline.airports||{}).map(([code,info])=>({code,info}));
  const broad=Object.entries(offline.regions||{}).map(([code,info])=>({code,info}));
+ const fine=Object.entries(offline.details||{}).map(([code,info])=>({code,info}));
  function regionalWeight(info,lat,lon){
   const [s,w,n,e]=info.bounds,u=(lon-w)/(e-w),v=(n-lat)/(n-s);
   return clamp(Math.min(u,1-u,v,1-v)*9,0,1);
@@ -54,9 +55,9 @@
  function scenery(lat,lon){
   lon=wrap(lon);const world=global(lat,lon);
   // Wide regional terrain first, fine airport grids on top, smooth borders.
-  return sampleRegional(regional,lat,lon,sampleRegional(broad,lat,lon,world));
+  return sampleRegional(fine,lat,lon,sampleRegional(regional,lat,lon,sampleRegional(broad,lat,lon,world)));
  }
- function scenerySource(lat,lon){return [...regional,...broad].some(({info})=>regionalWeight(info,lat,wrap(lon))>0)?'DEM offline regional':'DEM offline kasar'}
+ function scenerySource(lat,lon){return [...regional,...broad,...fine].some(({info})=>regionalWeight(info,lat,wrap(lon))>0)?'DEM offline regional':'DEM offline kasar'}
  async function tile(z,x,y){
   const n=2**z;x=(x%n+n)%n;if(y<0||y>=n)return null;const id=key(z,x,y);
   if(cache.has(id)){const v=cache.get(id);cache.delete(id);cache.set(id,v);return v}

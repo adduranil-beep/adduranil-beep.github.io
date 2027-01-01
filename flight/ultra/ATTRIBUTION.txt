@@ -1,0 +1,6 @@
+EOxCloudless https://cloudless.eox.at by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2024)
+Non-commercial CC BY-NC-SA 4.0 https://creativecommons.org/licenses/by-nc-sa/4.0/
+https://cloudless.eox.at/documentation/license
+Geographic elevation: Mapzen Terrain Tiles https://registry.opendata.aws/terrain-tiles/
+Terrain attribution https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+Historical imagery and elevation sampled for simulation; not live photography or operational navigation.
