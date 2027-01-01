@@ -30,7 +30,14 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-photo.png',timeout:120000});
   await p.locator('#camera-photo').evaluate(el=>el.click());
   await p.waitForFunction(()=>!document.querySelector('#weatherfx').dataset.nadir);
+  // Keep PRO for the exterior and atlas. Exercise the phone's low-cost
+  // preset for wet-weather and dusk on this software-only renderer.
+  await p.locator('#graphics-quality').evaluate(el=>{
+   el.value='auto';el.dispatchEvent(new Event('change',{bubbles:true}));
+  });
+  assert.equal(await p.locator('#graphics-quality').inputValue(),'auto');
   await view();
+  console.log('Offline atlas to 3D OK. Capturing cockpit in RINGAN.');
   await p.evaluate(()=>SkyWeather.manual('rain'));
   // A fixed delay can expire before SwiftShader has painted the new view.
   const painted=async(camera,weather)=>{
@@ -39,6 +46,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    assert.ok(await p.locator('#err').isHidden(),await p.locator('#err').textContent());
   };
   await painted('0','rain');
+  console.log('Rain active, cockpit rendered');
   await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-cockpit.png',timeout:120000});
   await view();await p.evaluate(()=>SkyWeather.manual('evening'));
   await painted('1','evening');
