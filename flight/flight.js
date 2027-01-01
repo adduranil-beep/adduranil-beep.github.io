@@ -2357,10 +2357,10 @@ function cruiseSim(dt,availableThr=SkyPanels.effective(panelState)){
 function updateCruiseMap(){
  const r=routeSession&&routeSession.phase==='cruise'?routeSession:freeSector?freeGeo:null;if(!r||!cruiseTex)return;
  const lat=clamp(r.lat,-84,84),aerial=photoMode(),{width,latSpan,lonSpan}=N.sceneExtent(lat,aerial);
- const now=performance.now(),k=latSpan+':'+(geoRelief?.source||'offline');
- if(!reliefKey||reliefKey!==k||now-reliefAt>1250){
-  reliefKey=k;reliefAt=now;const g=cruisePlane.geometry,pa=g.attributes.position,uv=g.attributes.uv;
-  const height=geoRelief?.sample||E?.scenery||E?.global||(()=>0),datum=Math.max(0,height(lat,r.lon)),elev=g.attributes.cruiseElev;
+ const now=performance.now(),k=latSpan+':'+(geoRelief?.source||'offline'),center=lat+':'+r.lon;
+ if(!reliefKey||reliefKey!==k||(now-reliefAt>1250&&cruisePlane.userData.demCenter!==center)){
+  reliefKey=k;reliefAt=now;cruisePlane.userData.demCenter=center;const g=cruisePlane.geometry,pa=g.attributes.position,uv=g.attributes.uv;
+  const height=geoRelief?.sample||E?.sampler?.(lat,r.lon,latSpan,lonSpan)||E?.scenery||E?.global||(()=>0),datum=Math.max(0,height(lat,r.lon)),elev=g.attributes.cruiseElev;
   for(let i=0;i<pa.count;i++){const yy=lat+(uv.getY(i)-.5)*latSpan,xx=r.lon+(uv.getX(i)-.5)*lonSpan;
    // Keep geographic scale continuous between cockpit and exterior. The elevation
    // mesh is visual only and centred on local terrain, not part of flight physics.
@@ -2422,7 +2422,9 @@ function applyGraphicsMode(){
  if(previous!==graphicsMode&&cruisePlane){if(jet)selectAircraft(variant,operator,true);const old=cruisePlane.geometry;cruisePlane.geometry=cruiseGeometry();old.dispose();reliefKey=null;clearCruiseImages();if(cruisePlane.visible)updateCruiseMap()}
  resize();
 }
-function init(){renderer=new T.WebGLRenderer({canvas:$('scene'),antialias:true,alpha:false,powerPreference:'high-performance'});SkyRealism.configure(T,renderer);SkyProUltra.setMode(graphicsMode,renderer.capabilities.maxTextureSize);renderer.setPixelRatio(SkyProUltra.pixelRatio(graphicsMode,devicePixelRatio||1,innerWidth,innerHeight,renderer.capabilities.maxTextureSize));scene=new T.Scene();reflectionSky=createReflectionSky();scene.fog=new T.FogExp2(0xc4dce8,.000057);camera=new T.PerspectiveCamera(66,1,.5,65000);hemi=new T.HemisphereLight(0xe2f4ff,0x69754f,1.15);scene.add(hemi);sun=new T.DirectionalLight(0xffedcb,1.45);sun.position.set(-6000,7000,-8000);scene.add(sun);SkyRealism.shadowLight(sun,scene);buildSky();rebuildAirport(R.byCode.get('CGK'));jet=buildAircraft(scene,1,0xe8ecee,'A320');SkyRealism.aircraftShadows(jet);const shTex=tex(256,256,(c,w,h)=>{c.translate(w/2,h/2);c.fillStyle='rgba(0,0,0,.53)';c.shadowColor='rgba(0,0,0,.7)';c.shadowBlur=7;c.beginPath();c.ellipse(0,0,12,101,0,0,Math.PI*2);c.fill();c.beginPath();c.moveTo(0,-21);c.lineTo(111,18);c.lineTo(111,34);c.lineTo(0,18);c.lineTo(-111,34);c.lineTo(-111,18);c.closePath();c.fill();c.beginPath();c.moveTo(0,62);c.lineTo(48,82);c.lineTo(48,91);c.lineTo(0,82);c.lineTo(-48,91);c.lineTo(-48,82);c.closePath();c.fill()});jetShadow=plane(scene,0,.23,0,43,44,new T.MeshBasicMaterial({map:shTex,transparent:true,depthWrite:false,opacity:.65}));initGeo();applyGraphicsMode();$('graphics-quality').addEventListener('change',applyGraphicsMode);$('pro-atlas-files').addEventListener('change',async e=>{const count=await window.SkyUltra.importFiles(e.target.files);$('pro-atlas-status').textContent=count?count+' citra 4K siap digunakan untuk penerbangan ini.':'Tidak ditemukan citra WebP 4K dari paket Pro Ultra.';if(count){clearCruiseImages();if(cruisePlane.visible)updateCruiseMap()}e.target.value=''});reset('takeoff');initSelectors();N.init({state:navState});if(R)R.init({start:beginRoute,free:ap=>start('free',ap),beforeStart:()=>capturePilot('route-pilot-name'),open:()=>{mapPaused=paused;paused=true;SkyAudio.silence();releasePilot()},close:()=>{paused=mapPaused},approach:beginApproach,newRoute:()=>{resetRoute();started=false;paused=true;$('overlay').hidden=false;$('resume').hidden=true}});if(WX){WX.init({location:weatherLocation,altitude:()=>Math.max(0,state?.y||0)+skyArt.datum,apply:queueWeather,started:()=>started,open:()=>{weatherPaused=paused;paused=true;SkyAudio.silence();releasePilot()},close:()=>{paused=weatherPaused}});WX.locationChanged()}requestAnimationFrame(loop)}
+function init(){renderer=new T.WebGLRenderer({canvas:$('scene'),antialias:true,alpha:false,powerPreference:'high-performance'});SkyRealism.configure(T,renderer);SkyProUltra.setMode(graphicsMode,renderer.capabilities.maxTextureSize);renderer.setPixelRatio(SkyProUltra.pixelRatio(graphicsMode,devicePixelRatio||1,innerWidth,innerHeight,renderer.capabilities.maxTextureSize));scene=new T.Scene();reflectionSky=createReflectionSky();scene.fog=new T.FogExp2(0xc4dce8,.000057);camera=new T.PerspectiveCamera(66,1,.5,65000);hemi=new T.HemisphereLight(0xe2f4ff,0x69754f,1.15);scene.add(hemi);sun=new T.DirectionalLight(0xffedcb,1.45);sun.position.set(-6000,7000,-8000);scene.add(sun);SkyRealism.shadowLight(sun,scene);buildSky();rebuildAirport(R.byCode.get('CGK'));jet=buildAircraft(scene,1,0xe8ecee,'A320');SkyRealism.aircraftShadows(jet);const shTex=tex(256,256,(c,w,h)=>{c.translate(w/2,h/2);c.fillStyle='rgba(0,0,0,.53)';c.shadowColor='rgba(0,0,0,.7)';c.shadowBlur=7;c.beginPath();c.ellipse(0,0,12,101,0,0,Math.PI*2);c.fill();c.beginPath();c.moveTo(0,-21);c.lineTo(111,18);c.lineTo(111,34);c.lineTo(0,18);c.lineTo(-111,34);c.lineTo(-111,18);c.closePath();c.fill();c.beginPath();c.moveTo(0,62);c.lineTo(48,82);c.lineTo(48,91);c.lineTo(0,82);c.lineTo(-48,91);c.lineTo(-48,82);c.closePath();c.fill()});jetShadow=plane(scene,0,.23,0,43,44,new T.MeshBasicMaterial({map:shTex,transparent:true,depthWrite:false,opacity:.65}));initGeo();applyGraphicsMode();$('graphics-quality').addEventListener('change',applyGraphicsMode);window.SkyUltra.bind($('pro-atlas-files'),$('pro-atlas-status'),()=>{
+  reliefKey=null;clearCruiseImages();resetDownScene();if(airportRoot?.userData?.natural)airportRoot.userData.natural.detail=null;if(cruisePlane?.visible)updateCruiseMap();
+ });reset('takeoff');initSelectors();N.init({state:navState});if(R)R.init({start:beginRoute,free:ap=>start('free',ap),beforeStart:()=>capturePilot('route-pilot-name'),open:()=>{mapPaused=paused;paused=true;SkyAudio.silence();releasePilot()},close:()=>{paused=mapPaused},approach:beginApproach,newRoute:()=>{resetRoute();started=false;paused=true;$('overlay').hidden=false;$('resume').hidden=true}});if(WX){WX.init({location:weatherLocation,altitude:()=>Math.max(0,state?.y||0)+skyArt.datum,apply:queueWeather,started:()=>started,open:()=>{weatherPaused=paused;paused=true;SkyAudio.silence();releasePilot()},close:()=>{paused=weatherPaused}});WX.locationChanged()}requestAnimationFrame(loop)}
 // Camera-only controls: never mutate aircraft position, attitude or throttle.
 let cockpitWide=true,cameraDrawerOpen=false; // Display preferences only; flight state is untouched.
 const cameraViews=Array.from({length:4},()=>({yaw:0,pitch:0,zoom:1}));
@@ -3072,7 +3074,17 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU();syncThrust();SkyPanelUI.u
 }
 $('focus-toggle').addEventListener('click',()=>{const active=document.body.classList.toggle('focus-ui');$('focus-toggle').setAttribute('aria-pressed',String(active));$('focus-toggle').textContent=active?'HUD lengkap':'Fokus'});
 $('info-toggle').addEventListener('click',()=>{const d=$('flight-detail');d.hidden=!d.hidden;$('info-toggle').setAttribute('aria-expanded',String(!d.hidden))});
-function loop(t){requestAnimationFrame(loop);const dt=clamp((t-last)/1000,0,.12);last=t;acc+=dt;while(acc>=1/60){sim(1/60);acc-=1/60}if(t-lastFrame<28)return;lastFrame=t;render(t)}
+// Leave the DOM/HUD at native resolution. Adjust only after sustained GPU load.
+let frameCost=0,frameCount=0;
+function tuneResolution(ms){
+ if(!started||paused||document.hidden||ms>350){frameCount=frameCost=0;return}
+ frameCost+=ms;if(++frameCount<72)return;
+ const cap=SkyProUltra.pixelRatio(graphicsMode,devicePixelRatio||1,innerWidth,innerHeight,renderer.capabilities.maxTextureSize);
+ const current=renderer.getPixelRatio(),next=SkyProUltra.adjustRatio(current,cap,frameCost/frameCount);
+ frameCost=frameCount=0;
+ if(Math.abs(next-current)>.01)renderer.setPixelRatio(next);
+}
+function loop(t){requestAnimationFrame(loop);const dt=clamp((t-last)/1000,0,.12);last=t;acc+=dt;while(acc>=1/60){sim(1/60);acc-=1/60}if(t-lastFrame<28)return;tuneResolution(t-lastFrame);lastFrame=t;render(t)}
 for(const id of ['pilot-name','route-pilot-name'])$(id).addEventListener('input',e=>{
  e.target.setCustomValidity('');e.target.style.outline='';$(id==='pilot-name'?'route-pilot-name':'pilot-name').value=e.target.value;
 });

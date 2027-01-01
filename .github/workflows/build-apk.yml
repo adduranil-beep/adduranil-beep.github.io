@@ -3,7 +3,7 @@ name: Build APK Android
 on:
   workflow_dispatch:
   push:
-    branches: [nil/android-game-apk]
+    branches: [nil/android-game-apk, nil/hdr-realism-v458]
 
 permissions:
   contents: read
@@ -33,8 +33,8 @@ jobs:
       - name: Siapkan kunci tanda tangan
         id: kunci
         env:
-          KS_B64: ${{ secrets.SOFIA_KEYSTORE_BASE64 }}
-          KS_PASS: ${{ secrets.SOFIA_KEYSTORE_PASSWORD }}
+          KS_B64: ${{ github.ref != 'refs/heads/nil/hdr-realism-v458' && secrets.SOFIA_KEYSTORE_BASE64 || '' }}
+          KS_PASS: ${{ github.ref != 'refs/heads/nil/hdr-realism-v458' && secrets.SOFIA_KEYSTORE_PASSWORD || '' }}
         run: |
           umask 077
           if [ -n "$KS_B64" ] && [ -n "$KS_PASS" ]; then
@@ -62,10 +62,10 @@ jobs:
           export SOFIA_TEST_BUILD="${{ steps.kunci.outputs.uji }}"
           bash android-app/build.sh "$RUNNER_TEMP/apk"
           if [[ "$SOFIA_TEST_BUILD" == 1 ]]; then
-            apk="$RUNNER_TEMP/apk/Sofia-Ali-v4.57-UJI.apk"
+            apk="$RUNNER_TEMP/apk/Sofia-Ali-v4.58-UJI.apk"
             "$ANDROID_BUILD_TOOLS/aapt2" dump badging "$apk" | grep -F "package: name='id.sofiaali.games.test'"
           else
-            apk="$RUNNER_TEMP/apk/Sofia-Ali-v4.57.apk"
+            apk="$RUNNER_TEMP/apk/Sofia-Ali-v4.58.apk"
             "$ANDROID_BUILD_TOOLS/aapt2" dump badging "$apk" | grep -F "package: name='id.sofiaali.games'"
             # Public certificate fingerprint from the installed v4.42 release;
             # publishing a differently signed APK would prevent an in-place update.

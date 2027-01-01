@@ -181,7 +181,49 @@ public final class MainActivity extends Activity {
         try { getWindow().getDecorView().setSystemUiVisibility(0); }
         catch (RuntimeException | LinkageError ignored) { }
     }
+    // Accept only an explicit document selection on the two Skyways pages.
+    // No filesystem or directory access is granted to the WebView.
+    private android.webkit.ValueCallback<Uri[]> atlasResult;
+    private int atlasRequest=5100;
+    private void finishAtlas(Uri selected){
+        android.webkit.ValueCallback<Uri[]> callback=atlasResult;
+        atlasResult=null;
+        if(callback!=null)callback.onReceiveValue(selected==null?null:new Uri[]{selected});
+    }
+    private boolean atlasPage(WebView v){
+        if(v==null||v!=game||v.getUrl()==null)return false;
+        Uri u=Uri.parse(v.getUrl());
+        return onlineFlightPage(u)||"web/flight/index.html".equals(assetPath(u));
+    }
+    private WebChromeClient chrome(){
+        return new WebChromeClient(){
+            @Override public void onPermissionRequest(PermissionRequest req){req.deny();}
+            @Override public boolean onShowFileChooser(WebView v,android.webkit.ValueCallback<Uri[]> cb,FileChooserParams params){
+                if(!atlasPage(v)||atlasResult!=null)return false;
+                atlasResult=cb;
+                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("*/*");
+                i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/zip","application/x-zip-compressed","image/webp"});
+                atlasRequest=atlasRequest>=6100?5100:atlasRequest+1;
+                try{startActivityForResult(i,atlasRequest);}catch(RuntimeException e){finishAtlas(null);}
+                return true;
+            }
+        };
+    }
+    @Override protected void onActivityResult(int request,int result,Intent data){
+        super.onActivityResult(request,result,data);
+        if(request!=atlasRequest||atlasResult==null)return;
+        Uri uri=result==RESULT_OK&&data!=null?data.getData():null;
+        if(uri==null||!"content".equals(uri.getScheme())||!atlasPage(game)){finishAtlas(null);return;}
+        try{
+            String mime=getContentResolver().getType(uri);
+            if(!"application/zip".equals(mime)&&!"application/x-zip-compressed".equals(mime)&&!"image/webp".equals(mime))uri=null;
+        }catch(RuntimeException e){uri=null;}
+        finishAtlas(uri);
+    }
     private void releaseGame() {
+        finishAtlas(null);
         cbFlightSession=false;cancelCbHaptic();releaseRadio();
         WebView previous = game;
         game = null;
@@ -284,7 +326,7 @@ public final class MainActivity extends Activity {
             s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSupportMultipleWindows(false);
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
             s.setCacheMode(WebSettings.LOAD_NO_CACHE);s.setMediaPlaybackRequiresUserGesture(false);
-            game.setWebChromeClient(new WebChromeClient(){@Override public void onPermissionRequest(PermissionRequest r){r.deny();}});
+            game.setWebChromeClient(chrome());
             game.setWebViewClient(new WebViewClient(){
                 @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){return !req.isForMainFrame()||!onlineFlightPage(req.getUrl());}
                 @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest req){
@@ -626,7 +668,7 @@ public final class MainActivity extends Activity {
         s.setAllowUniversalAccessFromFileURLs(false);s.setJavaScriptCanOpenWindowsAutomatically(false);
         s.setSupportMultipleWindows(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setMediaPlaybackRequiresUserGesture(false);s.setBuiltInZoomControls(false);s.setDisplayZoomControls(false);
-        game.setWebChromeClient(new WebChromeClient(){@Override public void onPermissionRequest(PermissionRequest req){req.deny();}});
+        game.setWebChromeClient(chrome());
         game.setWebViewClient(new WebViewClient(){
             @Override public WebResourceResponse shouldInterceptRequest(WebView view,WebResourceRequest req){return serve(req);}
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest req){

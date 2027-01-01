@@ -1,4 +1,4 @@
-/* Skyways Pro Ultra v4.57 — original procedural, weather-aware rendering.
+/* Skyways Pro Ultra v4.58 — original procedural, weather-aware rendering.
  * Only visual quality; no simulation, route, radar, or save-state changes. */
 'use strict';
 const SkyProUltra=(()=>{
@@ -11,6 +11,10 @@ const SkyProUltra=(()=>{
  // Guard only the actual GPU allocation limit, not device model or RAM rating.
  function pixelRatio(mode,dpr,w,h,maxTexture=4096){
   return Math.max(.5,Math.min(preset(mode).pixelRatio,Math.max(1,dpr||1),maxTexture/Math.max(1,w,h)));
+ }
+ function adjustRatio(current,cap,millis){
+  const next=millis>49?current-.25:millis<36?current+.125:current;
+  return Math.min(cap,Math.max(1,next));
  }
  let activeMode="pro",maxTexture=4096;
  function setMode(mode,max){activeMode=mode;maxTexture=max||4096}
@@ -71,6 +75,13 @@ const SkyProUltra=(()=>{
    clean=mix(clean,hz+sunTint*.045,exp(-up*18.)*(1.-altitude*.55));
    float clearFactor=day*(1.-storm)*pow(1.-cloudCover,.88)*(1.-alpha);
    col=mix(col,clean,clearFactor*.55*(1.-dusk*.70));
+   // A thin, wind-sheared cirrus layer above the tropospheric deck.
+   vec2 fibre=vec2(p.x*1.65+p.y*.48,p.y*.43-p.x*.16)+cloudShift*.27;
+   float strand=texture2D(cloudMap,fibre+vec2(.11,.45)).r;
+   float feather=texture2D(cloudMap,fibre*vec2(3.7,1.4)+strand*.18).r;
+   float veilHigh=smoothstep(.54,.78,strand*.71+feather*.29)*smoothstep(.04,.24,up);
+   col=mix(col,mix(cloudLight,sunTint,.22*s),veilHigh*(.08+.28*cloudCover)*day*(1.-storm)*(1.-alpha));
+   col=mix(col,hz*vec3(1.04,1.01,.97),exp(-abs(d.y)*24.)*day*.16);
    // Retain a small bright solar disk instead of a broad flat white patch.
    col+=sunTint*smoothstep(.99995,.999985,s)*.38*clearFactor;
    float cirrus=texture2D(cloudMap,p*1.5+cloudShift*.4+vec2(.75,.17)).r;
@@ -89,7 +100,13 @@ const SkyProUltra=(()=>{
    float curl=texture2D(noiseMap,p*12.5+vec2(.83,.64)).r;
    float billowFine=texture2D(noiseMap,p*5.4+sunDir.xz*.019+vec2(.25,.61)).r;
    float relief=clamp(.6+(middle-billowFine)*1.8+(fine-curl)*.7,0.,1.);
-   float erosion=(curl-.5)*.08;
+   float erosion=(curl-.5)*.12+(billowFine-.5)*.08;
+   // Raise scattered formations into distinct, sunlit banks.
+   float crest=smoothstep(.53,.78,billow*.58+middle*.42);
+   n+=crest*.065+cover*(1.-cover)*.115;
+   float sunSlope=clamp((large-sunward)*3.6+(middle-sunDetail)*2.2,-1.,1.);
+   cloud*=1.+sunSlope*.16*day;
+   cloud+=cloudLight*max(0.,sunSlope)*crest*.09*day;
    density=smoothstep(threshold-.055,threshold+.092,n+erosion);
    cloud=mix(cloud*vec3(.82,.88,.96),cloud*1.08,relief);
    cloud+=cloudLight*smoothstep(.68,.94,relief)*(1.-body)*day*.09;
@@ -119,6 +136,14 @@ const SkyProUltra=(()=>{
     float micro=mix(1.,.84+.32*landFine,lod*(1.-actualPhoto*.70));
     diffuseColor.rgb*=mix(1.,micro*(1.-crease*.15),land3D);
     diffuseColor.rgb*=mix(1.,proCloudShadow(aGeo),uHorizonFade);
+    // Depth cues between ridges, preserving the unfiltered CITRA view.
+    float rangeKm=length(vViewPosition)*.001;
+    float airDepth=(1.-exp(-rangeKm*.021))*uHorizonFade*uProWeather.y;
+    vec3 airTint=mix(vec3(.33,.49,.67),vec3(.62,.60,.56),uProWeather.w);
+    airDepth*=1.-.52*smoothstep(0.,3000.,vCruiseElev);
+    diffuseColor.rgb=mix(diffuseColor.rgb,airTint,airDepth*.46);
+    float ridgeLight=smoothstep(300.,2600.,vCruiseElev)-.42;
+    diffuseColor.rgb*=1.+land3D*crease*ridgeLight*.18*uProWeather.y;
    }
    diffuseColor.rgb*=1.-uCityNight*.63;`);
   }else{
@@ -130,12 +155,15 @@ const SkyProUltra=(()=>{
     float lithology=mix(.82,1.16,strata);
     natural*=mix(1.,mix(.86,1.14,surfaceDetail)*mix(1.,lithology,boostRock*.48),dryLand*detailFade*fine*(1.-airfield*.8));
     natural*=mix(1.,proCloudShadow(geo),1.-uPhoto);
+    float foamBand=smoothstep(.015,.38,sea)*(1.-smoothstep(.48,.98,sea));
+    float foamBreak=smoothstep(.43,.72,surfaceDetail+.09*sin(p.x*.26+p.y*.17+uTerrainTime*.72));
+    natural=mix(natural,vec3(.68,.82,.81),foamBand*foamBreak*fine*(1.-uPhoto)*.41);
     float seaMask=max(sea,boostWater)*(1.-uPhoto);
     float swell=.5+.5*sin(p.x*.041+p.y*.024+uTerrainTime*.56);
     float ripple=.5+.5*sin(p.x*.21-p.y*.18+uTerrainTime*.95);
     natural*=mix(1.,.91+.12*swell+.06*ripple,seaMask*(1.-photoCoverage*.68)*fine);
 
-    boostTerrainHeight+=surfaceDetail*.075*dryLand*detailFade*fine*(1.-airfield);
+    boostTerrainHeight+=surfaceDetail*.075*dryLand*detailFade*fine*(1.-airfield)*(1.-uPhoto);
    }
    diffuseColor.rgb*=natural`);
   }
@@ -188,6 +216,6 @@ const SkyProUltra=(()=>{
      gl_FragColor=vec4(col,1.);`);
   mat.fragmentShader=s;return mat;
  }
- return Object.freeze({preset,pixelRatio,setMode,highResolution,update,cloud,sky,deck,terrain,environment,ocean});
+ return Object.freeze({preset,pixelRatio,adjustRatio,setMode,highResolution,update,cloud,sky,deck,terrain,environment,ocean});
 })();
 if(typeof module!=='undefined')module.exports=SkyProUltra;else window.SkyProUltra=SkyProUltra;

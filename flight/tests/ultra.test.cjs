@@ -26,8 +26,8 @@ test('offline fine DEM grids are decoded and yield actual adjacent elevation var
 });
 test('2K atlas, terrain mipmaps and bounded quality options are integrated',()=>{
  const s=read('flight.js'),html=read('index.html');
- assert.ok(html.indexOf('ultra-manifest.js?v=457')<html.indexOf('ultra.js?v=457'));
- assert.ok(html.indexOf('ultra-elevations.js?v=456')<html.indexOf('elevation.js?v=456'));
+ assert.ok(html.indexOf('ultra-manifest.js?v=458')<html.indexOf('ultra.js?v=458'));
+ assert.ok(html.indexOf('ultra-elevations.js?v=456')<html.indexOf('elevation.js?v=458'));
  assert.match(s,/sampleSteps.value=SkyProUltra\.preset\(graphicsMode\)\.cloudSteps/);
  assert.match(s,/t.generateMipmaps=pot/);assert.match(s,/getMaxAnisotropy/);
  assert.match(s,/SkyProUltra\.pixelRatio/);
