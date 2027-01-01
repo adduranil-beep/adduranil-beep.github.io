@@ -27,20 +27,36 @@
  // Reuse the existing regional DEM grids during free flight. Their edge weights
  // blend back to the coarse world model; no invented mountains or new downloads.
  const regional=Object.entries(offline.airports||{}).map(([code,info])=>({code,info}));
+ const broad=Object.entries(offline.regions||{}).map(([code,info])=>({code,info}));
  function regionalWeight(info,lat,lon){
   const [s,w,n,e]=info.bounds,u=(lon-w)/(e-w),v=(n-lat)/(n-s);
   return clamp(Math.min(u,1-u,v,1-v)*9,0,1);
  }
- function scenery(lat,lon){
-  lon=wrap(lon);let h=global(lat,lon),best=0;
-  for(const {code,info} of regional){
-   const weight=regionalWeight(info,lat,lon);if(weight<=best)continue;
-   if(!locals.has(code))locals.set(code,decode(info.data));
-   const [s,w,n,e]=info.bounds,v=interpolated(locals.get(code),info.n,(lon-w)/(e-w)*(info.n-1),(n-lat)/(n-s)*(info.n-1));
-   h=global(lat,lon)*(1-weight)+v*weight;best=weight;
-  }return h;
+ // Signed, row-reset delta varints keep the new measured grids compact.
+ function decodeRegional(info){
+  if(info.encoding!=='delta-row-v1')return decode(info.data);
+  const b=atob(info.data),a=new Int16Array(info.n*info.n);let pos=0;
+  for(let j=0;j<info.n;j++){let last=0;for(let i=0;i<info.n;i++){
+   let shift=0,value=0,byte;do{if(pos>=b.length||shift>21)throw Error('Invalid regional DEM');byte=b.charCodeAt(pos++);value|=(byte&127)<<shift;shift+=7}while(byte&128);
+   last+=(value&1)?-(value+1)/2:value/2;a[j*info.n+i]=last;
+  }}
+  if(pos!==b.length)throw Error('Invalid regional DEM length');return a;
  }
- function scenerySource(lat,lon){return regional.some(({info})=>regionalWeight(info,lat,wrap(lon))>0)?'DEM offline regional':'DEM offline kasar'}
+ function sampleRegional(list,lat,lon,base){
+  let sum=0,total=0;
+  for(const {code,info} of list){
+   const weight=regionalWeight(info,lat,lon);if(weight<=0)continue;
+   if(!locals.has(code))locals.set(code,decodeRegional(info));
+   const [s,w,n,e]=info.bounds,v=interpolated(locals.get(code),info.n,(lon-w)/(e-w)*(info.n-1),(n-lat)/(n-s)*(info.n-1));
+   sum+=v*weight;total+=weight;
+  }const coverage=Math.min(1,total);return total?base*(1-coverage)+sum/total*coverage:base;
+ }
+ function scenery(lat,lon){
+  lon=wrap(lon);const world=global(lat,lon);
+  // Wide regional terrain first, fine airport grids on top, smooth borders.
+  return sampleRegional(regional,lat,lon,sampleRegional(broad,lat,lon,world));
+ }
+ function scenerySource(lat,lon){return [...regional,...broad].some(({info})=>regionalWeight(info,lat,wrap(lon))>0)?'DEM offline regional':'DEM offline kasar'}
  async function tile(z,x,y){
   const n=2**z;x=(x%n+n)%n;if(y<0||y>=n)return null;const id=key(z,x,y);
   if(cache.has(id)){const v=cache.get(id);cache.delete(id);cache.set(id,v);return v}
