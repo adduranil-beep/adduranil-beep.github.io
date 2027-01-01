@@ -138,8 +138,13 @@ test('regional offline elevations retain measured hills and seamless coarse fall
  assert.ok(values.every(Number.isFinite));
  assert.ok(Math.max(...values)-Math.min(...values)>600);
  assert.equal(E.scenerySource((south+north)/2,(west+east)/2),'DEM offline regional');
- assert.equal(E.scenery(south,(west+east)/2),E.global(south,(west+east)/2));
+ assert.ok(Math.abs(E.scenery(south-.00001,(west+east)/2)-E.scenery(south+.00001,(west+east)/2))<10);
  assert.equal(E.scenery(0,0),E.global(0,0));
+ const broad=ctx.window.SKY_ELEVATION.regions;assert.equal(Object.keys(broad).length,3);
+ for(const q of Object.values(broad)){assert.equal(q.n,401);assert.equal(q.encoding,'delta-row-v1')}
+ assert.equal(E.scenerySource(-7.5,110.4),'DEM offline regional');
+ const java=[];for(let i=0;i<41;i++)for(let j=0;j<31;j++)java.push(E.scenery(-8.2+j*.055,109.5+i*.055));
+ assert.ok(java.every(Number.isFinite)&&Math.max(...java)-Math.min(...java)>1800);
  assert.match(s,/E\?\.scenery\|\|E\?\.global/);
 });
 test('cruise has measured elevation, slope and climate-dependent colors without modifying photo mode',()=>{
