@@ -199,7 +199,7 @@ public final class MainActivity extends Activity {
         return new WebChromeClient(){
             @Override public void onPermissionRequest(PermissionRequest req){req.deny();}
             @Override public boolean onShowFileChooser(WebView v,android.webkit.ValueCallback<Uri[]> cb,FileChooserParams params){
-                if(!atlasPage(v)||atlasResult!=null)return false;
+                if(phoneEdition()||!atlasPage(v)||atlasResult!=null)return false;
                 atlasResult=cb;
                 Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);
                 i.addCategory(Intent.CATEGORY_OPENABLE);
@@ -278,9 +278,35 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,-2);
         p.setMargins(0,dp(margin),0,0); v.addView(child,p);
     }
+    private boolean phoneEdition(){return "id.sofiaali.skyways.hp459".equals(getPackageName());}
+    private volatile boolean phoneLive;
+    private void phoneHome(){
+        phoneLive=false;
+        ScrollView scroll=new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.setBackground(paint(0xff071a2e,0xff124154,0));
+        LinearLayout menu=new LinearLayout(this);
+        menu.setOrientation(LinearLayout.VERTICAL);
+        menu.setGravity(Gravity.CENTER);
+        menu.setPadding(dp(22),dp(18),dp(22),dp(18));
+        scroll.addView(menu,new ScrollView.LayoutParams(-1,-2));
+        add(menu,label("✈   SKYWAYS",32,0xfff0f8ff,Typeface.BOLD),0);
+        add(menu,label("EDISI HP   /   4.59 UJI",13,0xff83f6d4,Typeface.BOLD),4);
+        add(menu,label("Pesawat, bandara, peta, medan dan suara sudah ada di HP.",15,0xffcee4ee,Typeface.NORMAL),15);
+        add(menu,card("Terbang offline",0xff087869,new View.OnClickListener(){
+            public void onClick(View v){phoneLive=false;launch(ORIGIN+"/flight/");}
+        }),22);
+        add(menu,label("Cuaca dan radar simulasi. Bisa dimainkan tanpa sinyal.",13,0xffc7e0e9,Typeface.NORMAL),5);
+        add(menu,card("Terbang dengan data live",0xff255378,new View.OnClickListener(){
+            public void onClick(View v){phoneLive=true;launch(ORIGIN+"/flight/?data=live");}
+        }),16);
+        add(menu,label("Hanya cuaca dan radar yang memakai internet. Visual tetap dibaca dari HP.",13,0xffc7e0e9,Typeface.NORMAL),5);
+        setContentView(scroll);
+    }
     private void home() {
         releaseGame(); resetSystemBars();
         current = null;
+        if(phoneEdition()){phoneHome();return;}
         ScrollView scroll = new ScrollView(this);scroll.setFillViewport(true);
         scroll.setBackground(paint(0xff101a35,0xff314d81,0));
         LinearLayout content = new LinearLayout(this);content.setOrientation(LinearLayout.VERTICAL);
@@ -609,6 +635,15 @@ public final class MainActivity extends Activity {
     }
     private WebResourceResponse serve(WebResourceRequest request) {
         Uri uri=request.getUrl();
+        if(phoneEdition()){
+            if(!local(uri))return failure(403,"Local assets only");
+            String path=uri.getPath();
+            if("/flight/airport-layout".equals(path)||"/flight/night-live".equals(path)||
+                "/flight/satellite-live".equals(path)||"/flight/elevation-live".equals(path))
+                return failure(404,"Packaged scenery");
+            if(!phoneLive&&("/flight/weather-live".equals(path)||"/flight/metar-live".equals(path)||"/flight/traffic-live".equals(path)))
+                return failure(403,"Simulation mode");
+        }
         if(local(uri)&&"/flight/cb-haptic".equals(uri.getPath()))return cbHapticRequest(request);
         if(local(uri)&&"/flight/airport-layout".equals(uri.getPath()))return airportLayoutRequest(request);
         if(local(uri)&&"/flight/radio-speech".equals(uri.getPath()))return radioSpeechRequest(request);
@@ -687,6 +722,15 @@ public final class MainActivity extends Activity {
     }
     @Override public void onBackPressed() {
         if(game==null){super.onBackPressed();return;}
+        if(phoneEdition()){
+            new AlertDialog.Builder(this).setTitle("Kembali ke menu Skyways?")
+                .setMessage("Penerbangan ini akan berakhir.")
+                .setNegativeButton("Lanjut terbang",null)
+                .setPositiveButton("Menu",new android.content.DialogInterface.OnClickListener(){
+                    public void onClick(android.content.DialogInterface d,int w){home();}
+                }).show();
+            return;
+        }
         new AlertDialog.Builder(this).setTitle("Kembali ke pilihan game?")
             .setMessage("Progres yang sudah tersimpan tetap ada. Selesaikan pertarungan sebelum keluar.")
             .setNegativeButton("Lanjut bermain",null)

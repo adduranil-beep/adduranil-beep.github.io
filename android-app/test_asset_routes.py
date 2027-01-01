@@ -48,6 +48,9 @@ with zipfile.ZipFile(apk) as z:
     for tile in ultra:
         asset="assets/web/flight/"+tile["path"]
         assert asset in names and z.read(asset)==(root/"flight"/tile["path"]).read_bytes(),asset
+    for area in ("jakarta","bandung","bromo","merapi","bali"):
+        path="/flight/ultra/"+area+"-pro.webp"
+        cases.append((host+path,"web"+path))
     # Check each flight script referenced by the exact packaged entry point.
     html=z.read("assets/web/flight/index.html").decode()
     import posixpath

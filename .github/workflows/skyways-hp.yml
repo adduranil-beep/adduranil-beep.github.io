@@ -1,0 +1,56 @@
+name: Skyways HP offline
+on:
+  workflow_dispatch:
+  push:
+    branches: [nil/hdr-realism-hp459]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Regression tests
+        run: node --test flight/tests/*.test.cjs mine/tests/*.test.cjs
+      - name: Prepare flight-only build
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y apksigner
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          bash android-app/phone/build.sh "$RUNNER_TEMP/phone"
+          unzip -q "$RUNNER_TEMP/phone/base.apk" 'assets/web/*' -d "$RUNNER_TEMP/probe"
+          node android-app/phone/check.cjs "$RUNNER_TEMP/probe/assets/web/flight" 26
+      - name: Include Ubuntu open-source signing dependencies and notices for offline assembly
+        run: |
+          cd "$RUNNER_TEMP/phone"
+          cp -L /usr/share/java/apksigner.jar apksigner.jar
+          cp -L /usr/share/java/apksig.jar apksig.jar
+          cp /usr/share/doc/apksigner/copyright apksigner.COPYRIGHT
+          cp /usr/share/doc/libapksig-java/copyright apksig.COPYRIGHT
+          java -cp 'apksigner.jar:apksig.jar' com.android.apksigner.ApkSignerTool version
+          sha256sum base.apk *.jar > SHA256SUMS
+          cat SHA256SUMS
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Skyways-HP-unsigned-kit
+          path: ${{ runner.temp }}/phone
+          retention-days: 3
+          if-no-files-found: error
+      - name: Test flight-only assets with external requests blocked
+        run: |
+          npm install --prefix "$RUNNER_TEMP/client" --no-audit --no-fund playwright@1.51.1
+          cd "$RUNNER_TEMP/probe/assets/web"
+          python3 -m http.server 8777 --bind 127.0.0.1 > /dev/null 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          NODE_PATH="$RUNNER_TEMP/client/node_modules" node "$GITHUB_WORKSPACE/android-app/phone/smoke.cjs"
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: Skyways-HP-render
+          path: ${{ runner.temp }}/hp-*.png

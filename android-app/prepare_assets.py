@@ -88,6 +88,12 @@ for key in ("ready","climb","cruise","approach","landed","manual","weather","fre
 for name in ("pilot","tower","control","cabin","pilot-id","atc-id","cabin-id"):
     shutil.copy2(root/"flight"/"radio"/(name+".bin"),web/"flight"/"radio"/(name+".bin"))
 
+if sys.argv[2:]==["--phone"]:
+    from phone.prepare import prepare
+    prepare(web/"flight")
+    shutil.copy2(root/"legenda/three.min.js",web/"legenda/three.min.js")
+    sys.exit(0)
+
 (web/"mine").mkdir(exist_ok=True)
 for name in ("index.html","world.js","mine.js"):
     shutil.copy2(root/"mine"/name,web/"mine"/name)
