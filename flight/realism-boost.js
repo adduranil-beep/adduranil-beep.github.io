@@ -100,10 +100,14 @@ const SkyRealismBoost=(()=>{
   const s=mat.fragmentShader;
   mat.fragmentShader=patch(s,'  col=mix(col,cl,alpha);',`
   float rayleigh=(.085+.065*(1.0-s*s))*day*(1.0-storm*.55);
-  float aerialDepth=exp(-up*7.5)*(1.0-altitude*.66);
+  // Angular air mass, with continuous elevation around the horizon.
+  float rayElevation=smoothstep(-.10,.78,d.y);
+  float aerialDepth=exp(-pow(rayElevation,1.3)*8.0)*(1.0-altitude*.68);
   col+=vec3(.065,.20,.38)*rayleigh*pow(smoothstep(-.045,.98,d.y),.58);
   col=mix(col,hz,aerialDepth*.12*(1.0-storm*.40)*day);
-  col=mix(col,col*vec3(.76,.87,1.01),altitude*up*day*.28);
+  col=mix(col,col*vec3(.65,.83,1.04),altitude*rayElevation*day*.39);
+  float clearAir=day*(1.0-storm)*(.40+.60*(1.0-cloudCover));
+  col=mix(col,mix(hz,vec3(.045,.20,.48),rayElevation),altitude*clearAir*rayElevation*.24);
   float mie=(pow(s,18.0)*.18+pow(s,70.0)*.12)*exp(-up*4.2)*day*(1.0-storm*.55);
   col+=sunTint*mie;
   float horizonScatter=exp(-up*13.0)*(1.0-altitude*.75)*day*(1.0-storm*.48);
@@ -118,18 +122,23 @@ const SkyRealismBoost=(()=>{
  }
  function cloud(mat){
   mat.fragmentShader=patch(mat.fragmentShader,'  return smoothstep(-.09,.40,f)*smoothstep',`
-  f+=.075*(n2-.50)+.09*(n3-.50)*(1.0-convective*.55);
+  // Unequal lobes and scalloped turrets produce rounder cloud boundaries.
+  float tuft=1.0-length((q-vec3(-.15,.41,-.19))*vec3(2.65,2.35,2.35));
+  float curl=1.0-length((q-vec3(.43,.32,.06))*vec3(2.85,2.50,2.75));
+  f=mix(max(f,max(tuft,curl)+(n2-.50)*.38),f,convective);
+  f+=.095*(n2-.50)+.12*(n3-.50)*(1.0-convective*.55);
   return smoothstep(-.12,.43,f)*smoothstep`,'cloud density');
   mat.fragmentShader=patch(mat.fragmentShader,'    lit+=cloudLight*silver;', `
     lit+=cloudLight*silver;
     float core=smoothstep(.13,.82,den);
     lit*=mix(1.035,.80,core*(1.0-transmission));
-    float powder=(1.0-exp(-den*3.1))*transmission;
+    float powder=(1.0-exp(-den*3.5))*transmission;
     float mu=clamp(dot(rd,sunLocal),-1.,1.);
     float forwardPhase=pow(max(0.,mu),5.);
     float backFill=(1.0-transmission)*(.035+.035*(1.0-core));
     lit+=cloudLight*(powder*.13+forwardPhase*transmission*(1.0-core)*.11+backFill);
-    lit*=mix(.92,1.04,smoothstep(.16,.86,transmission));
+    lit*=mix(.89,1.055,smoothstep(.16,.86,transmission));
+    lit+=cloudLight*(.06*pow(max(0.,p.y),1.2)*transmission)*(1.0-convective*.6);
     lit=min(lit,vec3(1.02));`,'cloud');
   counts.cloud++;return mat;
  }
@@ -148,6 +157,16 @@ const SkyRealismBoost=(()=>{
    float rockAccent=mix(1.,1.09,boostRock*(1.-boostForest));
    natural*=mix(1.,relief*textureDepth*canopyContrast*rockAccent,dryLand*(1.-airfield*.75));
    natural=mix(natural,natural*vec3(.95,1.025,1.05),dryLand*aerial*.28);
+   // DEM-based exposed ridges and alpine snow only on appropriate terrain;
+   // existing land-cover classes and satellite photo remain authoritative.
+   float ridge=smoothstep(.055,.33,slope)*smoothstep(240.,1900.,height);
+   float snowLine=mix(4850.,1500.,smoothstep(22.,67.,abs(geo.y)));
+   float alpine=smoothstep(snowLine,snowLine+800.,height)*(1.-smoothstep(.23,.60,slope));
+   float mappedSnow=mapW*(cc==7.?1.:0.);
+   float snowMask=mix(alpine,mappedSnow,mapW);
+   float mountainWeight=dryLand*(1.-airfield)*(1.-photoCoverage*.65);
+   natural=mix(natural,mix(natural,stone*(.75+.35*detail),ridge*.58),mountainWeight);
+   natural=mix(natural,vec3(.64,.70,.76)*(.82+.18*macro),snowMask*mountainWeight*.88);
    vec3 boostLuma=vec3(.2126,.7152,.0722);
    float boostBump=mix(dot(grain,boostLuma)*.8,dot(canopy,boostLuma)*1.25,boostForest);
    boostBump=mix(boostBump,dot(stone,boostLuma)*1.5,boostRock);

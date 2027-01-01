@@ -44,7 +44,7 @@ test('ocean is a weather-aware wave shader and realism loads before flight engin
  const m=SkyRealism.ocean(T);assert.ok(m.uniforms.time&&m.uniforms.day&&m.uniforms.sunDir);
  assert.match(m.fragmentShader,/fresnel/);assert.match(m.fragmentShader,/reflect\(/);assert.match(s,/SkyRealism.ocean\(T\)/);
  const html=fs.readFileSync(__dirname+'/../index.html','utf8');
- assert.ok(html.indexOf('src="realism.js?v=454"')>=0&&html.indexOf('src="realism.js?v=454"')<html.indexOf('src="flight.js?v=454"'));
+ assert.ok(html.indexOf('src="realism.js?v=455"')>=0&&html.indexOf('src="realism.js?v=455"')<html.indexOf('src="flight.js?v=455"'));
 });
 
 test('HDR solar phases are independent of cloud cover and interpolate without jumps',()=>{
@@ -126,4 +126,43 @@ test('cruise horizon fades circularly, retains photo mode and removes the sharp 
  assert.match(s,/gl_FragColor\.a\*=1.-rim/);
  assert.match(s,/uHorizonFade.value=photoMode\(\)\?0:1/);
  assert.match(s,/cruisePlane.renderOrder=-20/);
+});
+
+
+test('regional offline elevations retain measured hills and seamless coarse fallback',()=>{
+ const ctx={window:{},location:{hostname:'test'},atob};
+ vm.runInNewContext(fs.readFileSync(__dirname+'/../elevation-offline.js','utf8'),ctx);
+ vm.runInNewContext(fs.readFileSync(__dirname+'/../elevation.js','utf8'),ctx);
+ const E=ctx.window.SkyElevation,info=ctx.window.SKY_ELEVATION.airports.BDO,[south,west,north,east]=info.bounds;
+ const values=[];for(let j=1;j<19;j++)for(let i=1;i<19;i++)values.push(E.scenery(south+(north-south)*j/20,west+(east-west)*i/20));
+ assert.ok(values.every(Number.isFinite));
+ assert.ok(Math.max(...values)-Math.min(...values)>600);
+ assert.equal(E.scenerySource((south+north)/2,(west+east)/2),'DEM offline regional');
+ assert.ok(Math.abs(E.scenery(south-.00001,(west+east)/2)-E.scenery(south+.00001,(west+east)/2))<10);
+ assert.equal(E.scenery(0,0),E.global(0,0));
+ const broad=ctx.window.SKY_ELEVATION.regions;assert.equal(Object.keys(broad).length,3);
+ for(const q of Object.values(broad)){assert.equal(q.n,401);assert.equal(q.encoding,'delta-row-v1')}
+ assert.equal(E.scenerySource(-7.5,110.4),'DEM offline regional');
+ const java=[];for(let i=0;i<41;i++)for(let j=0;j<31;j++)java.push(E.scenery(-8.2+j*.055,109.5+i*.055));
+ assert.ok(java.every(Number.isFinite)&&Math.max(...java)-Math.min(...java)>1800);
+ assert.match(s,/E\?\.scenery\|\|E\?\.global/);
+});
+test('cruise has measured elevation, slope and climate-dependent colors without modifying photo mode',()=>{
+ assert.match(s,/PlaneGeometry\(76000,76000,112,112\)/);
+ assert.match(s,/cruiseElev/);assert.match(s,/elev\.setX\(i,absolute\)/);
+ assert.match(s,/land3D=\(1.-blueSea\)\*uHorizonFade/);
+ assert.match(s,/land3D\*mix\(\.75,\.14,actualPhoto\)/);
+ assert.match(s,/snowLine=mix\(4850.,1500./);
+ assert.match(s,/uHorizonFade\.value=photoMode\(\)\?0:1/);
+});
+test('distant cloud tops reuse existing noise with height, weather and photo gates',()=>{
+ assert.match(s,/skyArt\.deck=buildCloudDeck\(cloudMap\)/);
+ assert.match(s,/camera\.position\.y>b\.top-st\.datum\+900/);
+ assert.match(s,/o\.visible=!!layer&&!photoMode\(\)&&st\.coverage>\.10/);
+ assert.match(s,/o\.position\.set\(camera\.position\.x,height,camera\.position\.z\)/);
+ assert.match(s,/near\.slice\(0,5\)/);
+ const part=s.slice(s.indexOf('function buildCloudDeck('),s.indexOf('function cloudVolumeMaterial('));
+ assert.equal((part.match(/texture2D\(noiseMap/g)||[]).length,4);
+ assert.match(part,/depthWrite:false,depthTest:true/);
+ assert.match(part,/o\.renderOrder=-10/);
 });
