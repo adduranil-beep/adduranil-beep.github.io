@@ -62,10 +62,10 @@ jobs:
           export SOFIA_TEST_BUILD="${{ steps.kunci.outputs.uji }}"
           bash android-app/build.sh "$RUNNER_TEMP/apk"
           if [[ "$SOFIA_TEST_BUILD" == 1 ]]; then
-            apk="$RUNNER_TEMP/apk/Sofia-Ali-v4.55-UJI.apk"
+            apk="$RUNNER_TEMP/apk/Sofia-Ali-v4.56-UJI.apk"
             "$ANDROID_BUILD_TOOLS/aapt2" dump badging "$apk" | grep -F "package: name='id.sofiaali.games.test'"
           else
-            apk="$RUNNER_TEMP/apk/Sofia-Ali-v4.55.apk"
+            apk="$RUNNER_TEMP/apk/Sofia-Ali-v4.56.apk"
             "$ANDROID_BUILD_TOOLS/aapt2" dump badging "$apk" | grep -F "package: name='id.sofiaali.games'"
             # Public certificate fingerprint from the installed v4.42 release;
             # publishing a differently signed APK would prevent an in-place update.
