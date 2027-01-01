@@ -11,10 +11,10 @@ test('shared materials use updated defaults and retain explicit reflective overr
 });
 
 test('cloud volume uses finer marching, light absorption and a sun-facing silver lining',()=>{
- const c={T,color:v=>new T.Color(v)};
+ const c={T,color:v=>new T.Color(v),SkyRealismBoost:require('../realism-boost.js'),SkyProUltra:require('../pro-ultra.js')};
  vm.runInNewContext(s.slice(s.indexOf('function cloudVolumeMaterial('),s.indexOf('// A continuous weather-density estimate'))+';this.material=cloudVolumeMaterial;',c);
  const shader=c.material(new T.Texture(),0).fragmentShader;
- assert.match(shader,/const int STEPS=32/);assert.match(shader,/transmission=exp\(-\(lightDen\*1\.75\+lightDepth\*\.85\)\*thickness\)/);
+ assert.match(shader,/const int STEPS=64/);assert.match(shader,/transmission=exp\(-\(lightDen\*1\.75\+lightDepth\*\.85\)\*thickness\)/);
  assert.match(shader,/dot\(rd,sunLocal\)/);assert.match(shader,/lit\+=cloudLight\*silver/);assert.match(shader,/exp\(-den\*stepLen\*6\.2\*thickness\)/);
 });
 
@@ -44,7 +44,7 @@ test('ocean is a weather-aware wave shader and realism loads before flight engin
  const m=SkyRealism.ocean(T);assert.ok(m.uniforms.time&&m.uniforms.day&&m.uniforms.sunDir);
  assert.match(m.fragmentShader,/fresnel/);assert.match(m.fragmentShader,/reflect\(/);assert.match(s,/SkyRealism.ocean\(T\)/);
  const html=fs.readFileSync(__dirname+'/../index.html','utf8');
- assert.ok(html.indexOf('src="realism.js?v=456"')>=0&&html.indexOf('src="realism.js?v=456"')<html.indexOf('src="flight.js?v=456"'));
+ assert.ok(html.indexOf('src="realism.js?v=457"')>=0&&html.indexOf('src="realism.js?v=457"')<html.indexOf('src="flight.js?v=457"'));
 });
 
 test('HDR solar phases are independent of cloud cover and interpolate without jumps',()=>{
@@ -81,7 +81,7 @@ test('browser realism API is available without window renderer globals',()=>{
 });
 
 test('six cockpit panes are symmetric, outward-facing and sit above the actual loft',()=>{
- const c={T};vm.runInNewContext(s.slice(s.indexOf('function windshieldPanes('),s.indexOf('function buildAircraft('))+';this.geometry=windshieldGeometry;this.panes=windshieldPanes;',c);
+ const c={T,graphicsMode:"ultra"};vm.runInNewContext(s.slice(s.indexOf('function windshieldPanes('),s.indexOf('function buildAircraft('))+';this.geometry=windshieldGeometry;this.panes=windshieldPanes;',c);
  const hull=[[-19,.01,.01,-.46],[-18,.98,.95,-.15],[-17,1.5,1.4,0],[-16,1.83,1.82,.03],[-15,1.98,1.98,.02],[-13,2.05,2.09,0]];
  for(const [F,B,hump] of [[{body:1,w:1},false,0],[{body:.92,w:.95},true,0],[{body:1.43,w:1.67,mask:true},true,0],[{body:1.61,w:1.83,deck:'hump'},true,1.08],[{body:.68,w:.7,prop:true},false,0]]){
   const glass=c.geometry(T,hull,F,B,hump,true),frame=c.geometry(T,hull,F,B,hump,false),v=glass.attributes.position,n=glass.attributes.normal;
@@ -112,7 +112,7 @@ test('radome cap is rounded, cowl lip is metal and inlet duct faces inward',()=>
 });
 
 test('family nose stations are distinct, continuous, monotone, and meet the same length/cabin datum',()=>{
- const c={T};vm.runInNewContext(s.slice(s.indexOf('function aircraftNoseProfile('),s.indexOf('function buildAircraft('))+';this.nose=aircraftNoseProfile;this.belly=aircraftBellyProfile;this.intake=turbineIntakeProfile;',c);
+ const c={T,graphicsMode:"ultra"};vm.runInNewContext(s.slice(s.indexOf('function aircraftNoseProfile('),s.indexOf('function buildAircraft('))+';this.nose=aircraftNoseProfile;this.belly=aircraftBellyProfile;this.intake=turbineIntakeProfile;',c);
  const profiles=['A320','A330','A220','B737-800','B777','B787','A350','B747','A380','ATR72-600'].map(v=>c.nose(v,{prop:v.startsWith('ATR'),deck:v==='B747'?'hump':v==='A380'?'full':null}));
  assert.equal(new Set(profiles.map(x=>JSON.stringify(x))).size,10);
  for(const p of profiles){assert.equal(p[0][0],-19);assert.ok(Math.abs(p.at(-1)[0]+13.8)<1e-8);assert.ok(Math.abs(p.at(-1)[1]-2.05)<1e-8);for(let i=1;i<p.length;i++){assert.ok(p[i][0]>p[i-1][0]&&p[i][1]>=p[i-1][1]&&p[i][2]>=p[i-1][2]);}}
@@ -148,7 +148,7 @@ test('regional offline elevations retain measured hills and seamless coarse fall
  assert.match(s,/E\?\.scenery\|\|E\?\.global/);
 });
 test('cruise has measured elevation, slope and climate-dependent colors without modifying photo mode',()=>{
- assert.match(s,/PlaneGeometry\(76000,76000,176,176\)/);
+ assert.match(s,/PlaneGeometry\(76000,76000,seg,seg\)/);
  assert.match(s,/cruiseElev/);assert.match(s,/elev\.setX\(i,absolute\)/);
  assert.match(s,/land3D=\(1.-blueSea\)\*uHorizonFade/);
  assert.match(s,/land3D\*mix\(\.75,\.14,actualPhoto\)/);
@@ -160,7 +160,7 @@ test('distant cloud tops reuse existing noise with height, weather and photo gat
  assert.match(s,/camera\.position\.y>b\.top-st\.datum\+900/);
  assert.match(s,/o\.visible=!!layer&&!photoMode\(\)&&st\.coverage>\.10/);
  assert.match(s,/o\.position\.set\(camera\.position\.x,height,camera\.position\.z\)/);
- assert.match(s,/near\.slice\(0,graphicsMode==="ultra"\?6:4\)/);
+ assert.match(s,/near\.slice\(0,SkyProUltra\.preset\(graphicsMode\)\.cloudVolumes\)/);
  const part=s.slice(s.indexOf('function buildCloudDeck('),s.indexOf('function cloudVolumeMaterial('));
  assert.equal((part.match(/texture2D\(noiseMap/g)||[]).length,6);
  assert.match(part,/depthWrite:false,depthTest:true/);

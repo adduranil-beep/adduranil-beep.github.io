@@ -1,0 +1,193 @@
+/* Skyways Pro Ultra v4.57 — original procedural, weather-aware rendering.
+ * Only visual quality; no simulation, route, radar, or save-state changes. */
+'use strict';
+const SkyProUltra=(()=>{
+ const presets=Object.freeze({
+  pro:Object.freeze({pixelRatio:3,cloudSteps:64,cloudVolumes:8,cloudRadius:11500,cruiseSegments:288,airframeSides:128,liverySize:2048,shadowSize:4096}),
+  ultra:Object.freeze({pixelRatio:2,cloudSteps:32,cloudVolumes:6,cloudRadius:7200,cruiseSegments:176,airframeSides:80,liverySize:1024,shadowSize:2048}),
+  auto:Object.freeze({pixelRatio:1.45,cloudSteps:20,cloudVolumes:4,cloudRadius:7200,cruiseSegments:128,airframeSides:64,liverySize:1024,shadowSize:1024})
+ });
+ const preset=mode=>presets[mode]||presets.ultra;
+ // Guard only the actual GPU allocation limit, not device model or RAM rating.
+ function pixelRatio(mode,dpr,w,h,maxTexture=4096){
+  return Math.max(.5,Math.min(preset(mode).pixelRatio,Math.max(1,dpr||1),maxTexture/Math.max(1,w,h)));
+ }
+ let activeMode="pro",maxTexture=4096;
+ function setMode(mode,max){activeMode=mode;maxTexture=max||4096}
+ function highResolution(){return activeMode==="pro"&&maxTexture>=4096}
+ const state={pro:{value:1},weather:{value:null},shift:{value:null}};
+ function uniforms(T){if(!state.weather.value){state.weather.value=new T.Vector4(0,1,0,0);state.shift.value=new T.Vector2()}return {uPro:state.pro,uProWeather:state.weather,uProShift:state.shift}}
+ function update(T,mode,sky){uniforms(T);state.pro.value=mode==='pro'?1:0;state.weather.value.set(sky.coverage,sky.day,sky.storm,sky.dusk);state.shift.value.set((sky.driftX+(sky.travelX||0))/111195.08,(sky.driftZ+(sky.travelZ||0))/111195.08)}
+ function patch(s,a,b){if(!s.includes(a))throw Error('Pro Ultra missing shader anchor: '+a);return s.replace(a,b)}
+ function cloud(mat){
+  mat.uniforms.proDetail={value:1};
+  let s=mat.fragmentShader;
+  s=patch(s,'uniform sampler2D noiseMap;uniform float inside,','uniform float proDetail; uniform sampler2D noiseMap;uniform float inside,');
+  s=patch(s,'const int STEPS=32;', 'const int STEPS=64;');
+  // Scalloped edges, domain-warped fractal erosion and very small wisps.
+  s=patch(s,'  return smoothstep(-.12,.43,f)*smoothstep',`
+  if(proDetail>.5){
+   float ed=texture2D(noiseMap,p.xz*3.35+p.y*.77+vec2(shapeSeed+.39,.26)).r;
+   float wisps=texture2D(noiseMap,p.xy*6.9+p.z*1.56+vec2(.12,shapeSeed+.58)).r;
+   f+=(ed-.53)*.24+(wisps-.53)*.11;
+   f-=max(0.,.48-ed)*.12*(1.0-convective*.45);
+  }
+  return smoothstep(-.12,.43,f)*smoothstep`);
+  // Beer-Lambert direct light with extra shadow samples at physical distances
+  // in the normalized cloud; dual-lobe phase for soft silver lining and core.
+  s=patch(s,'    float exposure=clamp(.24+.30*p.y+.64*transmission,.03,.98);',`
+    if(proDetail>.5){
+     float lightFar=field(p+sunLocal*.70),lightOuter=field(p+sunLocal*1.03);
+     transmission=exp(-(lightDen*1.40+lightDepth*1.18+lightFar*.68+lightOuter*.30)*thickness);
+    }
+    float exposure=clamp(.20+.32*p.y+.68*transmission,.03,.98);`);
+  s=patch(s,'    float alpha=1.0-exp(-den*stepLen*6.2*thickness);',`
+    if(proDetail>.5){
+     float cosTheta=clamp(dot(rd,sunLocal),-1.,1.);
+     float g=.62;float hg=(1.-g*g)/pow(max(.05,1.+g*g-2.*g*cosTheta),1.5);
+     float softBounce=(1.-transmission)*exp(-den*.85)*(.095+.085*max(0.,p.y));
+     lit+=cloudLight*(min(2.5,hg)*.037*transmission+softBounce);
+     lit=mix(lit,lit*vec3(.82,.89,1.0),smoothstep(.25,.90,den)*(1.-transmission)*.22);
+    }
+    float alpha=1.0-exp(-den*stepLen*6.2*thickness);`);
+  mat.fragmentShader=s;return mat;
+ }
+ function sky(mat){
+  mat.uniforms.proDetail={value:1};
+  let s=mat.fragmentShader;
+  s=patch(s,'uniform sampler2D cloudMap;uniform vec2 cloudShift;', 'uniform float proDetail;uniform sampler2D cloudMap;uniform vec2 cloudShift;');
+  s=patch(s,'  // Small moon-like night disc',`
+  if(proDetail>.5){
+   // Altitude-dependent optical depth, Rayleigh phase and warm aerosol path.
+   float viewAir=1./(max(0.,d.y)+.13);
+   float optical=exp(-viewAir*.135);
+   float rayPhase=.75*(1.+s*s);
+   float g=.76;
+   float miePhase=(1.-g*g)/pow(max(.055,1.+g*g-2.*g*s),1.5);
+   vec3 blue=mix(vec3(.085,.32,.66),vec3(.025,.115,.31),altitude);
+   vec3 clean=mix(hz,blue,pow(optical,1.7));
+   clean+=sunTint*min(miePhase,5.)*.028*exp(-up*2.4);
+   clean+=vec3(.026,.053,.090)*rayPhase*optical;
+   clean=mix(clean,hz+sunTint*.045,exp(-up*18.)*(1.-altitude*.55));
+   float clearFactor=day*(1.-storm)*pow(1.-cloudCover,.88)*(1.-alpha);
+   col=mix(col,clean,clearFactor*.55*(1.-dusk*.70));
+   // Retain a small bright solar disk instead of a broad flat white patch.
+   col+=sunTint*smoothstep(.99995,.999985,s)*.38*clearFactor;
+   float cirrus=texture2D(cloudMap,p*1.5+cloudShift*.4+vec2(.75,.17)).r;
+   cirrus=smoothstep(.62,.85,cirrus)*smoothstep(.12,.38,up)*(1.-above);
+   col=mix(col,cloudLight,cirrus*cloudCover*(1.-storm)*.16);
+  }
+  // Small moon-like night disc`);
+  mat.fragmentShader=s;return mat;
+ }
+ function deck(mat){
+  mat.uniforms.proDetail={value:1};
+  let s=mat.fragmentShader;
+  s=patch(s,'uniform float cover,strength,day,wet;', 'uniform float proDetail,cover,strength,day,wet;');
+  s=patch(s,'  float edge=1.-smoothstep',`
+  if(proDetail>.5){
+   float curl=texture2D(noiseMap,p*12.5+vec2(.83,.64)).r;
+   float billowFine=texture2D(noiseMap,p*5.4+sunDir.xz*.019+vec2(.25,.61)).r;
+   float relief=clamp(.6+(middle-billowFine)*1.8+(fine-curl)*.7,0.,1.);
+   float erosion=(curl-.5)*.08;
+   density=smoothstep(threshold-.055,threshold+.092,n+erosion);
+   cloud=mix(cloud*vec3(.82,.88,.96),cloud*1.08,relief);
+   cloud+=cloudLight*smoothstep(.68,.94,relief)*(1.-body)*day*.09;
+  }
+  float edge=1.-smoothstep`);
+  mat.fragmentShader=s;return mat;
+ }
+ const terrainCommon=`
+ uniform float uPro; uniform vec4 uProWeather; uniform vec2 uProShift;
+ // Weather-driven soft shadow field, anchored to simulated geographic metres.
+ float proHash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+ float proNoise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(proHash(i),proHash(i+vec2(1,0)),f.x),mix(proHash(i+vec2(0,1)),proHash(i+vec2(1,1)),f.x),f.y);}
+ float proCloudShadow(vec2 geo){vec2 p=(geo+uProShift)*18.;float n=proNoise(p)*.62+proNoise(p*2.8)*.28+proNoise(p*6.3)*.1;
+  return 1.-smoothstep(.80-uProWeather.x*.48,.94-uProWeather.x*.45,n)*uProWeather.y*(.20+.13*uProWeather.z);}
+ `;
+ function terrain(shader,T,cruise=false){
+  Object.assign(shader.uniforms,uniforms(T));
+  let s=shader.fragmentShader;
+  s=patch(s,'#include <common>','#include <common>\n'+terrainCommon);
+  if(cruise){
+   s=patch(s,'  diffuseColor.rgb*=1.-uCityNight*.63;',`
+   if(uPro>.5){
+    float landFine=proNoise(aGeo*3400.);
+    float lod=1.-smoothstep(.4,1.7,length(fwidth(aGeo*3400.)));
+    float strata=proNoise(vec2(aGeo.x*1450.+vCruiseElev*.021,aGeo.y*3900.));
+    float crease=smoothstep(.04,.33,steep)*(.92+.13*strata);
+    float micro=mix(1.,.84+.32*landFine,lod*(1.-actualPhoto*.70));
+    diffuseColor.rgb*=mix(1.,micro*(1.-crease*.15),land3D);
+    diffuseColor.rgb*=mix(1.,proCloudShadow(aGeo),uHorizonFade);
+   }
+   diffuseColor.rgb*=1.-uCityNight*.63;`);
+  }else{
+   s=patch(s,'   diffuseColor.rgb*=natural',`
+   if(uPro>.5){
+    float surfaceDetail=proNoise(p*.19)*.56+proNoise(p*.73)*.44;
+    float detailFade=1.-smoothstep(.45,1.65,length(fwidth(p*.73)));
+    float strata=proNoise(vec2(p.x*.037+height*.015,p.y*.115));
+    float lithology=mix(.82,1.16,strata);
+    natural*=mix(1.,mix(.86,1.14,surfaceDetail)*mix(1.,lithology,boostRock*.48),dryLand*detailFade*fine*(1.-airfield*.8));
+    natural*=mix(1.,proCloudShadow(geo),1.-uPhoto);
+    float seaMask=max(sea,boostWater)*(1.-uPhoto);
+    float swell=.5+.5*sin(p.x*.041+p.y*.024+uTerrainTime*.56);
+    float ripple=.5+.5*sin(p.x*.21-p.y*.18+uTerrainTime*.95);
+    natural*=mix(1.,.91+.12*swell+.06*ripple,seaMask*(1.-photoCoverage*.68)*fine);
+
+    boostTerrainHeight+=surfaceDetail*.075*dryLand*detailFade*fine*(1.-airfield);
+   }
+   diffuseColor.rgb*=natural`);
+  }
+  shader.fragmentShader=s;return shader;
+ }
+ let refl=null,reflKey='';
+ // Dynamic environment captures the same weather palette and solar direction
+ // as the sky. Refresh on quantized changes, not every simulation frame.
+ function environment(T,parts,sky,day,cover,mode,canvasFactory){
+  if(mode!=='pro'){for(const m of parts)if(m.userData.proOriginalEnv){m.envMap=m.userData.proOriginalEnv;delete m.userData.proOriginalEnv;m.needsUpdate=true}return}
+  const {zenith,horizon,sunDir,sunTint}=sky.uniforms,dir=sunDir.value;
+  const key=[Math.round(day*8),Math.round(cover*6),Math.round(dir.x*6),Math.round(dir.y*6),Math.round(dir.z*6)].join(':');
+  if(!refl||key!==reflKey){
+   const side=128,faces=[],old=refl,face=(i,u,v)=>[[1,-v,-u],[-1,-v,u],[u,1,v],[u,-1,-v],[u,-v,1],[-u,-v,-1]][i];
+   for(let j=0;j<6;j++){
+    const c=canvasFactory();c.width=c.height=side;const ctx=c.getContext('2d'),d=ctx.createImageData(side,side);
+    for(let y=0;y<side;y++)for(let x=0;x<side;x++){
+     let [a,b,z]=face(j,(x+.5)/side*2-1,(y+.5)/side*2-1),L=Math.hypot(a,b,z);a/=L;b/=L;z/=L;
+     const blend=Math.pow(Math.max(0,b),.65),land=Math.max(0,-b),dot=Math.max(0,a*dir.x+b*dir.y+z*dir.z);
+     const detail=(Math.sin(a*13+z*8)+Math.sin(a*19-z*11+b*6))*.25+.5;
+     const cloud=Math.max(0,b)*cover*detail*.42,glare=(Math.pow(dot,70)*.16+Math.pow(dot,640)*.48)*(1-cover*.8)*day;
+     const k=(y*side+x)*4;
+     for(let n=0;n<3;n++){const name=['r','g','b'][n],base=horizon.value[name]*(1-blend)+zenith.value[name]*blend,ground=[.21,.24,.20][n]*(.22+day*.78);
+      const value=(base*(1-land)+ground*land)*(1-cloud)+(.72+day*.16)*cloud+sunTint.value[name]*glare;
+      d.data[k+n]=Math.max(0,Math.min(255,Math.round(value*255)));
+     }d.data[k+3]=255;
+    }ctx.putImageData(d,0,0);faces.push(c)
+   }
+   refl=new T.CubeTexture(faces);refl.encoding=T.sRGBEncoding;refl.needsUpdate=true;reflKey=key;
+   if(old)old.dispose();
+  }
+  for(const m of parts)if(m.envMap&&m.isMeshStandardMaterial){if(!m.userData.proOriginalEnv)m.userData.proOriginalEnv=m.envMap;if(m.envMap!==refl){m.envMap=refl;m.needsUpdate=true}}
+ }
+ function ocean(mat){
+  mat.uniforms.proDetail={value:1};let s=mat.fragmentShader;
+  s=patch(s,'uniform float time,day;','uniform float time,day,proDetail;');
+  s=patch(s,'     vec3 viewDir=normalize(cameraPosition-vWorld);',`
+     if(proDetail>.5){
+      float swell=p.x*.018-p.y*.026+time*.41,ripple=p.x*.39+p.y*.53+time*1.24;
+      float capillary=p.x*.93-p.y*.79+time*1.59;
+      n=normalize(n+vec3(.055*cos(swell)+.019*cos(ripple)+.006*cos(capillary),0.,-.042*cos(swell)+.016*cos(ripple)-.008*cos(capillary)));
+     }
+     vec3 viewDir=normalize(cameraPosition-vWorld);`);
+  s=patch(s,'     gl_FragColor=vec4(col,1.);',`
+     if(proDetail>.5){
+      float glint=pow(max(dot(reflect(-normalize(sunDir),n),viewDir),0.),145.);
+      col+=vec3(1.,.93,.81)*glint*day*.23;
+      col=mix(col,reflected,clamp(fresnel*.14,0.,.14));
+     }
+     gl_FragColor=vec4(col,1.);`);
+  mat.fragmentShader=s;return mat;
+ }
+ return Object.freeze({preset,pixelRatio,setMode,highResolution,update,cloud,sky,deck,terrain,environment,ocean});
+})();
+if(typeof module!=='undefined')module.exports=SkyProUltra;else window.SkyProUltra=SkyProUltra;

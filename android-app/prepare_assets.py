@@ -11,17 +11,18 @@ web.mkdir(parents=True,exist_ok=True)
 (web/"legenda").mkdir(exist_ok=True)
 (web/"alb").mkdir(exist_ok=True)
 (web/"flight").mkdir(exist_ok=True)
-for name in ("index.html", "flight.js", "realism.js", "realism-boost.js", "ultra.js", "ultra-manifest.js", "ultra-elevations.js", "performance.js", "ground.js", "airport-detail.js", "airport-detail-data.js", "airport-layout.js", "airport-layout-data.js", "landcover.js", "landcover-data.js", "deck.js", "airlines.js", "brand-assets.js", "indonesia-livery.js", "panels.js", "panel-ui.js", "alerts.js", "incidents.js", "audio.js", "radio-voice.js", "systems.js", "radar.js", "routes.js", "airports.js", "weather.js", "runways.js", "navigation.js", "elevation.js", "elevation-offline.js", "earth.webp", "indonesia.webp", "night-lights.webp", "night-regions.webp"):
+for name in ("index.html", "flight.js", "realism.js", "realism-boost.js", "pro-ultra.js", "ultra.js", "ultra-manifest.js", "ultra-elevations.js", "performance.js", "ground.js", "airport-detail.js", "airport-detail-data.js", "airport-layout.js", "airport-layout-data.js", "landcover.js", "landcover-data.js", "deck.js", "airlines.js", "brand-assets.js", "indonesia-livery.js", "panels.js", "panel-ui.js", "alerts.js", "incidents.js", "audio.js", "radio-voice.js", "systems.js", "radar.js", "routes.js", "airports.js", "weather.js", "runways.js", "navigation.js", "elevation.js", "elevation-offline.js", "earth.webp", "indonesia.webp", "night-lights.webp", "night-regions.webp"):
     shutil.copy2(root/"flight"/name, web/"flight"/name)
 
 # Pack every manifest-listed satellite tile, preserving licensed credit.
 manifest_text=(root/"flight"/"ultra-manifest.js").read_text(encoding="utf-8")
 manifest=json.loads(re.search(r"SKY_ULTRA_REGIONS=(\[.*\]);",manifest_text).group(1))
-assert 1<=len(manifest)<=26
+assert 1<=len(manifest)<=31
 ultra_dir=web/"flight"/"ultra";ultra_dir.mkdir(exist_ok=True)
 for tile in manifest:
     ident=tile["id"];path=tile["path"]
     if not re.fullmatch(r"[a-z0-9-]+",ident) or path!="ultra/"+ident+".webp":raise SystemExit("Invalid Ultra tile manifest")
+    if tile["width"] not in (2048,4096) or tile["height"]!=tile["width"]:raise SystemExit("Invalid Ultra tile dimensions")
     src=root/"flight"/path
     data=src.read_bytes()
     if len(data)<12 or data[:4]!=b"RIFF" or data[8:12]!=b"WEBP":raise SystemExit("Invalid Ultra imagery")
