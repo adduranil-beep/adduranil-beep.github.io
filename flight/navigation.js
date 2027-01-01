@@ -50,21 +50,26 @@
  function url(b){
   if(native)return '/flight/satellite-live?lat='+b.lat.toFixed(4)+'&lon='+b.lon.toFixed(4)+'&span='+b.span;
   const u=new URL('https://tiles.maps.eox.at/wms');
-  const q={SERVICE:'WMS',VERSION:'1.1.1',REQUEST:'GetMap',LAYERS:'s2cloudless-2024',STYLES:'',SRS:'EPSG:4326',BBOX:[b.west,b.south,b.east,b.north].map(a=>a.toFixed(6)).join(','),WIDTH:'768',HEIGHT:'768',FORMAT:'image/jpeg'};
+  const q={SERVICE:'WMS',VERSION:'1.1.1',REQUEST:'GetMap',LAYERS:'s2cloudless-2024',STYLES:'',SRS:'EPSG:4326',BBOX:[b.west,b.south,b.east,b.north].map(a=>a.toFixed(6)).join(','),WIDTH:'2048',HEIGHT:'2048',FORMAT:'image/jpeg'};
   for(const [k,v] of Object.entries(q))u.searchParams.set(k,v);return u.href;
  }
  function covers(image,lat,lon,margin=.17){if(!image)return false;const b=image.bounds,dx=(b.east-b.west)*margin,dy=(b.north-b.south)*margin;return lon>=b.west+dx&&lon<=b.east-dx&&lat>=b.south+dy&&lat<=b.north-dy}
  async function imageAt(lat,lon,span=.12){
   if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>84)return null;
   const b=bounds(lat,lon,span),key=b.lat+','+b.lon+','+b.span;
-  for(const v of imgCache.values())if(v.bounds.span===b.span&&covers(v,lat,lon,.22))return v;
-  if(failed.has(key)&&Date.now()-failed.get(key)<120000)return null;if(pending.has(key))return pending.get(key);
+  for(const v of imgCache.values())if(v.bounds.span===b.span&&covers(v,lat,lon,.12))return v;
+  const atlas=window.SkyUltra,region=atlas?.select(b);
+  // Prefer the packaged high-resolution image when it covers the requested span.
+  // For very close views, try the live 2K snapshot, falling back to the atlas.
+  if(pending.has(key))return pending.get(key);
+  if(failed.has(key)&&Date.now()-failed.get(key)<120000)return region?atlas.imageAt(b,region):null;
   const p=(async()=>{let timer,objectUrl;try{
+   if(region&&atlas.pixels(region,b)>=650){const local=await atlas.imageAt(b,region);if(local)return local}
    const ctrl=new AbortController();timer=setTimeout(()=>ctrl.abort(),12000);
    const response=await fetch(url(b),{method:'GET',credentials:'omit',referrerPolicy:'no-referrer',signal:ctrl.signal});if(!response.ok||!String(response.headers.get('content-type')).includes('image/'))throw Error('Citra tidak tersedia');
-   const blob=await response.blob();if(blob.size>1600000||blob.size<200)throw Error('Ukuran citra tidak sesuai');objectUrl=URL.createObjectURL(blob);const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=objectUrl});if(img.naturalWidth!==768||img.naturalHeight!==768)throw Error('Gambar tidak sesuai');
-   const v={image:img,bounds:b};if(imgCache.size>=7)imgCache.delete(imgCache.keys().next().value);imgCache.set(key,v);return v;
-  }catch(e){failed.set(key,Date.now());if(failed.size>30)failed.delete(failed.keys().next().value);return null}
+   const blob=await response.blob();if(blob.size>6500000||blob.size<200)throw Error('Ukuran citra tidak sesuai');objectUrl=URL.createObjectURL(blob);const img=new Image();await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=reject;img.src=objectUrl});if(img.naturalWidth!==2048||img.naturalHeight!==2048)throw Error('Gambar tidak sesuai');
+   const v={image:img,bounds:b,source:'live'};if(imgCache.size>=3)imgCache.delete(imgCache.keys().next().value);imgCache.set(key,v);return v;
+  }catch(e){failed.set(key,Date.now());if(failed.size>30)failed.delete(failed.keys().next().value);return region?atlas.imageAt(b,region):null}
   finally{clearTimeout(timer);if(objectUrl)URL.revokeObjectURL(objectUrl);pending.delete(key)}})();pending.set(key,p);return p;
  }
  function fitMapImage(s,w,h){if(!s||Date.now()-zoomAt<350)return;const span=wantedSpan(mapRange,w,h);
