@@ -139,3 +139,5 @@ Versi 4.52 (versionCode 85): suara neural lokal berbahasa Indonesia untuk pilot,
 Versi 4.53 (versionCode 86): suara lebih keras dan terdengar di speaker HP, tombol Tes Suara di menu Skyways, tombol volume mengatur volume media, peringatan bila volume media 0, serta pemulihan otomatis bila keluaran audio macet. Tanpa izin baru.
 
 Versi 4.54 (versionCode 87): profil radome per keluarga, fillet badan-sayap berloft, pylon dan lip/duct nacelle kontinu, cat PBR terkalibrasi, kaca depan gelap dan horizon jelajah yang memudar radial ke langit, tanpa memotong mode citra. Fisika, livery, radio neural v4.53, kendali, simpanan, izin tetap.
+
+Versi 4.55 (versionCode 88): visual jelajah memakai DEM regional offline dan mesh relief 112×112, detail tekstur geografis yang mempertahankan citra foto, warna pegunungan/lereng dan salju berdasarkan elevasi, langit dengan kedalaman atmosfer, lapisan puncak awan pada ketinggian jelajah serta bentuk awan bervolume. Tidak menambah aset besar, izin, atau mengubah fisika penerbangan.
