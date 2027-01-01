@@ -2,6 +2,9 @@
    No GPS, private aircraft, permanent storage or generic proxy. */
 const ORIGIN='https://adduranil-beep.github.io',HOST='https://api.adsb.lol';
 const MAX_BYTES=600000,MAX_AGE=210000,RADIUS=120;
+// Provider returned HTTP 429 with reset at 02 Jan 2027 00:00 UTC.
+// This one-time guard expires automatically and applies across cache regions.
+const PRIMARY_NOT_BEFORE=1798848000000;
 const valid=(n,a,b)=>typeof n==='number'&&Number.isFinite(n)&&n>=a&&n<=b;
  const airliner=/^(A(20N|21N|30[0-9]|31[0-9]|32[0-9]|33[0-9]|34[0-9]|35[0-9]|38[0-9])|B(7[1234578][0-9]|77[LRW]|78[0-9]|38M|39M|3XM)|AT[457][256]|E(17[05]|19[05]|290|295)|CRJ[1279]|BCS[13]|DH8[ABCD]|F[17]00|MD[89][0-9])$/;
  const airline=/^(?:GIA|LNI|BTK|AWQ|CTV|SJV|WON|XAR|PAS|FHS|SIA|SCO|AXM|MXD|MAS|THA|VJC|HVN|CPA|ANA|JAL|KAL|AAR|QFA|JST|UAE|ETD|QTR|SVA|THY|BAW|AFR|DLH|KLM|SWR|AAL|UAL|DAL|SWA|JBU|ACA|RYR|EZY|WZZ|VOI|AMX|LAN|TAM|AZU|IBE|FIN|SAS|AIC|IGO|AKJ|CEB|PAL|CES|CCA|CSN|CXA|SQC|FDX|UPS|DHL|GTI|CKS|CLX|PAC|BOX|ABW|KZR|AZA|LOT|TAP|EIN|BEL|AEE|JJA|TWB|HDA|HKE|ROU|NKS|FFT|ASA|SKW|ENY|RPA|JZA|KAC|OMA|GFA|ELY|MEA|MSR|ETH|KQA|RAM|RJA|PGT|VIR|NAX|TUI|TOM|TRA|TSC|FJI|ANZ|TGW|JSA|JJP|VOZ|VTI|SEJ|AXB|RKU|BAV|MMA|HFM|SNP|TTW|ANG|APG|RON|UCA|EDV|BWA|CMP|AVR|AVA|ARG|TAY|AUA|SXS|AFL|SBI|UAE|SAB|SIA|SQC|GLO|UAE|QTR|AEE|EVA|CAL|MNA|ALK|SIA|OEY|FDX|TLM|SLK|SNG|WJA|FLE|IBK|NRS|SFR|CFG|EWG|DLH|TAP|AFL|VLG)[0-9][A-Z0-9]{0,5}$/;
@@ -56,6 +59,7 @@ export default {async fetch(req,env,ctx){
  const cache=caches.default,key=new Request(url.origin+'/cache/v1/'+p.lat+'/'+p.lon),quotaKey=new Request(url.origin+'/cache/v1/quota');
  try {
   const cached=await cache.match(key);if(cached)return cached;
+  const now=Date.now();if(now<PRIMARY_NOT_BEFORE)return json({error:'Upstream daily quota'},429,{'Retry-After':String(Math.ceil((PRIMARY_NOT_BEFORE-now)/1000))});
   const quota=await cache.match(quotaKey);if(quota){const q=await quota.json();const retry=Math.max(1,Math.ceil((q.until-Date.now())/1000));if(q.until>Date.now())return json({error:'Upstream quota'},429,{'Retry-After':String(retry)})}
   const upstream=await fetch(HOST+'/v2/lat/'+p.lat+'/lon/'+p.lon+'/dist/'+RADIUS,{headers:{Accept:'application/json','User-Agent':'SkywaysGame/4.56 (Non-commercial civil flight game)'},redirect:'error',signal:AbortSignal.timeout(11000)});
   if(upstream.status===429){const retry=retrySeconds(upstream.headers);const marker=json({until:Date.now()+retry*1000},200,{'Cache-Control':'public, max-age='+retry});ctx.waitUntil(cache.put(quotaKey,marker).catch(()=>{}));return json({error:'Upstream quota'},429,{'Retry-After':String(retry)})}
@@ -66,3 +70,4 @@ export default {async fetch(req,env,ctx){
   ctx.waitUntil(cache.put(key,response.clone()).catch(()=>{}));return response;
  }catch(e){return json({error:'ADS-B source unavailable'},503)}
 }};
+
