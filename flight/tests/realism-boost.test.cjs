@@ -15,11 +15,11 @@ test('boost improves only selected aircraft materials and preserves livery, rubb
 });
 test('air and cloud shaders are enhanced with bounded Ultra ray marching and shared noise',()=>{
  const a={fragmentShader:'  col=mix(col,cl,alpha);'};B.atmosphere(a);assert.match(a.fragmentShader,/float rayleigh/);assert.match(a.fragmentShader,/float mie/);
- const c={T,color:v=>new T.Color(v),SkyRealismBoost:B};
+ const c={T,color:v=>new T.Color(v),SkyRealismBoost:B,SkyProUltra:require('../pro-ultra.js')};
  vm.runInNewContext(source.slice(source.indexOf('function cloudVolumeMaterial('),source.indexOf('// A continuous weather-density estimate'))+';this.make=cloudVolumeMaterial;',c);
  const shader=c.make(new T.Texture(),0).fragmentShader;
- assert.match(shader,/const int STEPS=32/);assert.match(shader,/float powder/);assert.match(shader,/core\*\(1.0-transmission\)/);
- assert.equal((shader.match(/texture2D\(noiseMap/g)||[]).length,3);
+ assert.match(shader,/const int STEPS=64/);assert.match(shader,/float powder/);assert.match(shader,/core\*\(1.0-transmission\)/);
+ assert.equal((shader.match(/texture2D\(noiseMap/g)||[]).length,5);
 });
 test('terrain boost excludes photo mode, ocean and much of the airfield',()=>{
  const shader={fragmentShader:'   float photoCoverage=max(max(wideW,nearW),detailW);diffuseColor.rgb*=natural\n#include <normal_fragment_maps>'};
@@ -30,7 +30,7 @@ test('terrain boost excludes photo mode, ocean and much of the airfield',()=>{
 });
 test('boost is loaded after flight engine, before deferred startup, and packaged on Android',()=>{
  const html=fs.readFileSync(__dirname+'/../index.html','utf8');
- assert.ok(html.indexOf('flight.js?v=456')<html.indexOf('realism-boost.js?v=456'));
+ assert.ok(html.indexOf('flight.js?v=457')<html.indexOf('realism-boost.js?v=457'));
  assert.match(source,/DOMContentLoaded',startEngine,\{once:true\}/);assert.match(source,/SkyRealismBoost\.aircraft\(T,/);assert.match(source,/SkyRealismBoost\.atmosphere\(sm\)/);
  const p=fs.readFileSync(__dirname+'/../../android-app/prepare_assets.py','utf8'),java=fs.readFileSync(__dirname+'/../../android-app/src/id/sofiaali/games/MainActivity.java','utf8');
  assert.ok(p.includes('"realism-boost.js"'));assert.ok(java.includes('path.equals("/flight/realism-boost.js")'));
