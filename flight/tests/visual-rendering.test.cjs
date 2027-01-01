@@ -44,7 +44,7 @@ test('ocean is a weather-aware wave shader and realism loads before flight engin
  const m=SkyRealism.ocean(T);assert.ok(m.uniforms.time&&m.uniforms.day&&m.uniforms.sunDir);
  assert.match(m.fragmentShader,/fresnel/);assert.match(m.fragmentShader,/reflect\(/);assert.match(s,/SkyRealism.ocean\(T\)/);
  const html=fs.readFileSync(__dirname+'/../index.html','utf8');
- assert.ok(html.indexOf('src="realism.js?v=450"')>=0&&html.indexOf('src="realism.js?v=450"')<html.indexOf('src="flight.js?v=450"'));
+ assert.ok(html.indexOf('src="realism.js?v=454"')>=0&&html.indexOf('src="realism.js?v=454"')<html.indexOf('src="flight.js?v=454"'));
 });
 
 test('HDR solar phases are independent of cloud cover and interpolate without jumps',()=>{
@@ -106,7 +106,24 @@ test('six cockpit panes are symmetric, outward-facing and sit above the actual l
 
 test('radome cap is rounded, cowl lip is metal and inlet duct faces inward',()=>{
  assert.match(s,/\[\.02,\.07,\.16,\.30,\.50,\.75\]\.map\(t=>\{const r=Math\.sqrt\(t\)/);
- assert.match(s,/nacelle\(\[\[1\.17,-2\.78\],\[1\.20,-2\.83\][^;]*\],metal\)/);
+ assert.match(s,/nacelle\(intake\.lip,intakeLip\|\|metal\)/);
  const outward=(a,b)=>{const g=new T.LatheGeometry([a,b].map(p=>new T.Vector2(...p)),16),p=g.attributes.position,i=g.index;const v=k=>new T.Vector3().fromBufferAttribute(p,i.getX(k)),A=v(0),n=v(1).sub(A).cross(v(2).sub(A));if(n.lengthSq()<1e-9)return null;return Math.sign(n.x*A.x+n.z*A.z)};
  assert.equal(outward([1.62,-2.1],[1.62,-1.4]),-outward([1.22,-1.7],[1.17,-2.44]));
+});
+
+test('family nose stations are distinct, continuous, monotone, and meet the same length/cabin datum',()=>{
+ const c={T};vm.runInNewContext(s.slice(s.indexOf('function aircraftNoseProfile('),s.indexOf('function buildAircraft('))+';this.nose=aircraftNoseProfile;this.belly=aircraftBellyProfile;this.intake=turbineIntakeProfile;',c);
+ const profiles=['A320','A330','A220','B737-800','B777','B787','A350','B747','A380','ATR72-600'].map(v=>c.nose(v,{prop:v.startsWith('ATR'),deck:v==='B747'?'hump':v==='A380'?'full':null}));
+ assert.equal(new Set(profiles.map(x=>JSON.stringify(x))).size,10);
+ for(const p of profiles){assert.equal(p[0][0],-19);assert.ok(Math.abs(p.at(-1)[0]+13.8)<1e-8);assert.ok(Math.abs(p.at(-1)[1]-2.05)<1e-8);for(let i=1;i<p.length;i++){assert.ok(p[i][0]>p[i-1][0]&&p[i][1]>=p[i-1][1]&&p[i][2]>=p[i-1][2]);}}
+ const belly=c.belly();assert.ok(belly.every(r=>r[3]<-.9&&r[3]-r[2]>=-2.15&&r[3]+r[2]<0));assert.ok(Math.max(...belly.map(r=>r[1]))>2.2);
+ const {lip,cowl,duct}=c.intake();assert.deepEqual(Array.from(lip.at(-1)),Array.from(cowl[0]));assert.deepEqual(Array.from(lip[0]),Array.from(duct.at(-1)));assert.ok(Math.min(...lip.map(x=>x[1]))<cowl[0][1]);
+ assert.match(s,/swept wing-body belly fillet/);assert.match(s,/recessed dark intake duct/);
+});
+test('cruise horizon fades circularly, retains photo mode and removes the sharp sky gradient join',()=>{
+ assert.match(s,/h=pow\(smoothstep\(-\.075,\.98,d.y\),\.65\)/);
+ assert.match(s,/rim=smoothstep\(\.61,\.995,length\(2.\*\(vAerialUv-\.5\)\)\)\*uHorizonFade/);
+ assert.match(s,/gl_FragColor\.a\*=1.-rim/);
+ assert.match(s,/uHorizonFade.value=photoMode\(\)\?0:1/);
+ assert.match(s,/cruisePlane.renderOrder=-20/);
 });
