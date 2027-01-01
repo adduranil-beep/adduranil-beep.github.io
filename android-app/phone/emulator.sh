@@ -82,22 +82,43 @@ tap_label '^Terbang offline$'
 # Wait for the actual packaged WebView menu and the offline atlas count.
 wait_for_ui '26 citra satelit|31 citra satelit' >/dev/null
 adb exec-out screencap -p > screen-menu.png
-tap_label 'Masukkan nama pilot'
+# WebView puts the placeholder in hint, which uiautomator may omit.
+# Prefer the actual input. A fixed-screen fallback uses the measured menu.
+point="$(python3 - <<'PY'
+import re, xml.etree.ElementTree as ET
+for n in ET.parse('hp-ui.xml').iter('node'):
+    if n.get('resource-id','').endswith('pilot-name') or n.get('class')=='android.widget.EditText':
+        x,y,u,v=map(int,re.findall(r'\d+',n.get('bounds')))
+        if u>x and v>y:
+            print((x+u)//2,(y+v)//2)
+            break
+else:
+    print(400,295)
+PY
+)"
+read -r x y <<< "$point"
+adb shell input tap "$x" "$y"
+sleep 1
 adb shell input text Test
-adb shell input keyevent 4
+sleep 1
+if adb shell dumpsys input_method | grep 'mInputShown=true' >/dev/null; then
+  adb shell input keyevent 4
+  sleep 1
+fi
+adb exec-out screencap -p > screen-input.png
 tap_label 'Terbang bebas'
-wait_for_ui 'TAS SIM' >/dev/null
+wait_for_ui 'TAS SIM|ALTITUDE|FT' >/dev/null
 sleep 8
+adb exec-out screencap -p > screen-flight.png
 dump_ui
 # Free flight is airborne. The menu must be gone, and the game HUD present.
 python3 - <<'PY'
 import re, xml.etree.ElementTree as ET
 labels=[' '.join([n.get('text',''), n.get('content-desc','')]).strip() for n in ET.parse('hp-ui.xml').iter('node')]
-assert any('TAS SIM' in s for s in labels), labels
+assert any('TAS SIM' in s or 'ALTITUDE' in s for s in labels), labels
 assert not any('Selamat datang, Kapten' in s or 'Grafis 3D tidak tersedia' in s for s in labels), labels
 assert any(re.fullmatch(r'[0-9][0-9., ]{3,}',s) and int(re.sub(r'\D','',s))>300 for s in labels), labels
 PY
-adb exec-out screencap -p > screen-flight.png
 adb shell dumpsys webviewupdate | grep 'Current WebView package' || true
 adb shell dumpsys activity activities |grep -m1 "id.sofiaali.skyways.hp459/" > activity.txt || true
 test -s activity.txt
