@@ -1,0 +1,31 @@
+name: Skyways Ultra assets
+on:
+  push:
+    branches: ['nil/ultra-assets-v456']
+    paths: ['flight/tools/build-ultra-assets.py', '.github/workflows/skyways-ultra-assets.yml']
+permissions:
+  contents: write
+jobs:
+  assets:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 -m pip install --disable-pip-version-check Pillow
+      - run: python3 flight/tools/build-ultra-assets.py
+      - name: Verify and commit generated data to asset branch
+        run: |
+          test "$GITHUB_REF_NAME" = "nil/ultra-assets-v456"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add flight/ultra flight/ultra-manifest.js flight/ultra-elevations.js
+          git commit -m "Skyways Ultra: regional 2K satellite imagery and measured relief"
+          git push origin HEAD:"$GITHUB_REF_NAME"
+      - uses: actions/upload-artifact@v5
+        with:
+          name: Skyways-Ultra-Scenery
+          path: |
+            flight/ultra
+            flight/ultra-manifest.js
+            flight/ultra-elevations.js
+          if-no-files-found: error
