@@ -72,7 +72,7 @@ const SkyRealism=(()=>{
   });
  }
  function shadowLight(sun,scene){
-  sun.castShadow=false;sun.shadow.mapSize.set(1024,1024);
+  sun.castShadow=false;sun.shadow.mapSize.set(2048,2048);
   Object.assign(sun.shadow.camera,{left:-120,right:120,top:120,bottom:-120,near:5,far:12000});
   sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00012;sun.shadow.normalBias=.12;
   scene.add(sun.target);
