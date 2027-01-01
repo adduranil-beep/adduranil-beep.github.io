@@ -52,23 +52,26 @@ const SkyRealismBoost=(()=>{
   const {shell,trim,skin,wingPaint,finPaint,metal,bladeMat,enginePaint}=parts;
   for(const m of new Set([shell,trim,skin,wingPaint,finPaint,enginePaint])){
    if(!m||!m.isMeshStandardMaterial)continue;
-   // More realistic paint finish for better front-view recognition
-   m.roughness=Math.min(m.roughness,m===wingPaint?.22:m===skin?.16:.20);
+   // Distinguish gloss paint from satin wings and metal; strong but bounded
+   // reflections preserve fuselage curvature and livery under HDR daylight.
+   const wing=m===wingPaint,body=m===skin,engine=m===enginePaint&&m!==shell;
+   m.roughness=Math.min(m.roughness,wing?.27:body?.19:engine?.22:.24);
    m.userData.skyDryRoughness=m.roughness;
    m.metalness=Math.min(m.metalness,.08);
-   if(reflection){m.envMap=reflection;m.envMapIntensity=1.35;}
-   m.userData.skyBoostReflection=m===skin?1.05:.95;
-   if(m.isMeshPhysicalMaterial){m.clearcoat=.85;m.clearcoatRoughness=.045}
-   if(player&&(m===skin||m===wingPaint)){m.bumpMap=microSurface(T);m.bumpScale=m===skin?.010:.008}
-   // White paint at daylight exposure clipped to flat white. A physical
-   // reflectance near 0.60 keeps the nose and barrel curvature readable.
-   if(!m.userData.skyPaintAlbedo){m.userData.skyPaintAlbedo=.60;m.color.multiplyScalar(.60)}
+   if(reflection){m.envMap=reflection;m.envMapIntensity=1.24;}
+   m.userData.skyBoostReflection=body?1.18:wing?.87:engine?.97:1.0;
+   if(!m.userData.skyPaintAlbedo){m.userData.skyPaintAlbedo=body?.63:wing?.70:.68;m.color.multiplyScalar(m.userData.skyPaintAlbedo)}
+   if(m.isMeshPhysicalMaterial){
+    m.userData.skyDryCoat=m.clearcoat=wing?.60:body?.80:.71;
+    m.userData.skyDryCoatRoughness=m.clearcoatRoughness=wing?.11:.07;
+   }
+   if(player&&(body||wing)){m.bumpMap=microSurface(T);m.bumpScale=body?.008:.005}
    m.needsUpdate=true;
   }
   for(const m of new Set([metal,bladeMat])){
    if(!m||!m.isMeshStandardMaterial)continue;
-   m.roughness=Math.min(m.roughness,.14);m.metalness=Math.max(m.metalness||0,m===metal?.92:.60);
-   m.userData.skyBoostReflection=m===metal?1.45:.85;m.needsUpdate=true;
+   m.roughness=Math.min(m.roughness,.22);m.metalness=Math.max(m.metalness||0,m===metal?.92:.60);
+   m.userData.skyBoostReflection=m===metal?1.10:.80;m.needsUpdate=true;
   }
   counts.aircraft++;
  }
@@ -78,11 +81,14 @@ const SkyRealismBoost=(()=>{
    if(!m.envMap)continue;
    const factor=m.userData.skyBoostReflection||1;
    const paint=typeof m.userData.skyDryRoughness==='number';
-   if(paint)m.roughness=m.userData.skyDryRoughness*(1-.18*wet);
-   m.envMapIntensity=(.25+daylight*.65)*light.reflection*(1-overcast*.34)*factor*(1+(paint?.12:0)*wet);
+   if(paint)m.roughness=m.userData.skyDryRoughness*(1-.14*wet);
+   m.envMapIntensity=(.15+daylight*.60)*light.reflection*(1-overcast*.35)*factor*(1+(paint?.09:0)*wet);
    if(m.isMeshPhysicalMaterial&&m.clearcoat>0){
-    m.clearcoat=Math.min(paint?.88+.05*wet:.88,light.clearcoat*(factor>1?1.55:1)*(1+(paint?.15:0)*wet));
-    if(paint)m.clearcoatRoughness=.045-.02*wet;
+    const dry=m.userData.skyDryCoat;
+    if(typeof dry==='number'){
+     m.clearcoat=Math.min(.90,dry*Math.max(.40,light.clearcoat/.50)*(1+.10*wet));
+     m.clearcoatRoughness=m.userData.skyDryCoatRoughness*(1-.22*wet);
+    }else m.clearcoat=Math.min(.65,light.clearcoat);
    }
   }
  }
@@ -95,7 +101,7 @@ const SkyRealismBoost=(()=>{
   mat.fragmentShader=patch(s,'  col=mix(col,cl,alpha);',`
   float rayleigh=(.085+.065*(1.0-s*s))*day*(1.0-storm*.55);
   float aerialDepth=exp(-up*7.5)*(1.0-altitude*.66);
-  col+=vec3(.065,.20,.38)*rayleigh*pow(up,.48);
+  col+=vec3(.065,.20,.38)*rayleigh*pow(smoothstep(-.045,.98,d.y),.58);
   col=mix(col,hz,aerialDepth*.12*(1.0-storm*.40)*day);
   col=mix(col,col*vec3(.76,.87,1.01),altitude*up*day*.28);
   float mie=(pow(s,18.0)*.18+pow(s,70.0)*.12)*exp(-up*4.2)*day*(1.0-storm*.55);
