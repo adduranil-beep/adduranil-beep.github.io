@@ -6,10 +6,10 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:844,height:390}});
   await p.route('**/*',r=>{
    const url=r.request().url();
-   if(url.startsWith(root)&&!url.includes('-live')&&!url.includes('airport-layout?'))return r.continue();
+   if(url.startsWith(root)&&!/(?:-live|airport-layout)$/.test(new URL(url).pathname))return r.continue();
    blocked.push(url.split('?')[0]);return r.abort();
   });
-  p.on('pageerror',e=>errors.push(e.message));
+  p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
   p.on('console',m=>{if(/THREE.WebGLProgram.*error|shader error|VALIDATE_STATUS/i.test(m.text()))errors.push(m.text().slice(0,450))});
   await p.goto(root+'flight/',{timeout:90000});
   await p.waitForFunction(()=>document.querySelector('#airline-select').options.length>1||!document.querySelector('#err').hidden,undefined,{timeout:90000});

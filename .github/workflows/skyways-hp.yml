@@ -41,6 +41,17 @@ jobs:
           path: ${{ runner.temp }}/phone
           retention-days: 3
           if-no-files-found: error
+  offline-check:
+    runs-on: ubuntu-24.04
+    needs: build
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: Skyways-HP-unsigned-kit
+          path: ${{ runner.temp }}/phone
+      - run: unzip -q "$RUNNER_TEMP/phone/base.apk" 'assets/web/*' -d "$RUNNER_TEMP/probe"
       - name: Test flight-only assets with external requests blocked
         run: |
           npm install --prefix "$RUNNER_TEMP/client" --no-audit --no-fund playwright@1.51.1
@@ -54,3 +65,20 @@ jobs:
         with:
           name: Skyways-HP-render
           path: ${{ runner.temp }}/hp-*.png
+  android-check:
+    runs-on: ubuntu-24.04
+    needs: build
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          name: Skyways-HP-unsigned-kit
+          path: ${{ runner.temp }}/base
+      - name: Test the base app with Android WebView
+        run: bash android-app/phone/emulator.sh
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: HP-Android-screen
+          path: ${{ runner.temp }}/screen-*.png
