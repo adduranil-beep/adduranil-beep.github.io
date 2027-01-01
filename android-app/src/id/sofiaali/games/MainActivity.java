@@ -278,7 +278,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,-2);
         p.setMargins(0,dp(margin),0,0); v.addView(child,p);
     }
-    private boolean phoneEdition(){return "id.sofiaali.skyways.hp459".equals(getPackageName());}
+    private boolean phoneEdition(){return "id.sofiaali.skyways.hp460".equals(getPackageName());}
     private volatile boolean phoneLive;
     private void phoneHome(){
         phoneLive=false;
@@ -291,7 +291,7 @@ public final class MainActivity extends Activity {
         menu.setPadding(dp(22),dp(18),dp(22),dp(18));
         scroll.addView(menu,new ScrollView.LayoutParams(-1,-2));
         add(menu,label("✈   SKYWAYS",32,0xfff0f8ff,Typeface.BOLD),0);
-        add(menu,label("EDISI HP   /   4.59 UJI",13,0xff83f6d4,Typeface.BOLD),4);
+        add(menu,label("EDISI HP   /   4.60 UJI",13,0xff83f6d4,Typeface.BOLD),4);
         add(menu,label("Pesawat, bandara, peta, medan dan suara sudah ada di HP.",15,0xffcee4ee,Typeface.NORMAL),15);
         add(menu,card("Terbang offline",0xff087869,new View.OnClickListener(){
             public void onClick(View v){phoneLive=false;launch(ORIGIN+"/flight/");}

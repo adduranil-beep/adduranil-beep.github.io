@@ -16,7 +16,7 @@ def prepare(folder):
     a = s.index('<label class="incident-choice">ASET DROPBOX')
     b = s.index('</label>', a) + len('</label>')
     s = s[:a] + '''<div class="incident-choice" style="text-align:left">
-    <strong style="color:#83f6d4;font-size:12px">TERSIMPAN DI HP · v4.59</strong>
+    <strong style="color:#83f6d4;font-size:12px">TERSIMPAN DI HP · v4.60</strong>
     <small id="phone-assets" role="status" style="display:block;line-height:1.4;color:#d9eafa">Membaca peta lokal…</small>
     <small id="phone-services" style="display:block;line-height:1.4;color:#d9eafa"></small></div>''' + s[b:]
     html.write_text(s)
@@ -61,7 +61,9 @@ def prepare(folder):
         ('navigation.js',' async function imageAt(lat,lon,span=.12,refine=false){',' function fitMapImage(',''' async function imageAt(lat,lon,span=.12){
   if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>84)return null;
   const b=bounds(lat,lon,span),atlas=window.SkyUltra;
-  const r=atlas.select(b);
+  // Keep the finest centre tile for scenery, even if its edges will
+  // cross the view. Regional imagery supplies the wider footprint.
+  const r=(span<=.24&&atlas.select(bounds(lat,lon,.035)))||atlas.select(b);
   return r?atlas.imageAt(b,r):null;
  }
 '''),

@@ -40,7 +40,7 @@ test('4K online WMS request is bounded and native uses existing secure endpoint'
 test('new module and optional named 4K assets are available to native packaging',()=>{
  const prep=fs.readFileSync(__dirname+'/../../android-app/prepare_assets.py','utf8'),java=fs.readFileSync(__dirname+'/../../android-app/src/id/sofiaali/games/MainActivity.java','utf8');
  assert.match(prep,/"pro-ultra.js"/);assert.match(java,/path.equals\("\/flight\/pro-ultra.js"\)/);assert.match(java,/jakarta-pro\|bandung-pro\|bromo-pro\|merapi-pro\|bali-pro/);
- assert.ok(html.indexOf('realism-boost.js?v=458')<html.indexOf('pro-ultra.js?v=458'));assert.match(html,/id="pro-atlas-files"/);
+ assert.ok(html.indexOf('realism-boost.js?v=458')<html.indexOf('pro-ultra.js?v=460'));assert.match(html,/id="pro-atlas-files"/);
 });
 test('weather reflection regenerates on actual palette/direction changes and restores old environment in Ultra',()=>{
  const old=new T.CubeTexture(),m=new T.MeshPhysicalMaterial({envMap:old}),uniforms={zenith:{value:new T.Color(0x155d9b)},horizon:{value:new T.Color(0xb9c9d2)},sunDir:{value:new T.Vector3(0,1,0)},sunTint:{value:new T.Color(0xffecca)}};

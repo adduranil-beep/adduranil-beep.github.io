@@ -104,10 +104,10 @@ jobs:
                     await p.evaluate(()=>SkyWeather.manual('clear'));
                     await p.locator('#view').evaluate(el=>el.click());
                     await p.waitForTimeout(1200);
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v458-day.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v460-day.png',timeout:30000});
                     await p.evaluate(()=>SkyWeather.manual('scattered'));
                     await p.waitForTimeout(1200);
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v458-cloud.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v460-cloud.png',timeout:30000});
                     await p.locator('#home').evaluate(el=>el.click());
                     await p.locator('#pilot-name').fill('Test');
                     await p.locator('#airline-select').selectOption('id');
@@ -117,23 +117,23 @@ jobs:
                     await p.evaluate(()=>SkyWeather.manual('clear'));
                     await p.locator('#view').evaluate(el=>el.click());
                     await p.waitForTimeout(1800);
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v458-airborne.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v460-airborne.png',timeout:30000});
                     // Inspect the front-quarter and directly forward angles on a portrait phone.
                     for(let i=0;i<3;i++)await p.locator('#camera-left').evaluate(el=>el.click());
                     await p.locator('#focus-toggle').evaluate(el=>el.click());
                     await p.waitForTimeout(1200);
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v458-front-quarter.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v460-front-quarter.png',timeout:30000});
                     await p.setViewportSize({width:390,height:844});
                     for(let i=0;i<2;i++)await p.locator('#camera-left').evaluate(el=>el.click());
                     await p.waitForTimeout(1000);
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v458-front.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v460-front.png',timeout:30000});
                     await p.locator('#focus-toggle').evaluate(el=>el.click());
                     await p.setViewportSize({width:844,height:390});
                     await p.evaluate(()=>SkyWeather.manual('scattered'));
                     assert.ok(await p.evaluate(()=>window.__skywaysCruiseTest()),'cruise terrain visible');
                     await p.waitForTimeout(1800);
                     assert.ok(await p.evaluate(()=>Number(document.querySelector('#metric-alt').textContent.replace(/[^0-9]/g,''))>30000),'high-altitude cruise');
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v458-cruise-horizon.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v460-cruise-horizon.png',timeout:30000});
                     await p.waitForFunction(()=>window.__skywaysVisualStats().atlas==='ultra',undefined,{timeout:30000});
                     const cruiseStats=await p.evaluate(()=>window.__skywaysVisualStats());
                     console.log('CRUISE',JSON.stringify(cruiseStats));
@@ -142,10 +142,10 @@ jobs:
                     for(let i=0;i<2;i++)await p.locator('#view').evaluate(el=>el.click());
                     await p.waitForFunction(()=>{const s=window.__skywaysVisualStats();return s.photo&&!s.plane&&!s.cloudDeck&&s.fade===0},undefined,{timeout:25000});
                     await p.waitForTimeout(700);
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v458-citra.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v460-citra.png',timeout:30000});
                     await p.locator('#camera-photo').evaluate(el=>el.click());
                     await p.waitForFunction(()=>{const s=window.__skywaysVisualStats();return !s.photo&&s.plane&&s.fade===1},undefined,{timeout:25000});
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v458-return-3d.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v460-return-3d.png',timeout:30000});
                     await p.locator('#camera-photo').evaluate(el=>el.click());
                     await p.evaluate(()=>SkyWeather.manual('clear'));
                     assert.ok(await p.evaluate(()=>window.__skywaysCruiseTest(-6.90,107.58,3400,1.45)));
@@ -154,14 +154,14 @@ jobs:
                     console.log('MOUNTAIN',JSON.stringify(mountainStats));
                     assert.ok(mountainStats.heightRange>600,'regional DEM relief');
                     assert.ok(!mountainStats.cloudDeck,'clear-weather deck hidden');
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v458-mountains.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v460-mountains.png',timeout:30000});
                     assert.ok(await p.evaluate(()=>window.__skywaysCruiseTest(-7.84,112.72,3300,.40,.11)));
                     await p.waitForTimeout(1800);
                     await p.waitForFunction(()=>window.__skywaysVisualStats().atlas==='ultra',undefined,{timeout:30000});
                     const volcanoStats=await p.evaluate(()=>window.__skywaysVisualStats());
                     console.log('JAVA_EAST',JSON.stringify(volcanoStats));
                     assert.ok(volcanoStats.heightRange>2000,'broader offline volcanic relief');
-                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v458-java-east.png',timeout:30000});
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v460-java-east.png',timeout:30000});
                     await p.evaluate(()=>SkyWeather.manual('storm'));
                     await p.waitForTimeout(1200);
                     await p.evaluate(()=>SkyWeather.manual('night'));
@@ -180,5 +180,5 @@ jobs:
         if: always()
         with:
           name: Skyways-render-check
-          path: ${{ runner.temp }}/skyways-v458-*.png
+          path: ${{ runner.temp }}/skyways-v460-*.png
           if-no-files-found: warn

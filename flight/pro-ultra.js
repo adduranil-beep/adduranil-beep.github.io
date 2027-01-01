@@ -82,6 +82,14 @@ const SkyProUltra=(()=>{
    float veilHigh=smoothstep(.54,.78,strand*.71+feather*.29)*smoothstep(.04,.24,up);
    col=mix(col,mix(cloudLight,sunTint,.22*s),veilHigh*(.08+.28*cloudCover)*day*(1.-storm)*(1.-alpha));
    col=mix(col,hz*vec3(1.04,1.01,.97),exp(-abs(d.y)*24.)*day*.16);
+   // Long slant paths warm the sun-facing horizon. Cool the opposite
+   // horizon and retain the thinner deep blue zenith above the cloud deck.
+   float slant=exp(-max(0.,d.y)*7.5)*smoothstep(-.16,.005,d.y);
+   float pathSun=pow(s,5.)*slant;
+   float scatter=day*(1.-storm)*(.25+.75*(1.-alpha));
+   col=mix(col,col*vec3(.78,.89,1.04),scatter*smoothstep(.04,.62,up)*.65);
+   col+=vec3(.12,.066,.028)*pathSun*scatter*(.26+1.6*dusk);
+   col+=vec3(.14,.039,.018)*slant*dusk*(.35+.65*s)*(1.-storm);
    // Retain a small bright solar disk instead of a broad flat white patch.
    col+=sunTint*smoothstep(.99995,.999985,s)*.38*clearFactor;
    float cirrus=texture2D(cloudMap,p*1.5+cloudShift*.4+vec2(.75,.17)).r;
@@ -106,7 +114,10 @@ const SkyProUltra=(()=>{
    n+=crest*.065+cover*(1.-cover)*.115;
    float sunSlope=clamp((large-sunward)*3.6+(middle-sunDetail)*2.2,-1.,1.);
    cloud*=1.+sunSlope*.16*day;
-   cloud+=cloudLight*max(0.,sunSlope)*crest*.09*day;
+   float highlight=texture2D(noiseMap,p*5.4-sunDir.xz*.052+vec2(.25,.61)).r;
+   float selfShade=clamp((billowFine-highlight)*1.95,-.35,.35);
+   cloud*=1.+selfShade*day*(.50+.32*crest);
+   cloud+=cloudLight*max(0.,sunSlope)*crest*.14*day;
    density=smoothstep(threshold-.055,threshold+.092,n+erosion);
    cloud=mix(cloud*vec3(.82,.88,.96),cloud*1.08,relief);
    cloud+=cloudLight*smoothstep(.68,.94,relief)*(1.-body)*day*.09;
@@ -142,6 +153,11 @@ const SkyProUltra=(()=>{
     vec3 airTint=mix(vec3(.33,.49,.67),vec3(.62,.60,.56),uProWeather.w);
     airDepth*=1.-.52*smoothstep(0.,3000.,vCruiseElev);
     diffuseColor.rgb=mix(diffuseColor.rgb,airTint,airDepth*.46);
+    // Depth and coastal colour are restricted to the 3D water mask.
+    float coast=1.-smoothstep(0.,180.,abs(vCruiseElev));
+    vec3 seabed=mix(vec3(.012,.065,.115),vec3(.027,.22,.235),coast*.77);
+    float seaWeight=blueSea*uHorizonFade*uProWeather.y;
+    diffuseColor.rgb=mix(diffuseColor.rgb,seabed,seaWeight*(.52-.36*actualPhoto));
     float ridgeLight=smoothstep(300.,2600.,vCruiseElev)-.42;
     diffuseColor.rgb*=1.+land3D*crease*ridgeLight*.18*uProWeather.y;
    }
@@ -155,10 +171,21 @@ const SkyProUltra=(()=>{
     float lithology=mix(.82,1.16,strata);
     natural*=mix(1.,mix(.86,1.14,surfaceDetail)*mix(1.,lithology,boostRock*.48),dryLand*detailFade*fine*(1.-airfield*.8));
     natural*=mix(1.,proCloudShadow(geo),1.-uPhoto);
+    // Shaded canopy and exposed field edges anchored to ground metres.
+    vec2 grove=mat2(.83,.56,-.56,.83)*p;
+    float groveDepth=proNoise(grove*.077);
+    float windrow=proNoise(grove*vec2(.012,.17));
+    float farFade=1.-smoothstep(1400.,6200.,distanceToEye);
+    float greenLand=smoothstep(.003,.051,natural.g-natural.r*.88);
+    float texturedLand=dryLand*(1.-airfield)*(1.-uPhoto)*farFade;
+    float roughCanopy=.73+.52*groveDepth+.12*(windrow-.5);
+    natural*=mix(1.,mix(.91+.18*windrow,roughCanopy,greenLand),texturedLand);
     float foamBand=smoothstep(.015,.38,sea)*(1.-smoothstep(.48,.98,sea));
     float foamBreak=smoothstep(.43,.72,surfaceDetail+.09*sin(p.x*.26+p.y*.17+uTerrainTime*.72));
     natural=mix(natural,vec3(.68,.82,.81),foamBand*foamBreak*fine*(1.-uPhoto)*.41);
     float seaMask=max(sea,boostWater)*(1.-uPhoto);
+    float sunGlitter=smoothstep(.68,.92,groveDepth*.56+windrow*.44)*farFade;
+    natural+=vec3(.16,.20,.22)*sunGlitter*seaMask*uProWeather.y*(1.-uProWeather.z);
     float swell=.5+.5*sin(p.x*.041+p.y*.024+uTerrainTime*.56);
     float ripple=.5+.5*sin(p.x*.21-p.y*.18+uTerrainTime*.95);
     natural*=mix(1.,.91+.12*swell+.06*ripple,seaMask*(1.-photoCoverage*.68)*fine);
@@ -216,6 +243,31 @@ const SkyProUltra=(()=>{
      gl_FragColor=vec4(col,1.);`);
   mat.fragmentShader=s;return mat;
  }
- return Object.freeze({preset,pixelRatio,adjustRatio,setMode,highResolution,update,cloud,sky,deck,terrain,environment,ocean});
+ // A nadir image is a north-up geographic photograph. Use its native
+ // pixels instead of lighting, fogging and resampling the DEM mesh a second time.
+ function photoPlan(images,lat,lon,w,h,angle,footprint,zoom){
+  if(![lat,lon,w,h,angle,footprint,zoom].every(Number.isFinite)||w<=0||h<=0||zoom<=0||footprint<=0)return null;
+  const cos=Math.max(.12,Math.cos(lat*Math.PI/180)),c=Math.abs(Math.cos(angle)),s=Math.abs(Math.sin(angle));
+  const boxW=w*c+h*s,boxH=h*c+w*s;
+  let best=null;
+  for(const item of images){
+   if(!item?.image||!item.bounds)continue;
+   const {west,south,east,north}=item.bounds;
+   const iw=item.image.naturalWidth||item.image.width,ih=item.image.naturalHeight||item.image.height;
+   if(!(west<lon&&lon<east&&south<lat&&lat<north&&iw>0&&ih>0))continue;
+   const mx=111195*cos,my=111195;
+   const res=Math.max((east-west)*mx/iw,(north-south)*my/ih);
+   // Limit default magnification to ~1.55 CSS pixels per source pixel.
+   // Explicit pinch zoom can still magnify a photograph.
+   const ideal=Math.max(footprint/h,res*.65/Math.max(1,zoom));
+   const limit=Math.min(2*mx*Math.min(lon-west,east-lon)/boxW,2*my*Math.min(lat-south,north-lat)/boxH);
+   if(limit<ideal*.88)continue;
+   const mpp=Math.min(ideal,limit);
+   if(!best||res<best.res)best={image:item.image,region:item.region,res,mpp,
+    x:(west-lon)*mx/mpp,y:(lat-north)*my/mpp,width:(east-west)*mx/mpp,height:(north-south)*my/mpp};
+  }
+  return best;
+ }
+ return Object.freeze({photoPlan,preset,pixelRatio,adjustRatio,setMode,highResolution,update,cloud,sky,deck,terrain,environment,ocean});
 })();
 if(typeof module!=='undefined')module.exports=SkyProUltra;else window.SkyProUltra=SkyProUltra;
