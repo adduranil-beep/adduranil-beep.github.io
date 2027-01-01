@@ -2229,12 +2229,14 @@ function makeCruiseSurface(){
   float broad=mix(mix(cityHash(cell),cityHash(cell+vec2(1.,0.)),f.x),mix(cityHash(cell+vec2(0.,1.)),cityHash(cell+vec2(1.,1.)),f.x),f.y);
   float grain=cityHash(floor(texelGeo*4.));grain=mix(grain,.5,smoothstep(.30,1.4,length(fwidth(texelGeo*4.))));
   float forest=smoothstep(.06,.20,diffuseColor.g/(max(.001,diffuseColor.r+diffuseColor.g+diffuseColor.b))-.30);
-  float exposed=smoothstep(.07,.38,steep)*smoothstep(250.,1600.,vCruiseElev);
+  float exposed=smoothstep(.025,.24,steep)*smoothstep(250.,1550.,vCruiseElev);
   float snowLine=mix(4850.,1500.,smoothstep(22.,67.,abs(aGeo.y)));
   float snow=smoothstep(snowLine,snowLine+850.,vCruiseElev)*(1.-smoothstep(.21,.58,steep));
-  vec3 textured=diffuseColor.rgb*(.83+.32*broad+.08*grain);
+  float highland=smoothstep(650.,2400.,vCruiseElev);
+  vec3 textured=diffuseColor.rgb*(.72+.48*broad+.10*grain);
+  textured=mix(textured,textured*vec3(.80,.92,.79),highland*.43);
   textured=mix(textured,textured*vec3(.90,1.04,.87),forest*.34);
-  textured=mix(textured,mix(textured,vec3(.18,.17,.15),.29+.18*broad),exposed*.70);
+  textured=mix(textured,mix(textured,vec3(.18,.17,.15),.29+.18*broad),exposed*.79);
   textured=mix(textured,vec3(.66,.72,.77)*(.86+.14*broad),snow*.85);
   diffuseColor.rgb=mix(diffuseColor.rgb,textured,land3D*mix(.75,.14,actualPhoto));
   // Muted slope micro-contrast on live imagery without replacing its colors.
