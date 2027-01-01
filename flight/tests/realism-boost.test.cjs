@@ -8,17 +8,17 @@ test('boost improves only selected aircraft materials and preserves livery, rubb
  assert.equal(skin.map,map);assert.equal(skin.roughness,.19);assert.equal(skin.metalness,.07);assert.equal(skin.clearcoat,.80);assert.ok(Math.abs(skin.color.r-.63)<1e-9);
  assert.equal(metal.metalness,.92);assert.equal(metal.roughness,.22);
  assert.equal(rubber.roughness,.94);assert.equal(light.toneMapped,true);
- assert.ok(skin.bumpMap&&skin.bumpMap===wingPaint.bumpMap);assert.equal(skin.bumpMap.image.width,128);
+ assert.ok(skin.bumpMap&&skin.bumpMap===wingPaint.bumpMap);assert.equal(skin.bumpMap.image.width,256);
  const skinAI=new T.MeshStandardMaterial({roughness:.4});B.aircraft(T,{skin:skinAI},reflection,false);assert.equal(skinAI.bumpMap,null);
  B.aircraftWeather([skin,wingPaint],R.lighting(1,0),1,0);const day=skin.envMapIntensity;
  B.aircraftWeather([skin,wingPaint],R.lighting(0,0),0,0);assert.ok(skin.envMapIntensity<day/3);
 });
-test('air and cloud shaders are enhanced without extra ray-march steps or texture samples',()=>{
+test('air and cloud shaders are enhanced with bounded Ultra ray marching and shared noise',()=>{
  const a={fragmentShader:'  col=mix(col,cl,alpha);'};B.atmosphere(a);assert.match(a.fragmentShader,/float rayleigh/);assert.match(a.fragmentShader,/float mie/);
  const c={T,color:v=>new T.Color(v),SkyRealismBoost:B};
  vm.runInNewContext(source.slice(source.indexOf('function cloudVolumeMaterial('),source.indexOf('// A continuous weather-density estimate'))+';this.make=cloudVolumeMaterial;',c);
  const shader=c.make(new T.Texture(),0).fragmentShader;
- assert.match(shader,/const int STEPS=20/);assert.match(shader,/float powder/);assert.match(shader,/core\*\(1.0-transmission\)/);
+ assert.match(shader,/const int STEPS=32/);assert.match(shader,/float powder/);assert.match(shader,/core\*\(1.0-transmission\)/);
  assert.equal((shader.match(/texture2D\(noiseMap/g)||[]).length,3);
 });
 test('terrain boost excludes photo mode, ocean and much of the airfield',()=>{
@@ -30,7 +30,7 @@ test('terrain boost excludes photo mode, ocean and much of the airfield',()=>{
 });
 test('boost is loaded after flight engine, before deferred startup, and packaged on Android',()=>{
  const html=fs.readFileSync(__dirname+'/../index.html','utf8');
- assert.ok(html.indexOf('flight.js?v=455')<html.indexOf('realism-boost.js?v=455'));
+ assert.ok(html.indexOf('flight.js?v=456')<html.indexOf('realism-boost.js?v=456'));
  assert.match(source,/DOMContentLoaded',startEngine,\{once:true\}/);assert.match(source,/SkyRealismBoost\.aircraft\(T,/);assert.match(source,/SkyRealismBoost\.atmosphere\(sm\)/);
  const p=fs.readFileSync(__dirname+'/../../android-app/prepare_assets.py','utf8'),java=fs.readFileSync(__dirname+'/../../android-app/src/id/sofiaali/games/MainActivity.java','utf8');
  assert.ok(p.includes('"realism-boost.js"'));assert.ok(java.includes('path.equals("/flight/realism-boost.js")'));
@@ -45,7 +45,7 @@ test('continuous directional environment has horizon and sky variation without c
  assert.notDeepEqual(top,horizon);assert.ok(top[2]>top[0]);assert.ok(horizon.reduce((a,b)=>a+b,0)>earth.reduce((a,b)=>a+b,0));
  for(let side=0;side<6;side++)for(const u of [-1,0,1])for(const v of [-1,0,1])assert.ok(B.reflectionSample(...B.faceDirection(side,u,v)).every(n=>Number.isInteger(n)&&n>=0&&n<=255));
  const cube=B.environment(T,()=>({getContext:()=>({createImageData:(w,h)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData(){}})}));
- assert.equal(cube.image.length,6);assert.equal(cube.image[0].width,128);assert.equal(cube.encoding,T.sRGBEncoding);
+ assert.equal(cube.image.length,6);assert.equal(cube.image[0].width,256);assert.equal(cube.encoding,T.sRGBEncoding);
  assert.match(source,/SkyRealismBoost.environment\(T,/);
 });
 test('gloss weather response retains paint, darkens at night and attenuates overcast',()=>{
