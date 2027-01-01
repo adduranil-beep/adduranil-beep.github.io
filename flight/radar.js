@@ -5,6 +5,7 @@
  const $=id=>document.getElementById(id),rad=d=>d*Math.PI/180,deg=r=>r*180/Math.PI;
  const wrap=d=>((d+180)%360+360)%360-180,valid=(n,a,b)=>typeof n==='number'&&Number.isFinite(n)&&n>=a&&n<=b;
  const INTERVAL=190000,MAX_AGE=210000,MAX_CONTACTS=70,RADIUS=100;
+ const native=location.hostname==='appassets.androidplatform.net',POLL_INTERVAL=native?INTERVAL:30000,RELAY='https://skyways-radar.tradecorp-review.workers.dev';
  const airliner=/^(A(20N|21N|30[0-9]|31[0-9]|32[0-9]|33[0-9]|34[0-9]|35[0-9]|38[0-9])|B(7[1234578][0-9]|77[LRW]|78[0-9]|38M|39M|3XM)|AT[457][256]|E(17[05]|19[05]|290|295)|CRJ[1279]|BCS[13]|DH8[ABCD]|F[17]00|MD[89][0-9])$/;
  const airline=/^(?:GIA|LNI|BTK|AWQ|CTV|SJV|WON|XAR|PAS|FHS|SIA|SCO|AXM|MXD|MAS|THA|VJC|HVN|CPA|ANA|JAL|KAL|AAR|QFA|JST|UAE|ETD|QTR|SVA|THY|BAW|AFR|DLH|KLM|SWR|AAL|UAL|DAL|SWA|JBU|ACA|RYR|EZY|WZZ|VOI|AMX|LAN|TAM|AZU|IBE|FIN|SAS|AIC|IGO|AKJ|CEB|PAL|CES|CCA|CSN|CXA|SQC|FDX|UPS|DHL|GTI|CKS|CLX|PAC|BOX|ABW|KZR|AZA|LOT|TAP|EIN|BEL|AEE|JJA|TWB|HDA|HKE|ROU|NKS|FFT|ASA|SKW|ENY|RPA|JZA|KAC|OMA|GFA|ELY|MEA|MSR|ETH|KQA|RAM|RJA|PGT|VIR|NAX|TUI|TOM|TRA|TSC|FJI|ANZ|TGW|JSA|JJP|VOZ|VTI|SEJ|AXB|RKU|BAV|MMA|HFM|SNP|TTW|ANG|APG|RON|UCA|EDV|BWA|CMP|AVR|AVA|ARG|TAY|AUA|SXS|AFL|SBI|UAE|SAB|SIA|SQC|GLO|UAE|QTR|AEE|EVA|CAL|MNA|ALK|SIA|OEY|FDX|TLM|SLK|SNG|WJA|FLE|IBK|NRS|SFR|CFG|EWG|DLH|TAP|AFL|VLG)[0-9][A-Z0-9]{0,5}$/;
  function polar(o,p){const a=rad(o.lat),b=rad(p.lat),l=rad(wrap(p.lon-o.lon)),v=Math.sin((b-a)/2)**2+Math.cos(a)*Math.cos(b)*Math.sin(l/2)**2;
@@ -25,21 +26,21 @@
  function locate(contacts,pos,range,now){return contacts.filter(a=>now-a.at<=MAX_AGE).map(a=>({...a,...polar(pos,a)})).filter(a=>a.nm<=range).sort((a,b)=>a.nm-b.nm).slice(0,MAX_CONTACTS)}
  function simulated(t,range){return Array.from({length:8},(_,i)=>({call:'SIM '+String(i+1).padStart(2,'0'),type:['A320','B738','A21N','AT76'][i%4],nm:range*(.22+.085*i),bearing:(i*137.508+t*.002*(i%2?1:-1)+360000)%360,track:(i*47+75)%360,alt:4000+i*3000,speed:220+i*28,sim:true}))}
  let snap=null,requested=null,latest=null,open=false,mode='live',range=40,next=0,loading=false,status='',generation=0,controller=null,lastPaint=0;
- try{const ts=Number(localStorage.getItem('skyways-radar-next'));if(Number.isFinite(ts)&&ts>Date.now()&&ts<Date.now()+86400000)next=ts}catch{}
+ try{const now=Date.now(),ts=Number(localStorage.getItem('skyways-radar-next')),source=localStorage.getItem('skyways-radar-source');if(Number.isFinite(ts)&&ts>now&&ts<now+86400000&&(native||source==='relay-v1'||ts-now>INTERVAL))next=ts;if(!native)localStorage.setItem('skyways-radar-source','relay-v1')}catch{}
  function setNext(t){next=t;try{localStorage.setItem('skyways-radar-next',String(t))}catch{}}
  function retryAfter(value,now){const seconds=Number(value),date=Date.parse(value);return Math.max(now+INTERVAL,Math.min(now+86400000,value&&Number.isFinite(seconds)?now+seconds*1000:Number.isFinite(date)?date:now+INTERVAL))}
- function url(p){const lat=p.lat.toFixed(2),lon=p.lon.toFixed(2);return location.hostname==='appassets.androidplatform.net'?'/flight/traffic-live?lat='+lat+'&lon='+lon:'https://api.adsb.lol/v2/lat/'+lat+'/lon/'+lon+'/dist/'+RADIUS}
+ function url(p){const lat=p.lat.toFixed(2),lon=p.lon.toFixed(2);return location.hostname==='appassets.androidplatform.net'?'/flight/traffic-live?lat='+lat+'&lon='+lon:RELAY+'/traffic?lat='+lat+'&lon='+lon}
  async function refresh(p,now=Date.now()){
   if(!open||mode!=='live'||loading||now<next||!p||!valid(p.lat,-90,90)||!valid(p.lon,-180,180))return false;
-  const id=++generation;requested={lat:p.lat,lon:p.lon};loading=true;status='Memuat ADS-B…';setNext(now+INTERVAL);
+  const id=++generation;requested={lat:p.lat,lon:p.lon};loading=true;status='Memuat ADS-B…';setNext(now+POLL_INTERVAL);
   const ctrl=new AbortController();controller=ctrl;const timer=setTimeout(()=>ctrl.abort(),16000);
   try{const r=await fetch(url(p),{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:ctrl.signal});
    if(id!==generation)return false;if(r.status===429){setNext(retryAfter(r.headers.get('Retry-After'),Date.now()));throw Error('Kuota sumber terbatas')}
-   if(!r.ok)throw Error('Sumber tidak tersedia');
+   if(!r.ok)throw Error('Sumber ADS-B tidak tersedia (HTTP '+r.status+')');
    const body=await r.text();if(body.length>600000)throw Error('Data terlalu besar');
    const data=parse(JSON.parse(body),Date.now());if(id!==generation)return false;
    snap={...data,center:requested};status='';return true;
-  }catch(e){if(id===generation)status=e.message==='Kuota sumber terbatas'?e.message:'Data live belum tersedia';return false}
+  }catch(e){if(id===generation)status=/^(Kuota sumber terbatas|Sumber ADS-B tidak tersedia|Snapshot kedaluwarsa)$/.test(e.message)||/^Sumber ADS-B tidak tersedia \(HTTP \d{3}\)$/.test(e.message)?e.message:'Koneksi ADS-B belum tersedia';return false}
   finally{clearTimeout(timer);if(id===generation){loading=false;controller=null;lastPaint=0}}
  }
  function stop(){generation++;controller?.abort();controller=null;loading=false}
@@ -54,7 +55,7 @@
   const rows=mode==='sim'?simulated(t,range):usable?locate(snap.contacts,p,range,now):[];
   const label=mode==='sim'?'SIMULASI • BUKAN DATA LIVE':loading?'MEMUAT SNAPSHOT':usable?(age<60000?'LIVE • SNAPSHOT':'TERAKHIR • SNAPSHOT'):snap?'SNAPSHOT DI LUAR CAKUPAN / LAMA':'LIVE BELUM TERSEDIA';
   $('radar-state').textContent=label;$('radar-state').dataset.sim=String(mode==='sim');$('radar-count').textContent=rows.length+' kontak · '+range+' NM';
-  $('radar-age').textContent=mode==='sim'?'Lalu lintas buatan':(usable?'Usia '+Math.floor(age/1000)+' detik · ':'')+(status?status+' · ':'')+'Pembaruan '+Math.max(0,Math.ceil((next-now)/1000))+' dtk';
+  $('radar-age').textContent=mode==='sim'?'Lalu lintas buatan':(usable?'Usia '+Math.floor(age/1000)+' detik · ':'')+(status?status+' · ':'')+'Cek ulang '+Math.max(0,Math.ceil((next-now)/1000))+' dtk';
   c.strokeStyle='#83cdbb40';c.fillStyle='#8cbcba';c.font='10px system-ui';c.textAlign='center';c.textBaseline='middle';
   for(let i=1;i<=4;i++){c.beginPath();c.arc(cx,cy,r*i/4,0,Math.PI*2);c.stroke();if(i<4)c.fillText(String(range*i/4),cx+13,cy-r*i/4+7)}
   for(let a=0;a<360;a+=30){const q=rad(a);c.beginPath();c.moveTo(cx+Math.sin(q)*r*.96,cy-Math.cos(q)*r*.96);c.lineTo(cx+Math.sin(q)*r,cy-Math.cos(q)*r);c.stroke()}
