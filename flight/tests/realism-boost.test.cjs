@@ -5,8 +5,8 @@ test('boost improves only selected aircraft materials and preserves livery, rubb
  const reflection=new T.CubeTexture(),map=new T.Texture(),skin=new T.MeshPhysicalMaterial({map,roughness:.45,metalness:.07,clearcoat:.3});
  const wingPaint=new T.MeshPhysicalMaterial({roughness:.4,metalness:.15}),metal=new T.MeshStandardMaterial({roughness:.28,metalness:.72}),rubber=new T.MeshStandardMaterial({roughness:.94,metalness:.03}),light=new T.MeshBasicMaterial();
  B.aircraft(T,{skin,wingPaint,metal},reflection,true);
- assert.equal(skin.map,map);assert.equal(skin.roughness,.16);assert.equal(skin.metalness,.07);assert.equal(skin.clearcoat,.85);assert.ok(Math.abs(skin.color.r-.60)<1e-9);
- assert.equal(metal.metalness,.92);assert.equal(metal.roughness,.14);
+ assert.equal(skin.map,map);assert.equal(skin.roughness,.19);assert.equal(skin.metalness,.07);assert.equal(skin.clearcoat,.80);assert.ok(Math.abs(skin.color.r-.63)<1e-9);
+ assert.equal(metal.metalness,.92);assert.equal(metal.roughness,.22);
  assert.equal(rubber.roughness,.94);assert.equal(light.toneMapped,true);
  assert.ok(skin.bumpMap&&skin.bumpMap===wingPaint.bumpMap);assert.equal(skin.bumpMap.image.width,128);
  const skinAI=new T.MeshStandardMaterial({roughness:.4});B.aircraft(T,{skin:skinAI},reflection,false);assert.equal(skinAI.bumpMap,null);
@@ -30,7 +30,7 @@ test('terrain boost excludes photo mode, ocean and much of the airfield',()=>{
 });
 test('boost is loaded after flight engine, before deferred startup, and packaged on Android',()=>{
  const html=fs.readFileSync(__dirname+'/../index.html','utf8');
- assert.ok(html.indexOf('flight.js?v=450')<html.indexOf('realism-boost.js?v=450'));
+ assert.ok(html.indexOf('flight.js?v=454')<html.indexOf('realism-boost.js?v=454'));
  assert.match(source,/DOMContentLoaded',startEngine,\{once:true\}/);assert.match(source,/SkyRealismBoost\.aircraft\(T,/);assert.match(source,/SkyRealismBoost\.atmosphere\(sm\)/);
  const p=fs.readFileSync(__dirname+'/../../android-app/prepare_assets.py','utf8'),java=fs.readFileSync(__dirname+'/../../android-app/src/id/sofiaali/games/MainActivity.java','utf8');
  assert.ok(p.includes('"realism-boost.js"'));assert.ok(java.includes('path.equals("/flight/realism-boost.js")'));
@@ -51,9 +51,9 @@ test('continuous directional environment has horizon and sky variation without c
 test('gloss weather response retains paint, darkens at night and attenuates overcast',()=>{
  const m=new T.MeshPhysicalMaterial({roughness:.4,metalness:.07}),cube=new T.CubeTexture();
  B.aircraft(T,{skin:m},cube,true);
- B.aircraftWeather([m],R.lighting(1,0),1,0);const sunny=m.envMapIntensity;assert.ok(Math.abs(m.clearcoat-.775)<1e-9);
+ B.aircraftWeather([m],R.lighting(1,0),1,0);const sunny=m.envMapIntensity;assert.ok(Math.abs(m.clearcoat-.80)<1e-9);
  B.aircraftWeather([m],R.lighting(1,1),1,1);assert.ok(m.envMapIntensity<sunny*.7);
- B.aircraftWeather([m],R.lighting(0,0),0,0);assert.ok(m.envMapIntensity<sunny*.2);assert.ok(m.clearcoat<.4);
+ B.aircraftWeather([m],R.lighting(0,0),0,0);assert.ok(m.envMapIntensity<sunny*.2);assert.ok(m.clearcoat<=.40);
  assert.equal(m.metalness,.07);assert.ok(m.bumpScale<=.01);
 });
 
@@ -61,8 +61,18 @@ test('wet paint changes roughness and clearcoat reversibly without changing unta
  const cube=new T.CubeTexture(),skin=new T.MeshPhysicalMaterial({roughness:.45,metalness:.07}),rubber=new T.MeshStandardMaterial({roughness:.94,envMap:cube});
  B.aircraft(T,{skin},cube,true);const dry=skin.roughness;
  B.aircraftWeather([skin,rubber],R.lighting(1,0),1,0,1);
- assert.ok(skin.roughness<dry);assert.ok(skin.clearcoat>.775);assert.equal(rubber.roughness,.94);
+ assert.ok(skin.roughness<dry);assert.ok(skin.clearcoat>.80);assert.equal(rubber.roughness,.94);
  B.aircraftWeather([skin,rubber],R.lighting(1,0),1,0,0);
- assert.equal(skin.roughness,dry);assert.ok(Math.abs(skin.clearcoat-.775)<1e-9);assert.equal(skin.clearcoatRoughness,.045);
+ assert.equal(skin.roughness,dry);assert.ok(Math.abs(skin.clearcoat-.80)<1e-9);assert.equal(skin.clearcoatRoughness,.07);
  assert.match(source,/aircraftWeather\(parts,light,daylight,overcast,weatherWet\)/);
+});
+
+test('calibrated PBR paint, satin wings, brushed metal and glazing retain distinct responses',()=>{
+ const cube=new T.CubeTexture(),skin=new T.MeshPhysicalMaterial({roughness:.55,metalness:.06}),wingPaint=new T.MeshPhysicalMaterial({roughness:.5}),enginePaint=new T.MeshPhysicalMaterial({roughness:.5}),metal=new T.MeshStandardMaterial({roughness:.45,metalness:.7}),glass=new T.MeshPhysicalMaterial({roughness:.19,metalness:.18,clearcoat:.62,envMap:cube});
+ glass.userData.skyBoostReflection=.52;B.aircraft(T,{skin,wingPaint,enginePaint,metal},cube,true);
+ B.aircraftWeather([skin,wingPaint,enginePaint,metal,glass],R.lighting(1,0),1,0);
+ assert.ok(skin.roughness<enginePaint.roughness&&enginePaint.roughness<wingPaint.roughness);
+ assert.ok(skin.clearcoat>wingPaint.clearcoat&&skin.envMapIntensity>wingPaint.envMapIntensity);
+ assert.ok(glass.envMapIntensity<skin.envMapIntensity&&glass.metalness===.18&&glass.roughness===.19);
+ assert.equal(metal.metalness,.92);
 });
