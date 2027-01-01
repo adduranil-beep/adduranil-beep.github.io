@@ -2280,18 +2280,31 @@ function updateCruiseImages(lat,lon,latSpan,lonSpan){
  const d=cruiseAerial;if(!d)return;const u=d.uniforms;
  u.uMovingGeo.value.set(lon,lat,lonSpan,latSpan);if(u.uHorizonFade)u.uHorizonFade.value=photoMode()?0:1;
  u.uMovingNearReady.value=d.near?1:0;u.uMovingWideReady.value=d.wide?1:0;
+ if(d.lastPhoto!==photoMode()){
+  if(d.lastPhoto!==undefined){d.seq++;d.pendingNear=d.pendingWide=false;d.nearAt=0;d.near=null}
+  d.lastPhoto=photoMode();
+ }
  const now=performance.now(),span=N.scenerySpan(state.y,photoMode()?currentAerialSpan():null),seq=d.seq;
  for(const k of ['Near','Wide']){
   const name=k.toLowerCase(),chosen=k==='Near'?span:1.2,period=k==='Near'?12000:28000,pending='pending'+k;
   if(d[name]?.bounds.span===chosen&&N.covers(d[name],lat,lon,.17))continue;
   if(d[pending]||(d[name+'At']&&now-d[name+'At']<period))continue;
   d[pending]=true;d[name+'At']=now;
-  N.imageAt(lat,lon,chosen).then(im=>{
+  const applyImage=im=>{
    if(!im||seq!==d.seq||!cruisePlane.visible)return;
    const p=navPosition();if(!p||!N.covers(im,p.lat,p.lon,0))return;
    const tex=satelliteTexture(im);
    const old=u['uMoving'+k].value;if(old&&old!==naturalBlank)old.dispose();u['uMoving'+k].value=tex;
    const b=im.bounds;u['uMoving'+k+'Bounds'].value.set(b.west,b.south,b.east,b.north);u['uMoving'+k+'Ready'].value=1;d[name]=im;
+  };
+  N.imageAt(lat,lon,chosen).then(async im=>{
+   applyImage(im);
+   // Keep the local scene visible during optional refinement of coarse tiles.
+   if(k!=='Near'||im?.source!=='ultra'||d[name]!==im||!photoMode()||navigator.onLine===false)return;
+   const region=window.SkyUltra.regions().find(tile=>tile.id===im.region);
+   if(!region||region.width>=4096||window.SkyUltra.pixels(region,N.bounds(lat,lon,chosen))>=650)return;
+   const better=await N.imageAt(lat,lon,chosen,true);
+   if(photoMode()&&better?.source==='live'&&d[name]===im)applyImage(better);
   }).finally(()=>{if(seq===d.seq)d[pending]=false})
  }
  $('geo-credit').hidden=!(d.near||d.wide)
@@ -2356,7 +2369,9 @@ function cruiseSim(dt,availableThr=SkyPanels.effective(panelState)){
 }
 function updateCruiseMap(){
  const r=routeSession&&routeSession.phase==='cruise'?routeSession:freeSector?freeGeo:null;if(!r||!cruiseTex)return;
- const lat=clamp(r.lat,-84,84),aerial=photoMode(),{width,latSpan,lonSpan}=N.sceneExtent(lat,aerial);
+ const lat=clamp(r.lat,-84,84),aerial=photoMode();
+ const diagonal=aerial?2*(photoCameraHeight()+100)*Math.tan(rad(photoFov()/2))*Math.hypot(1,innerWidth/Math.max(1,innerHeight)):0;
+ const {width,latSpan,lonSpan}=N.sceneExtent(lat,aerial,diagonal*(1.06+Math.abs(cameraViews[3].pitch)));
  const now=performance.now(),k=latSpan+':'+(geoRelief?.source||'offline'),center=lat+':'+r.lon;
  if(!reliefKey||reliefKey!==k||(now-reliefAt>1250&&cruisePlane.userData.demCenter!==center)){
   reliefKey=k;reliefAt=now;cruisePlane.userData.demCenter=center;const g=cruisePlane.geometry,pa=g.attributes.position,uv=g.attributes.uv;

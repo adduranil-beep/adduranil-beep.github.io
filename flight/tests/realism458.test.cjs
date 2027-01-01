@@ -40,3 +40,10 @@ test('sky shader still composes after Android strips standalone comments',()=>{
  vm.runInNewContext(src.slice(src.indexOf('const sm=new T.ShaderMaterial({side:T.BackSide'),src.indexOf(' sky=mesh(scene,new T.SphereGeometry(26000'))+';this.shader=sm.fragmentShader',c);
  assert.match(c.shader,/float veilHigh=/);assert.equal(c.shader.split('float moon=').length,2);
 });
+
+test('CITRA covers the full landscape diagonal at 10,500 m and low flight keeps fine detail',()=>{
+ const {SkyNav:N}=setup();
+ const diagonal=2*10600*Math.tan(42*Math.PI/180)*Math.hypot(1,844/390);
+ assert.ok(N.sceneExtent(-6.315,true,diagonal*1.06).width>diagonal);
+ assert.equal(N.sceneExtent(-6.315,true,4500).width,32000);
+});
