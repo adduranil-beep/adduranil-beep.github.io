@@ -315,11 +315,12 @@ public final class MainActivity extends Activity {
         if(path.equals("/flight")||path.equals("/flight/")) return "web/flight/index.html";
         if(path.equals("/mine")||path.equals("/mine/")) return "web/mine/index.html";
         if(path.equals("/mine/index.html")||path.equals("/mine/world.js")||path.equals("/mine/mine.js"))return "web"+path;
-        if(path.equals("/flight/index.html")||path.equals("/flight/realism.js")||path.equals("/flight/realism-boost.js")||path.equals("/flight/flight.js")||path.equals("/flight/performance.js") || path.equals("/flight/ground.js")||path.equals("/flight/airport-detail.js")||path.equals("/flight/airport-detail-data.js")||path.equals("/flight/airport-layout.js")||path.equals("/flight/airport-layout-data.js")||path.equals("/flight/landcover.js")||path.equals("/flight/landcover-data.js")||path.equals("/flight/deck.js")||path.equals("/flight/airlines.js")||path.equals("/flight/brand-assets.js")||path.equals("/flight/indonesia-livery.js")||path.equals("/flight/panels.js")||path.equals("/flight/panel-ui.js")||path.equals("/flight/alerts.js")||path.equals("/flight/incidents.js")||path.equals("/flight/audio.js")||path.equals("/flight/radio-voice.js")||path.equals("/flight/systems.js")||path.equals("/flight/radar.js")||path.equals("/flight/weather.js")||path.equals("/flight/runways.js")||path.equals("/flight/navigation.js")||path.equals("/flight/elevation.js")||path.equals("/flight/elevation-offline.js")||path.equals("/flight/routes.js")||path.equals("/flight/airports.js")||path.equals("/flight/earth.webp")||path.equals("/flight/indonesia.webp")||path.equals("/flight/night-lights.webp")||path.equals("/flight/night-regions.webp")) return "web"+path;
+        if(path.equals("/flight/index.html")||path.equals("/flight/realism.js")||path.equals("/flight/realism-boost.js")||path.equals("/flight/ultra.js")||path.equals("/flight/ultra-manifest.js")||path.equals("/flight/ultra-elevations.js")||path.equals("/flight/ultra/ATTRIBUTION.txt")||path.equals("/flight/flight.js")||path.equals("/flight/performance.js") || path.equals("/flight/ground.js")||path.equals("/flight/airport-detail.js")||path.equals("/flight/airport-detail-data.js")||path.equals("/flight/airport-layout.js")||path.equals("/flight/airport-layout-data.js")||path.equals("/flight/landcover.js")||path.equals("/flight/landcover-data.js")||path.equals("/flight/deck.js")||path.equals("/flight/airlines.js")||path.equals("/flight/brand-assets.js")||path.equals("/flight/indonesia-livery.js")||path.equals("/flight/panels.js")||path.equals("/flight/panel-ui.js")||path.equals("/flight/alerts.js")||path.equals("/flight/incidents.js")||path.equals("/flight/audio.js")||path.equals("/flight/radio-voice.js")||path.equals("/flight/systems.js")||path.equals("/flight/radar.js")||path.equals("/flight/weather.js")||path.equals("/flight/runways.js")||path.equals("/flight/navigation.js")||path.equals("/flight/elevation.js")||path.equals("/flight/elevation-offline.js")||path.equals("/flight/routes.js")||path.equals("/flight/airports.js")||path.equals("/flight/earth.webp")||path.equals("/flight/indonesia.webp")||path.equals("/flight/night-lights.webp")||path.equals("/flight/night-regions.webp")) return "web"+path;
         if (path.equals("/index.html") || path.equals("/legenda/index.html") ||
             path.equals("/legenda/three.min.js") || path.equals("/tumbuhlah.mp3")) return "web"+path;
         // Exact, local raster asset names only; no arbitrary file path or network URL.
         if(path.matches("/flight/brands/(ga|qg|jt|id|qz|iu|ip|sq|mh|tg|cx|nh|jl|ke|qf|ql|ek|ey|qr|tk|lh|af|ba|kl|dl|iw|il|tn-atr|nz|pg|fy|6e|jc)-(logo|tail|bodyLogo)\\.webp")) return "web"+path;
+        if(path.matches("/flight/ultra/(java-0[1-7]|jakarta|bandung|cirebon|semarang|yogyakarta|surabaya|bromo|bali|lombok|medan|palembang|makassar|balikpapan|jayapura|ambon|jakarta-close|bandung-close|surabaya-close|bali-close)\\.webp")) return "web"+path;
         if(path.matches("/flight/radio/(pilot|tower|control|cabin|pilot-id|atc-id|cabin-id)\\.bin")) return "web"+path;
         if(path.matches("/flight/radio/(ready|climb|cruise|approach|landed|manual|weather|free)-p\\.mp3")) return "web"+path;
         if(path.matches("/alb/n(?:0[1-9]|1[0-7])\\.webp")) return "web"+path;
@@ -399,7 +400,7 @@ public final class MainActivity extends Activity {
             if(lat < -84||lat > 84||lon < -180||lon > 180)return null;
             double dx=span/2/Math.max(.12,Math.cos(Math.toRadians(lat))),dy=span/2;
             double cx=Math.max(-180+dx,Math.min(180-dx,lon));
-            return String.format(Locale.US,"https://tiles.maps.eox.at/wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=s2cloudless-2024&STYLES=&SRS=EPSG:4326&BBOX=%.6f,%.6f,%.6f,%.6f&WIDTH=768&HEIGHT=768&FORMAT=image/jpeg",cx-dx,lat-dy,cx+dx,lat+dy);
+            return String.format(Locale.US,"https://tiles.maps.eox.at/wms?SERVICE=WMS&VERSION=1.1.1&REQUEST=GetMap&LAYERS=s2cloudless-2024&STYLES=&SRS=EPSG:4326&BBOX=%.6f,%.6f,%.6f,%.6f&WIDTH=2048&HEIGHT=2048&FORMAT=image/jpeg",cx-dx,lat-dy,cx+dx,lat+dy);
         }catch(RuntimeException ignored){return null;}
     }
     /** NASA GIBS historical 2016 night radiance, game coordinates only. */
@@ -417,7 +418,7 @@ public final class MainActivity extends Activity {
     }
     private WebResourceResponse satelliteRequest(WebResourceRequest req){
         String active=current;if(active==null||!active.startsWith(ORIGIN+"/flight/")||req.isForMainFrame()||!"GET".equals(req.getMethod()))return failure(403,"Forbidden");
-        boolean night="/flight/night-live".equals(req.getUrl().getPath());String target=night?nightMapUrl(req.getUrl()):satelliteUrl(req.getUrl());if(target==null)return failure(400,"Bad Request");String kind=night?"image/png":"image/jpeg";int max=night?600000:1600000;
+        boolean night="/flight/night-live".equals(req.getUrl().getPath());String target=night?nightMapUrl(req.getUrl()):satelliteUrl(req.getUrl());if(target==null)return failure(400,"Bad Request");String kind=night?"image/png":"image/jpeg";int max=night?600000:6500000;
         HttpsURLConnection c=null;
         try{
             c=(HttpsURLConnection)new URL(target).openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(9000);c.setReadTimeout(9000);c.setUseCaches(false);
