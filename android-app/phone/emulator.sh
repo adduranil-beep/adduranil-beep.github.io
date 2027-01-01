@@ -8,6 +8,10 @@ export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
 export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
 unset ANDROID_SDK_HOME
 mkdir -p "$ANDROID_AVD_HOME"
+if ! command -v tesseract >/dev/null; then
+  sudo apt-get update -qq
+  sudo apt-get install -y -qq tesseract-ocr tesseract-ocr-eng
+fi
 tools="$ANDROID_HOME/cmdline-tools/latest/bin"
 export PATH="$ANDROID_HOME/platform-tools:$PATH"
 sys="system-images;android-33;google_apis;x86_64"
@@ -79,46 +83,53 @@ tap_label() {
 sleep 3
 adb exec-out screencap -p > screen-launcher.png
 tap_label '^Terbang offline$'
-# Wait for the actual packaged WebView menu and the offline atlas count.
-wait_for_ui '26 citra satelit|31 citra satelit' >/dev/null
-adb exec-out screencap -p > screen-menu.png
-# WebView puts the placeholder in hint, which uiautomator may omit.
-# Prefer the actual input. A fixed-screen fallback uses the measured menu.
-point="$(python3 - <<'PY'
-import re, xml.etree.ElementTree as ET
-for n in ET.parse('hp-ui.xml').iter('node'):
-    if n.get('resource-id','').endswith('pilot-name') or n.get('class')=='android.widget.EditText':
-        x,y,u,v=map(int,re.findall(r'\d+',n.get('bounds')))
-        if u>x and v>y:
-            print((x+u)//2,(y+v)//2)
-            break
-else:
-    print(400,295)
-PY
-)"
-read -r x y <<< "$point"
-adb shell input tap "$x" "$y"
-sleep 1
+# WebView often returns an empty accessibility tree during WebGL rendering.
+# Read the rendered pixels on this fixed 1280x800, 200 dpi test device.
+capture() {
+  adb exec-out screencap -p > "screen-$1.png"
+  tesseract "screen-$1.png" stdout --psm 11 > "$1.txt" 2>/dev/null
+}
+for i in {1..20}; do
+  sleep 4
+  capture menu
+  if grep -Eiq '(26|31) citra satelit' menu.txt && grep -iq 'Terbang bebas' menu.txt; then break; fi
+done
+cat menu.txt
+grep -Eiq '(26|31) citra satelit' menu.txt
+grep -iq 'Terbang bebas' menu.txt
+grep -iq 'Tanpa internet' menu.txt
+# Tap the pilot field, close the software keyboard only if it is open.
+adb shell input tap 390 293
+sleep 3
 adb shell input text Test
-sleep 1
+sleep 3
 if adb shell dumpsys input_method | grep 'mInputShown=true' >/dev/null; then
   adb shell input keyevent 4
-  sleep 1
+  sleep 2
 fi
-adb exec-out screencap -p > screen-input.png
-tap_label 'Terbang bebas'
-wait_for_ui 'TAS SIM|ALTITUDE|FT' >/dev/null
-sleep 8
-adb exec-out screencap -p > screen-flight.png
-dump_ui
-# Free flight is airborne. The menu must be gone, and the game HUD present.
-python3 - <<'PY'
-import re, xml.etree.ElementTree as ET
-labels=[' '.join([n.get('text',''), n.get('content-desc','')]).strip() for n in ET.parse('hp-ui.xml').iter('node')]
-assert any('TAS SIM' in s or 'ALTITUDE' in s for s in labels), labels
-assert not any('Selamat datang, Kapten' in s or 'Grafis 3D tidak tersedia' in s for s in labels), labels
-assert any(re.fullmatch(r'[0-9][0-9., ]{3,}',s) and int(re.sub(r'\D','',s))>300 for s in labels), labels
+capture input
+cat input.txt
+grep -iq 'Terbang bebas' input.txt
+adb shell input tap 810 677
+check_flight() {
+  python3 - <<'PY'
+import re
+from pathlib import Path
+s=Path('flight.txt').read_text().lower()
+assert not re.search(r'selamat datang|terbang bebas|grafis 3d tidak tersedia|masukkan nama pilot', s)
+# Fresh free flight starts around 1400 ft / 239 kt. Require flight instruments
+# and airborne evidence, not just the absence of the welcome panel.
+assert re.search(r'kamera|jeda|fokus|radar|mengudara|skyways|altitude|manual|hdg', s)
+assert re.search(r'mengudara|\b1[., ]?[2-9]\d{2}\b|\b2[2345]\d\s*(?:kt|kts)\b', s)
 PY
+}
+for i in {1..12}; do
+  sleep 5
+  capture flight
+  if check_flight 2>/dev/null; then break; fi
+done
+cat flight.txt
+check_flight
 adb shell dumpsys webviewupdate | grep 'Current WebView package' || true
 adb shell dumpsys activity activities |grep -m1 "id.sofiaali.skyways.hp459/" > activity.txt || true
 test -s activity.txt
