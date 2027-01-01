@@ -24,6 +24,23 @@
    const edge=clamp(Math.min(u,1-u,v,1-v)*16,0,1),h=interpolated(data,info.n,u*(info.n-1),v*(info.n-1));return h*edge+global(lat,lon)*(1-edge)
   }};
  }
+ // Reuse the existing regional DEM grids during free flight. Their edge weights
+ // blend back to the coarse world model; no invented mountains or new downloads.
+ const regional=Object.entries(offline.airports||{}).map(([code,info])=>({code,info}));
+ function regionalWeight(info,lat,lon){
+  const [s,w,n,e]=info.bounds,u=(lon-w)/(e-w),v=(n-lat)/(n-s);
+  return clamp(Math.min(u,1-u,v,1-v)*9,0,1);
+ }
+ function scenery(lat,lon){
+  lon=wrap(lon);let h=global(lat,lon),best=0;
+  for(const {code,info} of regional){
+   const weight=regionalWeight(info,lat,lon);if(weight<=best)continue;
+   if(!locals.has(code))locals.set(code,decode(info.data));
+   const [s,w,n,e]=info.bounds,v=interpolated(locals.get(code),info.n,(lon-w)/(e-w)*(info.n-1),(n-lat)/(n-s)*(info.n-1));
+   h=global(lat,lon)*(1-weight)+v*weight;best=weight;
+  }return h;
+ }
+ function scenerySource(lat,lon){return regional.some(({info})=>regionalWeight(info,lat,wrap(lon))>0)?'DEM offline regional':'DEM offline kasar'}
  async function tile(z,x,y){
   const n=2**z;x=(x%n+n)%n;if(y<0||y>=n)return null;const id=key(z,x,y);
   if(cache.has(id)){const v=cache.get(id);cache.delete(id);cache.set(id,v);return v}
@@ -59,15 +76,15 @@
   if(all.some(a=>!a[1]))return null;const tiles=new Map(all),n=2**p.z;
   function sample(lat2,lon2){
    const x=p.lon+lonDelta(lon2,p.lon);
-   if(Math.abs(lat2-p.lat)>p.dy||Math.abs(x-p.lon)>p.dx)return global(lat2,lon2);
-   const q=coord(lat2,x,p.z),ix=Math.floor(q.x),iy=Math.floor(q.y),data=tiles.get(key(p.z,(ix%n+n)%n,iy));if(!data)return global(lat2,lon2);
+   if(Math.abs(lat2-p.lat)>p.dy||Math.abs(x-p.lon)>p.dx)return scenery(lat2,lon2);
+   const q=coord(lat2,x,p.z),ix=Math.floor(q.x),iy=Math.floor(q.y),data=tiles.get(key(p.z,(ix%n+n)%n,iy));if(!data)return scenery(lat2,lon2);
    // Bilinear interpolation across tile seams when neighbor tiles are available.
    const px=q.x*256-.5,py=q.y*256-.5,i=Math.floor(px),j=Math.floor(py),fx=px-i,fy=py-j;
    function value(u,v){
     let tx=Math.floor(u/256),ty=Math.floor(v/256),t=tiles.get(key(p.z,(tx%n+n)%n,ty));if(t)return t[(v-ty*256)*256+u-tx*256];
     return data[clamp(v-iy*256,0,255)*256+clamp(u-ix*256,0,255)]
    }
-   const h=(value(i,j)*(1-fx)+value(i+1,j)*fx)*(1-fy)+(value(i,j+1)*(1-fx)+value(i+1,j+1)*fx)*fy;const edge=clamp((1-Math.max(Math.abs(lat2-p.lat)/p.dy,Math.abs(x-p.lon)/p.dx))*8,0,1);return edge*h+(1-edge)*global(lat2,lon2)
+   const h=(value(i,j)*(1-fx)+value(i+1,j)*fx)*(1-fy)+(value(i,j+1)*(1-fx)+value(i+1,j+1)*fx)*fy;const edge=clamp((1-Math.max(Math.abs(lat2-p.lat)/p.dy,Math.abs(x-p.lon)/p.dx))*8,0,1);return edge*h+(1-edge)*scenery(lat2,lon2)
   }
   return {source:'DEM online',sample,lat,lon,span,contains:(a,b)=>Math.abs(a-lat)<p.dy*.55&&Math.abs(lonDelta(b,lon))<p.dx*.55}
  }
@@ -77,5 +94,5 @@
   const q=loadField(lat,lon,.52,true).then(f=>{if(f){fields.set(code,f);while(fields.size>6)fields.delete(fields.keys().next().value)}return f}).finally(()=>fieldPending.delete(code));
   fieldPending.set(code,q);return q
  }
- window.SkyElevation={global,airport,loadAirport,loadField,coord,plan,tileUrl};
+ window.SkyElevation={global,scenery,scenerySource,airport,loadAirport,loadField,coord,plan,tileUrl};
 })();
