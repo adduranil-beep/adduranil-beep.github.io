@@ -675,7 +675,7 @@ function naturalMaterial(root,lo){
  if(cover?.rgba){const [s,w,n,e]=cover.bounds,t=new T.DataTexture(cover.rgba(),SkyCover.N,SkyCover.N);t.flipY=true;t.needsUpdate=true;u.uCover.value=t;u.uCoverBounds.value.set(w,s,e,n);u.uCoverReady.value=1}
  root.userData.natural={uniforms:u,textures:cover?.rgba?[u.uCover.value]:[],near:false,wide:false};
  const mat=new T.MeshStandardMaterial({color:0xffffff,roughness:.96,metalness:0});
- mat.customProgramCacheKey=()=>'skyways-natural-v448';
+ mat.customProgramCacheKey=()=>'skyways-natural-v455';
  mat.onBeforeCompile=shader=>{
   Object.assign(shader.uniforms,u);
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 terrainMeta;\nvarying vec3 vLandPos; varying vec3 vLandNormal; varying vec2 vLandMeta;')
@@ -707,9 +707,9 @@ function naturalMaterial(root,lo){
    vec3 grain=landTile(p/13.,vec2(.5,0.));
    vec3 natural=mix(mix(turf,canopy,forest),stone,rock);
    // Patchwork cultivated land is a procedural offline visual only, restricted to gentle lowland.
-   vec2 parcel=mat2(.94,-.34,.34,.94)*p/vec2(145.,94.);vec2 f=fract(parcel);
+   vec2 parcel=mat2(.94,-.34,.34,.94)*p/vec2(145.,94.)+vec2(macro-.5,detail-.5)*.15;vec2 f=fract(parcel);
    float crop=step(.56,landHash(floor(parcel)))*(1.-smoothstep(.018,.07,slope))*(1.-smoothstep(900.,1500.,height))*(1.-airfield);
-   float furrow=.84+.20*sin(parcel.y*94.2478);float boundary=smoothstep(.012,.055,min(min(f.x,1.-f.x),min(f.y,1.-f.y)));
+   float furrow=.90+.10*sin(parcel.y*94.2478)*mix(.30,1.,detail);float boundary=smoothstep(.012,.055,min(min(f.x,1.-f.x),min(f.y,1.-f.y)));
    vec3 field=mix(vec3(.062,.085,.029),vec3(.13,.19,.061),landHash(floor(parcel)+.7))*furrow;
    vec3 irrigation=mix(vec3(.038,.061,.027),vec3(.027,.053,.054),step(.67,landHash(floor(parcel)+3.1)));natural=mix(natural,mix(irrigation,field,boundary),crop*.83);
    natural*=mix(.69,1.24,macro)*(.87+.23*detail);
@@ -1675,10 +1675,12 @@ function cloudPuffTexture(index,flat){
  const n=cloudField(617+index*37),n2=cloudField(998+index*61),lobes=[];
  // Broad undersides and smaller rounded rising turrets, with a few ragged wisps.
  for(let i=0;i<12;i++){const px=.12+i*.068,py=(flat?.55:.52)+Math.sin(i*1.83+index)*.12,rx=(flat?.18:.12)+.035*Math.cos(i*.9),ry=(flat?.20:.29)+.08*Math.sin(i*1.54);lobes.push([px,py,rx,ry])}
- for(let i=0;i<6;i++)lobes.push([.22+i*.11,.40+Math.sin(i*2.2+index)*.11,.12,.23+(flat?-.06:0)]);
- const t=tex(256,128,(c,w,h)=>{const im=c.createImageData(w,h),density=new Float32Array(w*h),fall=(x,a,b)=>clamp((x-a)/(b-a),0,1);
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const u=x/(w-1),v=y/(h-1);let d=0;for(const [px,py,rx,ry] of lobes){const k=1-Math.hypot((u-px)/rx,(v-py)/ry);d=Math.max(d,k)}const edge=fall(u,0,.09)*fall(1-u,0,.09)*fall(v,0,.09)*fall(1-v,0,.09),q=clamp((d+(n(u,v)-.49)*.65)*2.8,0,1);density[y*w+x]=q*edge}
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=y*w+x,u=x/(w-1),v=y/(h-1),alpha=density[p];const top=density[Math.max(0,y-4)*w+Math.max(0,x-4)],side=density[y*w+Math.min(w-1,x+4)],rim=Math.max(0,alpha-top),core=alpha*(.45+.55*v),base=clamp(.70+.32*(1-v)+.19*rim-.10*core+.07*(alpha-side)+.11*(n2(u,v)-.5),.54,1);im.data[4*p]=Math.round(255*base);im.data[4*p+1]=Math.round(255*base);im.data[4*p+2]=Math.round(255*Math.min(1,base+.018));im.data[4*p+3]=Math.round(alpha*255)}c.putImageData(im,0,0)
+ for(let i=0;i<9;i++)lobes.push([.15+i*.085,.37+Math.sin(i*2.2+index)*.10,.09+.025*Math.cos(i*1.3),.18+(flat?-.05:0)]);
+ // Smaller curls break up the silhouette rather than making a uniform cotton strip.
+ for(let i=0;i<7;i++)lobes.push([.23+i*.089,.30+Math.sin(i*2.7+index)*.075,.068,.105+(flat?-.025:0)]);
+ const t=tex(384,192,(c,w,h)=>{const im=c.createImageData(w,h),density=new Float32Array(w*h),fall=(x,a,b)=>clamp((x-a)/(b-a),0,1);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const u=x/(w-1),v=y/(h-1);let d=0;for(const [px,py,rx,ry] of lobes){const k=1-Math.hypot((u-px)/rx,(v-py)/ry);d=Math.max(d,k)}const edge=fall(u,0,.09)*fall(1-u,0,.09)*fall(v,0,.09)*fall(1-v,0,.09),q=clamp((d+(n(u,v)-.49)*.76)*2.65,0,1);density[y*w+x]=q*edge}
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){const p=y*w+x,u=x/(w-1),v=y/(h-1),alpha=density[p];const top=density[Math.max(0,y-4)*w+Math.max(0,x-4)],side=density[y*w+Math.min(w-1,x+4)],rim=Math.max(0,alpha-top),core=alpha*(.45+.55*v),base=clamp(.60+.40*(1-v)+.22*rim-.15*core+.11*(alpha-side)+.15*(n2(u,v)-.5),.48,1);im.data[4*p]=Math.round(255*base);im.data[4*p+1]=Math.round(255*base);im.data[4*p+2]=Math.round(255*Math.min(1,base+.018));im.data[4*p+3]=Math.round(alpha*255)}c.putImageData(im,0,0)
  });
  return t;
 }
@@ -1727,6 +1729,7 @@ function buildSky(){
  }`});
  if(typeof SkyRealismBoost!=='undefined')SkyRealismBoost.atmosphere(sm);
  sky=mesh(scene,new T.SphereGeometry(26000,32,20),sm);sky.renderOrder=-100;
+ skyArt.deck=buildCloudDeck(cloudMap);
  // Distant soft cloud sprites remain a cheap horizon representation. The
  // nearest clouds are actual bounded 3D volumes, sharing geometry and noise.
  const maps=Array.from({length:6},(_,i)=>cloudPuffTexture(i,i>=3)),rows=6,cols=6,boxGeo=new T.BoxGeometry(2,2,2);
@@ -1739,6 +1742,49 @@ function buildSky(){
   a.volume.scale.set(w*.5,h*.5,depth*.5);a.volume.visible=false;
  }
 
+}
+// A single soft distant cloud-top layer supplements the five near 3D volumes.
+// Its weather coverage and altitude follow forecast bands, never a cloud photo.
+function buildCloudDeck(noise){
+ const m=new T.ShaderMaterial({transparent:true,depthWrite:false,depthTest:true,side:T.DoubleSide,uniforms:{
+  noiseMap:{value:noise},shift:{value:new T.Vector2()},cover:{value:0},strength:{value:0},
+  cloudDark:{value:color(0x8b9aa3)},cloudLight:{value:color(0xeef1ee)},sunDir:{value:new T.Vector3()},day:{value:1},wet:{value:0}
+ },vertexShader:`varying vec2 worldXZ,deckUV;void main(){deckUV=uv;worldXZ=(modelMatrix*vec4(position,1.)).xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,fragmentShader:`
+ varying vec2 worldXZ,deckUV;uniform sampler2D noiseMap;uniform vec2 shift;uniform float cover,strength,day,wet;uniform vec3 cloudDark,cloudLight,sunDir;
+ void main(){
+  vec2 p=(worldXZ+shift)/26000.;
+  float large=texture2D(noiseMap,p*.72).r;
+  float middle=texture2D(noiseMap,p*2.4+vec2(.31,.19)).r;
+  float fine=texture2D(noiseMap,p*7.2+vec2(.73,.51)).r;
+  float n=large*.60+middle*.29+fine*.11;
+  float threshold=mix(.79,.29,clamp(cover,0.,1.));
+  float density=smoothstep(threshold-.065,threshold+.095,n);
+  float body=smoothstep(threshold,threshold+.24,n);
+  float sunward=texture2D(noiseMap,p*.72+sunDir.xz*.025).r;
+  float ridge=clamp(.53+(middle-fine)*.65+(large-middle)*.40+(large-sunward)*2.1,0.,1.);
+  float silver=smoothstep(.32,.9,ridge)*(1.-body)*day*(1.-wet*.62);
+  vec3 cloud=mix(cloudDark,cloudLight,clamp(.32+body*.38+ridge*.29,0.,1.));
+  cloud+=cloudLight*silver*.11;
+  float edge=1.-smoothstep(.59,.995,length(2.*(deckUV-.5)));
+  float alpha=density*edge*strength;
+  if(alpha<.008)discard;
+  gl_FragColor=vec4(cloud,alpha*.93);
+ }`});
+ const o=mesh(scene,new T.PlaneGeometry(86000,86000),m);o.name='Distant weather cloud tops';o.rotation.x=-Math.PI/2;o.renderOrder=-10;o.visible=false;return o;
+}
+function updateCloudDeck(st){
+ const o=st.deck;if(!o)return;
+ const bands=st.profile?.layers||[],eligible=bands.filter(b=>b.cover>10&&camera.position.y>b.top-st.datum+900).sort((a,b)=>b.top-a.top);
+ const layer=eligible[0],u=o.material.uniforms;
+ o.visible=!!layer&&!photoMode()&&st.coverage>.10;
+ if(!o.visible){u.strength.value=0;return}
+ const height=layer.top-st.datum,delta=camera.position.y-height;
+ const t=clamp((delta-900)/3500,0,1);
+ u.strength.value=t*t*(3-2*t)*clamp((layer.cover-10)/35,0,1)*.95;
+ u.cover.value=clamp(layer.cover/100,0,1);u.day.value=st.day;u.wet.value=st.storm;
+ u.cloudDark.value.copy(sky.material.uniforms.cloudDark.value);u.cloudLight.value.copy(sky.material.uniforms.cloudLight.value);u.sunDir.value.copy(sky.material.uniforms.sunDir.value);
+ u.shift.value.set(-(st.driftX+(st.travelX||0)),-(st.driftZ+(st.travelZ||0)));
+ o.position.set(camera.position.x,height,camera.position.z);
 }
 function cloudVolumeMaterial(noise,index){
  const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{
@@ -1842,7 +1888,7 @@ function updateSky(t){
  const lowest=st.profile?.layers?.[0],sheet=WX.localWind(WX.windAt(wxData,lowest?(lowest.base+lowest.top)*.5:st.datum+650),W.heading||0);
  st.driftX=(st.driftX+sheet.x*dt)%26000;st.driftZ=(st.driftZ+sheet.z*dt)%26000;
  sky.material.uniforms.cloudShift.value.set(-(st.driftX+(st.travelX||0))/22000,-(st.driftZ+(st.travelZ||0))/22000);
- sky.material.uniforms.cameraHeight.value=camera.position.y;
+ sky.material.uniforms.cameraHeight.value=camera.position.y;updateCloudDeck(st);
  st.rainFactor=WX.rainAt(st.profile,Math.max(0,state?.y||0)+st.datum);
  const span=26000,wrapNear=(x,c)=>c+((x-c+span*.5)%span+span)%span-span*.5,photo=photoMode()&&!state?.ground;
  const near=[],air=state?new T.Vector3(state.x,state.y,state.z):camera.position;
@@ -1872,9 +1918,9 @@ function updateSky(t){
  }
  st.cbRaw=cbDensity;st.airRaw=airDensity;const smooth=1-Math.exp(-dt*3.8);st.inside=mix(st.inside,photo?0:camDensity,smooth);st.airInside=mix(st.airInside,airDensity,smooth);st.cbInside=mix(st.cbInside||0,cbDensity,smooth);
  if(scene.fog){
-  const top=st.profile?Math.max(st.profile.ground,...st.profile.layers.map(l=>l.top),st.profile.cb?.top||0)-st.datum:4500;const a=clamp((camera.position.y-top)/1600,0,1);st.effectiveBase=mix(st.baseFog,Math.min(st.baseFog,.000045),a*a*(3-2*a));
+  const top=st.profile?Math.max(st.profile.ground,...st.profile.layers.map(l=>l.top),st.profile.cb?.top||0)-st.datum:4500;const a=clamp((camera.position.y-top)/1600,0,1);st.effectiveBase=mix(st.baseFog,Math.min(st.baseFog,mix(.000021,.000039,st.storm)),a*a*(3-2*a));
   scene.fog.density=mix(st.effectiveBase,Math.max(st.effectiveBase,.0024),photo?0:st.inside);
-  scene.fog.color.copy(sky.material.uniforms.horizon.value).lerp(new T.Color(0xb6cce1),a*st.day*.68).lerp(sky.material.uniforms.cloudLight.value,photo?0:st.inside*.75);
+  scene.fog.color.copy(sky.material.uniforms.horizon.value).lerp(new T.Color(0xb2cadf),a*st.day*.48).lerp(sky.material.uniforms.cloudLight.value,photo?0:st.inside*.75);
  }
 }
 
@@ -2152,12 +2198,12 @@ function updateTrail(t){if(!started||paused||t-lastTrailAt<1000)return;const p=n
 function makeCruiseSurface(){
  const blank=naturalBlank, u={uMovingNear:{value:blank},uMovingWide:{value:blank},uMovingNearBounds:{value:new T.Vector4(-180,-90,180,90)},uMovingWideBounds:{value:new T.Vector4(-180,-90,180,90)},uMovingNearReady:{value:0},uMovingWideReady:{value:0},uMovingGeo:{value:new T.Vector4(0,0,6,6)},uHorizonFade:{value:1},...cityLighting()};
  const mat=new T.MeshStandardMaterial({map:cruiseTex,color:0xffffff,roughness:1,transparent:true,depthWrite:true});
- mat.customProgramCacheKey=()=>'skyways-moving-satellite-v454';
+ mat.customProgramCacheKey=()=>'skyways-moving-satellite-v455';
  mat.onBeforeCompile=sh=>{
   Object.assign(sh.uniforms,u);
-  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec2 vAerialUv;').replace('#include <begin_vertex>','#include <begin_vertex>\nvAerialUv=uv;');
+  sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float cruiseElev;\nvarying vec2 vAerialUv;varying float vCruiseElev;varying float vCruiseUp;').replace('#include <begin_vertex>','#include <begin_vertex>\nvAerialUv=uv;vCruiseElev=cruiseElev;vCruiseUp=normal.z;');
   sh.fragmentShader=sh.fragmentShader.replace('#include <common>',`#include <common>
-  varying vec2 vAerialUv;uniform sampler2D uMovingNear,uMovingWide;
+  varying vec2 vAerialUv;varying float vCruiseElev,vCruiseUp;uniform sampler2D uMovingNear,uMovingWide;
   uniform vec4 uMovingNearBounds,uMovingWideBounds,uMovingGeo;
   uniform float uMovingNearReady,uMovingWideReady,uHorizonFade;
   vec2 aerialUv(vec2 a,vec4 b){return (a-b.xy)/max(b.zw-b.xy,vec2(.00001));}
@@ -2171,7 +2217,28 @@ function makeCruiseSurface(){
   diffuseColor.rgb=mix(diffuseColor.rgb,wPhoto,aerialEdge(aWide)*uMovingWideReady);
   diffuseColor.rgb=mix(diffuseColor.rgb,nPhoto,aerialEdge(aNear)*uMovingNearReady);
   diffuseColor.rgb*=mix(1.,.63,max(aerialEdge(aWide)*uMovingWideReady,aerialEdge(aNear)*uMovingNearReady));
-  float blueSea=step(diffuseColor.r*1.15,diffuseColor.b)*step(diffuseColor.g*.92,diffuseColor.b);
+  float originalSea=step(diffuseColor.r*1.15,diffuseColor.b)*step(diffuseColor.g*.92,diffuseColor.b);
+  float blueSea=mix(originalSea,max(1.-smoothstep(-35.,-2.,vCruiseElev),step(diffuseColor.r*1.10,diffuseColor.b)*step(diffuseColor.g*.88,diffuseColor.b)*(1.-smoothstep(3.,130.,vCruiseElev))),uHorizonFade);
+  // Artistic terrain microtexture follows geographical position and DEM slope.
+  // Actual satellite imagery remains primary; photo mode is untouched.
+  float actualPhoto=max(aerialEdge(aWide)*uMovingWideReady,aerialEdge(aNear)*uMovingNearReady);
+  float land3D=(1.-blueSea)*uHorizonFade;
+  float steep=1.-clamp(vCruiseUp,0.,1.);
+  vec2 texelGeo=aGeo*vec2(850.,850.);
+  vec2 cell=floor(texelGeo),f=fract(texelGeo);f=f*f*(3.-2.*f);
+  float broad=mix(mix(cityHash(cell),cityHash(cell+vec2(1.,0.)),f.x),mix(cityHash(cell+vec2(0.,1.)),cityHash(cell+vec2(1.,1.)),f.x),f.y);
+  float grain=cityHash(floor(texelGeo*4.));grain=mix(grain,.5,smoothstep(.30,1.4,length(fwidth(texelGeo*4.))));
+  float forest=smoothstep(.06,.20,diffuseColor.g/(max(.001,diffuseColor.r+diffuseColor.g+diffuseColor.b))-.30);
+  float exposed=smoothstep(.07,.38,steep)*smoothstep(250.,1600.,vCruiseElev);
+  float snowLine=mix(4850.,1500.,smoothstep(22.,67.,abs(aGeo.y)));
+  float snow=smoothstep(snowLine,snowLine+850.,vCruiseElev)*(1.-smoothstep(.21,.58,steep));
+  vec3 textured=diffuseColor.rgb*(.83+.32*broad+.08*grain);
+  textured=mix(textured,textured*vec3(.90,1.04,.87),forest*.34);
+  textured=mix(textured,mix(textured,vec3(.18,.17,.15),.29+.18*broad),exposed*.70);
+  textured=mix(textured,vec3(.66,.72,.77)*(.86+.14*broad),snow*.85);
+  diffuseColor.rgb=mix(diffuseColor.rgb,textured,land3D*mix(.75,.14,actualPhoto));
+  // Muted slope micro-contrast on live imagery without replacing its colors.
+  diffuseColor.rgb*=1.-land3D*steep*(.17+.09*actualPhoto);
   diffuseColor.rgb*=1.-uCityNight*.63;
   `).replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
   if(uCityNight>.001)totalEmissiveRadiance+=cityEmission(aGeo,nightDensity(aGeo),blueSea,0.,0.);
@@ -2215,7 +2282,9 @@ function initGeo(){
  airportObjects=airportRoot?[airportRoot]:[];
  cruiseTex=new T.TextureLoader().load('earth.webp');cruiseTex.encoding=T.sRGBEncoding;cruiseTex.wrapS=T.RepeatWrapping;cruiseTex.wrapT=T.ClampToEdgeWrapping;cruiseTex.anisotropy=4;indoTex=new T.TextureLoader().load('indonesia.webp');indoTex.encoding=T.sRGBEncoding;indoTex.wrapS=indoTex.wrapT=T.ClampToEdgeWrapping;indoTex.generateMipmaps=false;indoTex.minFilter=T.LinearFilter;indoTex.anisotropy=4;
  if(airportRoot?.userData.natural){const u=airportRoot.userData.natural.uniforms;u.uWorldMap.value=cruiseTex;u.uIndoMap.value=indoTex;u.uWorldReady.value=1;u.uIndoReady.value=1;}
- cruisePlane=mesh(scene,new T.PlaneGeometry(76000,76000,80,80),makeCruiseSurface());cruisePlane.rotation.x=-Math.PI/2;cruisePlane.position.y=-35;cruisePlane.renderOrder=-20;cruisePlane.visible=false;
+ const g=new T.PlaneGeometry(76000,76000,112,112);
+ g.setAttribute('cruiseElev',new T.Float32BufferAttribute(new Float32Array(g.attributes.position.count),1));
+ cruisePlane=mesh(scene,g,makeCruiseSurface());cruisePlane.rotation.x=-Math.PI/2;cruisePlane.position.y=-35;cruisePlane.renderOrder=-20;cruisePlane.visible=false;
 }
 function cruiseScenery(on){
  if(!cruisePlane)return;resetDownScene();clearCruiseImages();reliefKey=null;geoRelief=null;reliefReq++;reliefAsked=0;for(const o of airportObjects)o.visible=!on;cruisePlane.visible=on;$('geo-credit').hidden=on||!groundSatellite;
@@ -2273,12 +2342,12 @@ function updateCruiseMap(){
  const now=performance.now(),k=latSpan+':'+(geoRelief?.source||'offline');
  if(!reliefKey||reliefKey!==k||now-reliefAt>1250){
   reliefKey=k;reliefAt=now;const g=cruisePlane.geometry,pa=g.attributes.position,uv=g.attributes.uv;
-  const height=geoRelief?.sample||E?.global||(()=>0),datum=Math.max(0,height(lat,r.lon));
+  const height=geoRelief?.sample||E?.scenery||E?.global||(()=>0),datum=Math.max(0,height(lat,r.lon)),elev=g.attributes.cruiseElev;
   for(let i=0;i<pa.count;i++){const yy=lat+(uv.getY(i)-.5)*latSpan,xx=r.lon+(uv.getX(i)-.5)*lonSpan;
    // Keep geographic scale continuous between cockpit and exterior. The elevation
    // mesh is visual only and centred on local terrain, not part of flight physics.
-   const y=(Math.max(0,height(yy,xx))-datum)*76000/width*(aerial?.60:1);pa.setZ(i,y)
-  }pa.needsUpdate=true;g.computeVertexNormals();
+   const absolute=height(yy,xx);const y=(Math.max(0,absolute)-datum)*76000/width*(aerial?.60:1);pa.setZ(i,y);elev.setX(i,absolute)
+  }pa.needsUpdate=true;elev.needsUpdate=true;g.computeVertexNormals();
  }
  if(E&&(!geoRelief||!geoRelief.contains(lat,r.lon)||(aerial&&geoRelief.span>1))&&(!reliefAsked||now-reliefAsked>45000)){
   reliefAsked=now;const seq=++reliefReq;E.loadField(lat,r.lon,aerial?.52:1.2,true).then(f=>{const p=navPosition();if(f&&seq===reliefReq&&cruisePlane.visible&&p&&f.contains(p.lat,p.lon)){geoRelief=f;reliefKey=null}})
@@ -2965,7 +3034,7 @@ function render(t){if(t-fcuAt>350){fcuAt=t;updateFCU();syncThrust();SkyPanelUI.u
  const inCloud=skyArt.airInside>.18;const status=$('flight-status');status.textContent=groundArrival?({ready:'LANDING ✓ · TAXI SIAP',taxi:'TAXI '+(gateScene?.label||'G6'),docking:gateScene?.remote?'PARKIR APRON':'GARBARATA MERAPAT',parked:(gateScene?.label||'G6')+(gateScene?.remote?' · PARKIR':' · TERHUBUNG'),retract:'GARBARATA MUNDUR','tug-approach':'TRAKTOR MENDEKAT',couple:'TOWBAR TERHUBUNG',pushback:'PUSHBACK','tug-away':'TRAKTOR MENYINGKIR',released:'GATE CLEAR'}[groundArrival.phase]):incident.result&&incident.result.kind!=='recovered'?'INSIDEN SIM':incident.cb?'TURBULENSI CB · SIM':incident.fault?'GANGGUAN '+SkyIncidents.labels[incident.fault].split(' ').slice(1).join(' ').toUpperCase()+' · SIM':inCloud?'DALAM AWAN · SIM':s.ground?'DI DARAT':s.y>SIM_CEILING-125?'JELAJAH TINGGI · SIM':'MENGUDARA';status.classList.toggle('cloud',inCloud);
  $('reset').textContent=groundArrival?({ready:'TAXI KE GATE',parked:'LEPAS GARBARATA',released:'LANJUT BEBAS'}[groundArrival.phase]||(paused?'LANJUT TAXI':'JEDA TAXI')):s.done&&s.stage===2?'LANJUT BEBAS':'ULANG';
  $('message').dataset.passive=String(started&&!paused&&showMsg<=0);$('message').textContent=paused&&started?'Penerbangan dijeda.':showMsg>0?msg:(routeSession?(routeSession.phase==='cruise'?'Jelajah bumi • citra satelit / DEM':((routeSession.phase==='departure'?routeSession.from:routeSession.to)[0]+' • '+(routeSession.phase==='departure'?routeSession.from:routeSession.to)[1])):(groundArrival?(gateScene?.label||'G6')+' • '+(groundArrival.phase==='taxi'?'sisa '+(Math.max(0,groundArrival.path.length-groundArrival.distance)/1000).toFixed(2)+' km':'operasi terminal SIM'):(s.ground?('RWY '+W.le+'/'+W.he+' • '+airport[0]+(W.actual?'':' (latihan)')):('Terbang bebas • '+airport[0]))));$('power').textContent=Math.round(s.thr*100)+'%';$('throttle').value=Math.round(s.thr*100);syncThrust();
- const reliefSource=(freeSector||routeSession?.phase==='cruise')?(geoRelief?.source||'DEM offline kasar'):(terrainField?.source||'DEM tidak ada');
+ const reliefSource=(freeSector||routeSession?.phase==='cruise')?(geoRelief?.source||E?.scenerySource?.(navPosition()?.lat,navPosition()?.lon)||'DEM offline kasar'):(terrainField?.source||'DEM tidak ada');
  const data=[SkyAirlines.nameFor(operator,variant)+' • '+SkyAirlines.names[variant]+' (SIM)', 'IAS EST '+Math.round(speedIAS(s)*1.94384)+' kt • TAS '+Math.round(s.v*1.94384)+' kt • GS '+Math.round(speedGS(s)*1.94384)+' kt • M '+SkyPerformance.mach(s.v,speedAltitude(s)).toFixed(2),profileSpeedText(variant)];if((airportLife||airportRoot?.userData.mappedLife)&&!freeSector&&(!routeSession||routeSession.phase!=='cruise'))data.push('TRAFIK SIM');
  if(wxData)data.push((WX.mode==='live'?(WX.status==='offline'?'SIMULASI':WX.status==='loading'||WX.status==='cached'?'TERAKHIR':wxData.source==='METAR'?'METAR':'MODEL'):'MANUAL')+' · '+Math.round(skyArt.flightWind?.speed||0)+' kt dari '+Math.round(skyArt.flightWind?.from||0)+'° · VIS '+(wxData.vis/1000).toFixed(1)+' km');
  if(inCloud)data.push('VIS SIM '+(1.35/mix(skyArt.baseFog,Math.max(skyArt.baseFog,.0024),skyArt.airInside)/1000).toFixed(1)+' km');data.push(reliefSource);if(wxData&&skyArt.profile){const p=skyArt.profile;const ft=m=>Math.round(m*3.28084/100)*100+' ft';if(p.cb)data.push('CB SIM '+ft(p.cb.base)+'–'+ft(p.cb.top)+' • Ø ~'+(p.cb.diameter/1000).toFixed(1)+' km (EST)');if(p.rainTop!==null)data.push('BATAS HUJAN/SALJU SIM '+ft(p.rainTop)+' MSL (EST)')}
