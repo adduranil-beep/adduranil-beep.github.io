@@ -40,7 +40,7 @@ jobs:
                   // No debug hook in the repository's production game.
                   if(route==='/flight/')await ctx.route('**/flight/flight.js?*',async r=>{
                     const source=require('node:fs').readFileSync('flight/flight.js','utf8');
-                    const hook="window.__skywaysCruiseTest=(lat=-6.315,lon=107.233,alt=10500,h=1.2)=>{paused=true;freeSector=true;freeGeo={lat,lon};routeSession=null;state.x=0;state.z=0;state.y=alt;state.ground=false;state.gear=false;state.p=0;state.r=0;state.vs=0;state.h=h;state.v=221;view=1;resetCamera();updateCameraUI();cruiseScenery(true);updateCruiseMap();return cruisePlane.visible};window.__skywaysVisualStats=()=>{const a=cruisePlane.geometry.attributes.cruiseElev.array;return {heightRange:Math.max(...a)-Math.min(...a),cloudDeck:skyArt.deck.visible,cloudStrength:skyArt.deck.material.uniforms.strength.value}};";
+                    const hook="window.__skywaysCruiseTest=(lat=-6.315,lon=107.233,alt=10500,h=1.2,pitch=0)=>{paused=true;freeSector=true;freeGeo={lat,lon};routeSession=null;state.x=0;state.z=0;state.y=alt;state.ground=false;state.gear=false;state.p=0;state.r=0;state.vs=0;state.h=h;state.v=221;view=1;resetCamera();cameraViews[view].pitch=pitch;updateCameraUI();cruiseScenery(true);updateCruiseMap();return cruisePlane.visible};window.__skywaysVisualStats=()=>{const a=cruisePlane.geometry.attributes.cruiseElev.array;return {heightRange:Math.max(...a)-Math.min(...a),cloudDeck:skyArt.deck.visible,cloudStrength:skyArt.deck.material.uniforms.strength.value}};";
                     assert.ok(source.trimEnd().endsWith('})();'));
                     await r.fulfill({contentType:'application/javascript',body:source.trimEnd().slice(0,-5)+hook+'})();'});
                   });
@@ -110,6 +110,12 @@ jobs:
                     assert.ok(mountainStats.heightRange>600,'regional DEM relief');
                     assert.ok(!mountainStats.cloudDeck,'clear-weather deck hidden');
                     await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v455-mountains.png',timeout:30000});
+                    assert.ok(await p.evaluate(()=>window.__skywaysCruiseTest(-7.84,112.72,3300,.40,.11)));
+                    await p.waitForTimeout(1800);
+                    const volcanoStats=await p.evaluate(()=>window.__skywaysVisualStats());
+                    console.log('JAVA_EAST',JSON.stringify(volcanoStats));
+                    assert.ok(volcanoStats.heightRange>2000,'broader offline volcanic relief');
+                    await p.screenshot({path:process.env.RUNNER_TEMP+'/skyways-v455-java-east.png',timeout:30000});
                     await p.evaluate(()=>SkyWeather.manual('storm'));
                     await p.waitForTimeout(1200);
                     await p.evaluate(()=>SkyWeather.manual('night'));
