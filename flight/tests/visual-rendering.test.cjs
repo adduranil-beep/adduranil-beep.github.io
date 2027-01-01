@@ -44,7 +44,7 @@ test('ocean is a weather-aware wave shader and realism loads before flight engin
  const m=SkyRealism.ocean(T);assert.ok(m.uniforms.time&&m.uniforms.day&&m.uniforms.sunDir);
  assert.match(m.fragmentShader,/fresnel/);assert.match(m.fragmentShader,/reflect\(/);assert.match(s,/SkyRealism.ocean\(T\)/);
  const html=fs.readFileSync(__dirname+'/../index.html','utf8');
- assert.ok(html.indexOf('src="realism.js?v=458"')>=0&&html.indexOf('src="realism.js?v=458"')<html.indexOf('src="flight.js?v=458"'));
+ assert.ok(html.indexOf('src="realism.js?v=458"')>=0&&html.indexOf('src="realism.js?v=458"')<html.indexOf('src="flight.js?v=460"'));
 });
 
 test('HDR solar phases are independent of cloud cover and interpolate without jumps',()=>{

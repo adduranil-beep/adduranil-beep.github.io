@@ -200,6 +200,19 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
    const belly=c.createLinearGradient(w*.28,0,w*.72,0);belly.addColorStop(0,'#bec9d0');belly.addColorStop(.5,'#e2e8eb');belly.addColorStop(1,'#bec9d0');
    c.fillStyle=belly;c.fillRect(w*.30,0,w*.40,h);
    if(indo)SkyIndoLivery.body(c,w,h,carrier.id==='ga-atr'?'ga':carrier.id);
+   // Paint-space ambient occlusion under the wing box and tail joint.
+   // Bake once per livery. Keep titles and windows above this shading.
+   if(paint===0xe8ecee){
+    for(const sx of [.295,.705]){
+     c.save();c.translate(w*sx,zY(1.0));c.scale(1,3.8);
+     const oc=c.createRadialGradient(0,0,1,0,0,106);
+     oc.addColorStop(0,'rgba(24,41,53,.34)');oc.addColorStop(.46,'rgba(35,52,68,.15)');oc.addColorStop(1,'rgba(24,41,53,0)');
+     c.fillStyle=oc;c.fillRect(-106,-106,212,212);c.restore();
+    }
+    const shade=c.createLinearGradient(0,0,w,0);
+    for(const [x,a] of [[0,0],[.18,.01],[.32,.11],[.5,.30],[.68,.11],[.82,.01],[1,0]])shade.addColorStop(x,'rgba(34,54,74,'+a+')');
+    c.fillStyle=shade;c.fillRect(0,0,w,h);
+   }
    // Discrete longitudinal fuselage lap joints and circumferential skin panels.
    c.strokeStyle='rgba(86,108,122,.20)';c.lineWidth=1;
    for(let z=-11.5;z<13;z+=1.85){c.beginPath();c.moveTo(0,zY(z));c.lineTo(w,zY(z));c.stroke()}
@@ -237,7 +250,9 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
      if(Math.abs(z+11)<.5||Math.abs(z-1)<.59||Math.abs(z-10.8)<.6)continue;
      const y=zY(z)-winH*.5;rounded(wx-17,y,34,winH,Math.min(9,winH*.38));c.fillStyle='#a0aeba';c.fill();
      rounded(wx-13,y+2,26,Math.max(6,winH-4),Math.min(7,winH*.32));const glass=c.createLinearGradient(wx-13,y,wx+13,y);glass.addColorStop(0,'#132937');glass.addColorStop(.45,'#35556b');glass.addColorStop(1,'#14283a');c.fillStyle=glass;c.fill();
-     c.fillStyle='rgba(199,227,240,.31)';c.fillRect(wx-9,y+7,16,2);
+     c.fillStyle='rgba(199,227,240,.44)';c.fillRect(wx-9,y+7,16,2);
+     if((j+F.windows)%9===2){c.fillStyle='#84949f';c.fillRect(wx-9,y+4,18,Math.max(1,winH*.31))}
+     c.fillStyle='#f9ffff80';c.fillRect(wx-9,y+winH-2,18,1.3);
     }
     // A380 double-deck row extends almost the entire cabin; the 747 has the
     // shorter forward upper cabin carried on a sculpted hump.
@@ -279,6 +294,17 @@ function buildAircraft(parent,scale=1,paint=0xe8ecee,variant='A320',carrier=null
    const grad=c.createLinearGradient(0,0,w,0);grad.addColorStop(0,'#e8eef1');grad.addColorStop(.13,'#b6c3cb');grad.addColorStop(.20,'#d4dce1');grad.addColorStop(.74,'#c2cbd1');grad.addColorStop(.78,'#a0adb6');grad.addColorStop(.81,'#dce2e5');grad.addColorStop(1,'#a7b4bb');c.fillStyle=grad;c.fillRect(0,0,w,h);
    c.strokeStyle='#84939a';c.lineWidth=1.1;for(const x of [.14,.23,.51,.78,.94]){c.beginPath();c.moveTo(x*w,0);c.lineTo(x*w,h);c.stroke()}
    for(let j=1;j<9;j++){const y=j*h/9;c.strokeStyle='#8b9ba766';c.beginPath();c.moveTo(w*.17,y);c.lineTo(w*.80,y);c.stroke()}
+   // Slat breaks, spoiler hinges, wing walk and flush inspection caps.
+   c.save();
+   for(let j=0;j<7;j++){
+    const y=18+j*65;
+    c.fillStyle=j%2?'#65788420':'#d7e5ed33';c.fillRect(279,y,102,62);
+    c.strokeStyle='#475b69aa';c.lineWidth=1.7;c.strokeRect(279,y,102,62);
+    c.fillStyle='#3249588a';c.fillRect(374,y+7,4,50);c.fillRect(32,y,43,1.6);
+    c.beginPath();c.arc(212,y+25,6,0,2*Math.PI);c.stroke();
+   }
+   c.strokeStyle='#3c5163bd';c.lineWidth=2.2;c.setLineDash([11,5]);c.strokeRect(123,44,132,415);
+   c.restore();
    c.strokeStyle='#60757e';c.lineWidth=2;for(const y of [h*.31,h*.62])c.strokeRect(w*.36,y,w*.15,h*.08);
    c.fillStyle='#9eaeb8';for(let i=0;i<48;i++){c.fillRect(w*.2,h*i/48,1.2,1.2);c.fillRect(w*.77,h*i/48,1.2,1.2);c.fillRect(w*.51,h*i/48,1.1,1.1)}
    for(let i=0;i<260;i++){const x=w*(.22+((i*47)%173)/173*.48),y=h*((i*83)%227)/227;c.fillStyle=i%3?'rgba(88,105,118,.032)':'rgba(255,255,255,.10)';c.fillRect(x,y,2,4+i%6)}
@@ -930,6 +956,8 @@ function makeAirport(root=scene,layout=null){
  });
  asphalt.wrapS=asphalt.wrapT=T.RepeatWrapping;
  const pavement=new T.MeshStandardMaterial({map:asphalt,color:0x9c9e96,roughness:.96,metalness:0});
+ // Reuse the aggregate and slab relief maps for raking sunlight.
+ pavement.bumpMap=asphalt;pavement.bumpScale=.009;
  const taxiMat=new T.MeshStandardMaterial({map:asphalt,color:0xb9bdb8,roughness:.95});
  const concrete=tex(512,512,(c,w,h)=>{
   c.fillStyle='#a3a6a0';c.fillRect(0,0,w,h);
@@ -940,6 +968,8 @@ function makeAirport(root=scene,layout=null){
  });
  concrete.wrapS=concrete.wrapT=T.RepeatWrapping;
  const apronMat=new T.MeshStandardMaterial({map:concrete,color:0x858a85,roughness:.93});
+ apronMat.bumpMap=concrete;apronMat.bumpScale=.012;
+ taxiMat.bumpMap=asphalt;taxiMat.bumpScale=.007;
  const paintTex=tex(128,128,(c,w,h)=>{c.fillStyle='#f6f5e9';c.fillRect(0,0,w,h);for(let i=0;i<800;i++){c.fillStyle=i%3?'#9a9c9355':'#d0cec870';c.fillRect(rnd()*w,rnd()*h,1+rnd()*2,1+rnd()*3)}});
  const stripTex=gt.clone();stripTex.repeat.set(1,1);stripTex.needsUpdate=true;
  const hard=material(0x858985,.91),shoulder=new T.MeshStandardMaterial({map:asphalt,color:0x858c84,roughness:.98}),greenStrip=new T.MeshStandardMaterial({map:stripTex,color:0x879575,roughness:1}),paintWhite=new T.MeshStandardMaterial({map:paintTex,color:0xece9dc,roughness:.97}),yellow=new T.MeshStandardMaterial({map:paintTex,color:0xeec74b,roughness:.95}),safetyRed=material(0xc35b46,.96);
@@ -2514,7 +2544,9 @@ function positionCamera(s,front,right){
  const base=view===1?Math.PI:Math.atan2(36,-8), baseHeight=view===1?13:7, baseHorizontal=view===1?45:Math.hypot(36,8);
  // In the chase/wing views the camera orbits the aircraft's vertical axis.
  const azimuth=s.h+base+q.yaw, elevation=clamp(Math.atan2(baseHeight,baseHorizontal)+q.pitch,-rad(65),rad(83));
- const distance=Math.hypot(baseHeight,baseHorizontal)*scale/q.zoom;
+ // Frame both wingtips in portrait instead of cropping the aircraft.
+ const fit=innerWidth<innerHeight?Math.max(1,Math.min(1.95,.80*innerHeight/innerWidth)):1;
+ const distance=Math.hypot(baseHeight,baseHorizontal)*scale*fit/q.zoom;
  const x=s.x+Math.sin(azimuth)*Math.cos(elevation)*distance,z=s.z-Math.cos(azimuth)*Math.cos(elevation)*distance;
  camera.up.set(0,1,0);camera.position.set(x,Math.max(s.y+Math.sin(elevation)*distance,terrainY(x,z)+1.2),z);
  const at=groundArrival&&['docking','parked','retract'].includes(groundArrival.phase)&&view===1?jet.position.clone().addScaledVector(front,18):jet.position;
@@ -2552,7 +2584,7 @@ function applyWeather(d,loc,status){
  hemi.color.copy(SkyRealism.timeColor(T,daylight,0x3a5a7a,0xffaa88,0xf8fcff));hemi.groundColor.copy(SkyRealism.timeColor(T,daylight,0x1a2a1a,0x3a2a20,0x5c6c4c));hemi.intensity=light.hemi;
  renderer.toneMappingExposure=light.exposure;if(water){water.material.uniforms.day.value=daylight;water.material.uniforms.proDetail.value=graphicsMode==="pro"?1:0;water.material.uniforms.sunDir.value.copy(direction)}setSkyWeather(d,daylight,dusk,overcast,storm);
  weatherWet=rain?clamp(.52+d.precip*.4,.55,1):d.kind==='snow'?.34:0;
- const surf=makeAirport.weatherSurfaces||{};for(const m of [surf.runway,surf.secondaryRunway,surf.apron,surf.taxiway,surf.shoulder]){if(!m)continue;if(!m.userData.weatherBase)m.userData.weatherBase={color:m.color.clone(),roughness:m.roughness,metalness:m.metalness};const base=m.userData.weatherBase;m.color.copy(base.color).multiplyScalar(1-weatherWet*.29);m.roughness=mix(base.roughness,.30,weatherWet);m.metalness=mix(base.metalness,.12,weatherWet);m.envMapIntensity=mix(.10,.56,weatherWet);if(reflectionSky&&!m.envMap){m.envMap=reflectionSky;m.needsUpdate=true}}
+ const surf=makeAirport.weatherSurfaces||{};for(const m of [surf.runway,surf.secondaryRunway,surf.apron,surf.taxiway,surf.shoulder]){if(!m)continue;if(!m.userData.weatherBase)m.userData.weatherBase={color:m.color.clone(),roughness:m.roughness,metalness:m.metalness};const base=m.userData.weatherBase;m.color.copy(base.color).multiplyScalar(1-weatherWet*.29);m.roughness=mix(base.roughness,.23,weatherWet);m.metalness=mix(base.metalness,.12,weatherWet);m.envMapIntensity=mix(.10,.56,weatherWet);if(reflectionSky&&!m.envMap){m.envMap=reflectionSky;m.needsUpdate=true}}
  for(const m of (surf.lights||[])){if(!m.userData.weatherLight)m.userData.weatherLight=m.color.clone();m.color.copy(m.userData.weatherLight).multiplyScalar(1+night*1.8+overcast*.16);if(m.toneMapped!==(daylight>.65)){m.toneMapped=daylight>.65;m.needsUpdate=true}}
  for(const m of (surf.glows||[]))m.opacity=clamp(night*.83+(d.vis<4500?.25:0),0,.95);
  if(airportRoot?.userData.natural)airportRoot.userData.natural.uniforms.uWet.value=weatherWet;
@@ -2560,8 +2592,29 @@ function applyWeather(d,loc,status){
  if(jet){const parts=aircraftMaterials.get(jet.userData.materialKey)||[];SkyProUltra.environment(T,parts,sky.material,daylight,overcast,graphicsMode,()=>document.createElement('canvas'));if(typeof SkyRealismBoost!=='undefined')SkyRealismBoost.aircraftWeather(parts,light,daylight,overcast,weatherWet);else for(const m of parts)if(m.envMap){m.envMapIntensity=(.16+daylight*.44)*light.reflection*(1-overcast*.30);if(m.isMeshPhysicalMaterial&&m.clearcoat>0)m.clearcoat=light.clearcoat}}
 
 }
+function drawNadirPhoto(ctx,w,h){
+ const q=cameraViews[3],pos=navPosition();
+ if(!pos||Math.abs(q.pitch)>.0001)return false;
+ const layer=freeSector||routeSession?.phase==='cruise'?cruiseAerial:airportRoot?.userData.natural;
+ if(!layer)return false;
+ const footprint=2*photoCameraHeight()*Math.tan(rad(photoFov()/2));
+ const plan=SkyProUltra.photoPlan([layer.detail,layer.near,layer.wide],pos.lat,pos.lon,w,h,q.yaw,footprint,q.zoom);
+ if(!plan)return false;
+ ctx.save();
+ ctx.translate(w/2,h/2);ctx.rotate(-q.yaw);
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+ ctx.drawImage(plan.image,plan.x,plan.y,plan.width,plan.height);
+ ctx.restore();
+ return true;
+}
 function weatherFX(t){
  const f=$('weatherfx'),w=innerWidth,h=innerHeight,scale=Math.min(devicePixelRatio||1,1.4);if(f.width!==Math.round(w*scale)||f.height!==Math.round(h*scale)){f.width=Math.round(w*scale);f.height=Math.round(h*scale)}const ctx=f.getContext('2d');ctx.setTransform(scale,0,0,scale,0,0);ctx.clearRect(0,0,w,h);
+ if(photoMode()&&!state.ground){
+  const photo=drawNadirPhoto(ctx,w,h);
+  f.dataset.nadir=photo?'atlas':'terrain';
+  return;
+ }
+ if(f.dataset.nadir)delete f.dataset.nadir;
  if(!photoMode()&&skyArt.inside>.012){
   const q=skyArt.inside,sec=t*.001,base=weatherSun>.35?'214,226,235':'104,120,143';
   // Soft wisps pass over the scene before the cockpit panel is drawn, so HUD
@@ -2948,6 +3001,22 @@ function engineDisplay(x,y,w,h,s,label='ENG / SYS'){
 }
 function cockpitShell(L,brightness){
  const {w,h,panelY:Y,portrait,py,p,wide}=L,roof=wide?.47:1,outer=wide?.46:1,hood=wide?.30:1,topH=h*(p.engines===4?.112:.09)*roof,frame=brightness>.5?p.frame:p.color[1],edge=p.color[3];
+ // Laminated windscreen tint and soft reflected instrument bands,
+ // drawn into the cached cockpit frame rather than the 3D world.
+ g.save();
+ const tint=g.createLinearGradient(0,0,0,Y);
+ tint.addColorStop(0,'rgba(13,54,69,.20)');tint.addColorStop(.32,'rgba(34,78,86,.037)');
+ tint.addColorStop(.75,'rgba(15,35,52,.008)');tint.addColorStop(1,'rgba(8,27,42,.16)');
+ g.fillStyle=tint;g.fillRect(0,0,w,Y);
+ for(const side of [-1,1]){
+  g.save();if(side>0){g.translate(w,0);g.scale(-1,1)}
+  g.beginPath();g.moveTo(.04*w,.1*Y);g.lineTo(.38*w,.06*Y);g.lineTo(.29*w,.16*Y);g.lineTo(.05*w,.23*Y);g.closePath();
+  g.fillStyle='rgba(210,240,250,.052)';g.fill();
+  g.translate(.12*w,.87*Y);g.rotate(-.08);g.globalAlpha=.05+.075*(1-brightness);
+  g.fillStyle='#93c9c7';for(let i=0;i<13;i++)g.fillRect(i*w*.014,0,w*.009,1+i%3);
+  g.restore();
+ }
+ g.restore();
  // Angled canopy, padded roof liners and individually shaded mullions.
  const top=shade(0,0,0,topH,[[0,p.color[3]],[.48,p.roof],[.8,p.color[2]],[1,p.color[3]]]);
  path([[0,0],[w,0],[w,topH],[w*.91,h*.047*roof],[w*.68,h*.033*roof],[w*.50,h*.025*roof],[w*.32,h*.033*roof],[w*.09,h*.047*roof],[0,topH]],top,edge,1.5);
@@ -2963,6 +3032,14 @@ function cockpitShell(L,brightness){
  if(!portrait&&!wide){for(const sd of [-1,1]){const xa=w*(sd<0?.025:.975),xb=w*(sd<0?.105:.895);line(xa,h*.066,xb,Y-4,p.color[3],sd<0?2.4:2.8)}}
  if(!wide)path([[w*.041,h*.061],[w*.053,h*.064],[w*.197,Y-7],[w*.169,Y-3]],'rgba(207,231,236,.055)');
  if(!wide)path([[w*.963,h*.061],[w*.949,h*.064],[w*.798,Y-7],[w*.831,Y-3]],'rgba(207,231,236,.05)');
+ // Parked wiper blades sit low outside the pilot's central line of sight.
+ for(const side of [-1,1]){
+  g.save();if(side===1){g.translate(w,0);g.scale(-1,1)}
+  const base=w*.136,tip=w*.305;
+  line(base,Y,tip,Y-11,'#172630',3);line(base,Y-1,tip,Y-12,'#637982',.85);
+  line(w*.212,Y-8,w*.401,Y-16,'#111f28',2.4);screw(tip,Y-11,1.55);
+  g.restore();
+ }
  // Broad rounded anti-glare hood; multiple depth planes and highlight edging.
  g.beginPath();g.moveTo(0,Y+3);g.bezierCurveTo(w*.13,Y-19*hood,w*.30,Y-25*hood,w*.50,Y-24*hood);g.bezierCurveTo(w*.74,Y-25*hood,w*.88,Y-18*hood,w,Y+3);g.lineTo(w,Y+33);g.lineTo(0,Y+33);g.closePath();g.fillStyle=shade(0,Y-24*hood,0,Y+33,[[0,'#71808a'],[.12,'#516570'],[.38,'#273944'],[.57,'#101d25'],[.69,'#172832'],[1,'#51636c']]);g.fill();g.strokeStyle='#14232c';g.lineWidth=1.5;g.stroke();
  // Leather-like stipple follows the glareshield surface. Cached, no frame RNG or cost.
