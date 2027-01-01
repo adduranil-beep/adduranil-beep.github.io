@@ -20,6 +20,20 @@ jobs:
           python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/skyways-server.log 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
+          # Exercise the ZIP reader + persistent Blob cache with one public tile.
+          # No private pack or live network required. Only this fixture changes the index.
+          python3 - <<'PY'
+          from pathlib import Path
+          import os,zipfile,json,hashlib
+          tmp=Path(os.environ['RUNNER_TEMP'])
+          files={'jakarta':Path('flight/ultra/jakarta.webp').read_bytes(),'dem':b'{"fixture":true}'}
+          with zipfile.ZipFile(tmp/'fixture.zip','w',compression=zipfile.ZIP_STORED) as z:
+              z.writestr('overlay/flight/ultra/jakarta.webp',files['jakarta'])
+              z.writestr('Sumber-elevasi-Pro.json',files['dem'])
+          spec=[[key,len(data),hashlib.sha256(data).hexdigest()] for key,data in files.items()]
+          js=Path('flight/ultra.js').read_text()
+          (tmp/'fixture.js').write_text(js[:js.index('const packSpec=')]+'const packSpec='+json.dumps(spec)+';'+js[js.index('const storeKey='):])
+          PY
           node <<'JS'
           const {chromium}=require('playwright'),assert=require('node:assert/strict'),path=require('node:path');
           const origin='http://127.0.0.1:8765';
@@ -27,6 +41,27 @@ jobs:
             const failures=[];
             const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--disable-dev-shm-usage','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
             try{
+              const pack=await browser.newPage();
+              await pack.route('**/fixture',r=>r.fulfill({contentType:'text/html',body:'<input type="file"><output></output>'}));
+              const loadPack=async()=>{
+                await pack.goto(origin+'/fixture');
+                await pack.addScriptTag({path:'flight/ultra-manifest.js'});
+                await pack.addScriptTag({path:process.env.RUNNER_TEMP+'/fixture.js'});
+                await pack.evaluate(async()=>{
+                  window.SkyElevation={installPro:grids=>{if(!grids.fixture)throw Error('bad DEM')}};
+                  await SkyUltra.bind(document.querySelector('input'),document.querySelector('output'),()=>{});
+                });
+              };
+              await loadPack();
+              await pack.locator('input').setInputFiles(process.env.RUNNER_TEMP+'/fixture.zip');
+              await pack.waitForFunction(()=>document.querySelector('output').textContent.includes('tersimpan'));
+              await loadPack();
+              assert.ok(await pack.evaluate(async()=>{
+                const r=SkyUltra.regions().find(r=>r.id==='jakarta');
+                return SkyUltra.hasLocal(r.id)&&(await SkyUltra.imageAt({},r))?.image.naturalWidth===2048;
+              }));
+              console.log('PASS ZIP verification, IndexedDB reload and offline WebP decoding');
+              await pack.close();
               for(const [route,button,stateCheck] of [
                 ['/', '#hmPlay', ()=>typeof P!=='undefined'&&!!P&&level===1&&state!=='title'],
                 ['/legenda/','#bNew', ()=>typeof G!=='undefined'&&!!G&&G.L===0&&state==='map'],

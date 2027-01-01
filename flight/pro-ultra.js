@@ -60,7 +60,7 @@ const SkyProUltra=(()=>{
   mat.uniforms.proDetail={value:1};
   let s=mat.fragmentShader;
   s=patch(s,'uniform sampler2D cloudMap;uniform vec2 cloudShift;', 'uniform float proDetail;uniform sampler2D cloudMap;uniform vec2 cloudShift;');
-  s=patch(s,'  // Small moon-like night disc',`
+  s=patch(s,'  float moon=dot(',`
   if(proDetail>.5){
    // Altitude-dependent optical depth, Rayleigh phase and warm aerosol path.
    float viewAir=1./(max(0.,d.y)+.13);
@@ -88,7 +88,7 @@ const SkyProUltra=(()=>{
    cirrus=smoothstep(.62,.85,cirrus)*smoothstep(.12,.38,up)*(1.-above);
    col=mix(col,cloudLight,cirrus*cloudCover*(1.-storm)*.16);
   }
-  // Small moon-like night disc`);
+  float moon=dot(`);
   mat.fragmentShader=s;return mat;
  }
  function deck(mat){

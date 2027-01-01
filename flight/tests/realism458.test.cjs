@@ -33,3 +33,10 @@ test('dynamic pixel density respects the GPU cap and recovers gradually',()=>{
  assert.equal(P.adjustRatio(1.5,3,33),1.625);assert.equal(P.adjustRatio(2,3,41),2);
  assert.equal(P.adjustRatio(2,1.45,33),1.45);
 });
+test('sky shader still composes after Android strips standalone comments',()=>{
+ const T=require('../../legenda/three.min.js'),SkyRealism=require('../realism.js'),SkyRealismBoost=require('../realism-boost.js'),SkyProUltra=require('../pro-ultra.js');
+ const src=fs.readFileSync(__dirname+'/../flight.js','utf8').replace(/^[ \t]*\/\/[^\n]*/gm,'');
+ const c={T,SkyRealism,SkyRealismBoost,SkyProUltra,color:n=>new T.Color(n),cloudMap:new T.Texture()};
+ vm.runInNewContext(src.slice(src.indexOf('const sm=new T.ShaderMaterial({side:T.BackSide'),src.indexOf(' sky=mesh(scene,new T.SphereGeometry(26000'))+';this.shader=sm.fragmentShader',c);
+ assert.match(c.shader,/float veilHigh=/);assert.equal(c.shader.split('float moon=').length,2);
+});
