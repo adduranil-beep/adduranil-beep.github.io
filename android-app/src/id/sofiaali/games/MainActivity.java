@@ -326,14 +326,14 @@ public final class MainActivity extends Activity {
         add(menu,card("Cek pembaruan",0xff255378,new View.OnClickListener(){
             public void onClick(final View v){
                 v.setEnabled(false);status.setText("Memeriksa versi…");
-                new Thread(()->{
+                new Thread(new Runnable(){ @Override public void run(){
                     final String result=phoneVersionStatus();
-                    runOnUiThread(()->{
+                    runOnUiThread(new Runnable(){ @Override public void run(){
                         if(!isFinishing()&&!isDestroyed()&&v.isAttachedToWindow()){
                             status.setText(result);v.setEnabled(true);
                         }
-                    });
-                },"SkywaysVersion").start();
+                    }});
+                }},"SkywaysVersion").start();
             }
         }),16);
         add(menu,status,5);
