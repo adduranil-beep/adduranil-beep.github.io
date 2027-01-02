@@ -19,14 +19,43 @@ for(const hz of [60,90,120]){
  frames.due(0,'hidden');
  let draws=0;
  for(let i=0;i<hz;i++)if(frames.due(i*1000/hz,'flight'))draws++;
- assert.equal(draws,60);
+ assert.equal(draws,30);
  frames.due(1000,'flight');
- assert.equal(frames.stats().fps,60);
+ assert.equal(frames.stats().fps,30);
  assert.equal(frames.due(1001,'hidden'),false);
  assert.equal(frames.due(1002,'paused'),true);
  assert.equal(frames.due(1020,'paused'),false);
  assert.equal(frames.due(1021,'flight'),true);
 }
+// Check the policy with timestamps, including stalls that v4.62 discarded.
+const pro=P.preset('pro'),load=(ms,n,photo=false)=>{
+ for(let i=0;i<n;i++)frames.pressure(ms,photo);
+ return frames.stats().level;
+};
+const startRatio=frames.ratio('pro',3,844,390,4096);
+assert.ok(startRatio*startRatio*844*390<=940001);
+assert.equal(load(33,2),1);
+assert.equal(load(480,1),1);
+assert.equal(load(33,1),1);
+assert.equal(load(480,3),3);
+assert.equal(load(60,9),4);
+assert.equal(frames.volumeCount(pro,0),0);
+assert.ok(frames.ratio('pro',3,844,390,4096)<startRatio);
+assert.equal(load(33,240),4);
+assert.equal(load(33,190,true),4);
+frames.due(1030,'paused');
+assert.equal(load(33,300),4);
+frames.due(1100,'flight');
+assert.equal(load(33,185),3);
+assert.equal(load(33,560),0);
+assert.equal(frames.samples(pro,0),64);
+assert.equal(frames.samples(pro,1),32);
+assert.equal(frames.volumeCount(pro,0),8);
+assert.equal(frames.volumeCount(pro,1),3);
+assert.equal(load(50,6),1);
+assert.ok(flight.includes('phoneFrames.tune(renderer')&&!flight.includes('ms>350'));
+assert.ok(flight.includes('Math.min(2048,SkyProUltra.preset'));
+console.log('30 Hz pacing, resolution, slow frames, recovery and storm limits OK');
 // Compare a complete PRO grid against the synchronous Three.js reference.
 const T=require(require('node:path').resolve(folder,'../legenda/three.min.js'));
 const seg=P.preset('pro').cruiseSegments,mesh=new T.PlaneGeometry(76000,76000,seg,seg);
@@ -93,6 +122,23 @@ console.log('Real-time distance, wind and climb checks',Object.keys(perf.rows).l
  assert.ok(!src('flight.js').includes('SkyUltra.bind'));
  assert.equal(await N.imageAt(55,65,.1),null);
  assert.equal(await E.loadField(-6.1,106.6,1,true),null);
+ // The first local detail request at CGK overlaps the airport's near tile.
+ const near=await N.imageAt(-6.13,106.65,.12),detail=await N.imageAt(-6.13,106.65,.06);
+ assert.ok(near&&detail);
+ let created=0,disposed=0;
+ const create=im=>{created++;return {image:im.image,dispose(){disposed++}}};
+ const a=frames.borrow(near,create),b=frames.borrow(detail,create);
+ if(entries.length===31)assert.equal(near.region,detail.region);
+ if(near.region===detail.region){
+  assert.equal(a,b);assert.equal(created,1);
+  frames.release(a);assert.equal(disposed,0);
+ }else frames.release(a);
+ const c=frames.borrow(detail,create);
+ frames.release(b);assert.equal(c,b);
+ frames.release(c);assert.equal(disposed,created);
+ assert.equal(frames.stats().tiles,0);
+ assert.equal(flight.split('phoneFrames.borrow(im,satelliteTexture)').length,3);
+ console.log('CGK near/detail texture allocations',created,near.region,detail.region);
  if(entries.length===31){
   const pro=entries.filter(e=>e.width===4096);assert.equal(pro.length,5);
   for(const e of pro){

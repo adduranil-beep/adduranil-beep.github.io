@@ -4,7 +4,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  try{
   const proRain=process.env.SKYWAYS_PROFILE==='pro-rain';
   const root='http://127.0.0.1:8777/',errors=[],blocked=[];
-  const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:844,height:390}});
+  const p=await browser.newPage({isMobile:true,hasTouch:true,deviceScaleFactor:1,viewport:{width:844,height:390}});
   await p.route('**/*',r=>{
    const url=r.request().url();
    if(url.startsWith(root)&&!/(?:-live|airport-layout)$/.test(new URL(url).pathname))return r.continue();
@@ -25,6 +25,13 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   assert.equal(await p.evaluate(()=>SkyWeather.mode),'scattered');
   assert.equal(await p.evaluate(()=>SkyRadar.status().mode),'sim');
   if(!proRain)await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-menu.png',timeout:165000});
+  const budget=await p.evaluate(()=>{
+   const canvas=document.querySelector('#scene');
+   return {pixels:canvas.width*canvas.height,ratio:SkyPhoneFrames.ratio('pro',3,844,390,4096)};
+  });
+  assert.ok(budget.pixels>0&&budget.pixels<=940001);
+  assert.ok(budget.ratio>1&&budget.ratio<2);
+  console.log('Initial phone drawing budget',budget);
   await p.locator('#pilot-name').fill('Test');
   await p.locator('[data-mission="free"]').evaluate(el=>el.click());
   await p.waitForFunction(()=>document.querySelector('#overlay').hidden&&Number(document.querySelector('#metric-alt').textContent.replace(/\D/g,''))>300,undefined,{timeout:45000});

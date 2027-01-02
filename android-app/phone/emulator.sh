@@ -90,7 +90,7 @@ adb shell svc wifi disable
 adb shell svc data disable
 adb shell settings get global airplane_mode_on | grep -Fx 1
 adb install -t trial.apk
-adb shell am start -W -n id.sofiaali.skyways.hp461/id.sofiaali.games.MainActivity
+adb shell am start -W -n id.sofiaali.skyways.hp463/id.sofiaali.games.MainActivity
 # Use accessibility labels and prove a flight opens, not just an Activity.
 dump_ui() {
   adb shell uiautomator dump /sdcard/hp-ui.xml >/dev/null
@@ -143,12 +143,12 @@ for i in {1..42}; do
     ready=1
     break
   fi
-  if ! adb shell pidof id.sofiaali.skyways.hp461 >/dev/null; then break; fi
+  if ! adb shell pidof id.sofiaali.skyways.hp463 >/dev/null; then break; fi
 done
 adb logcat -d -s chromium AndroidRuntime ActivityManager lmkd | tail -70
 test "${ready:-0}" = 1
 adb shell dumpsys webviewupdate | grep 'Current WebView package' || true
-adb shell dumpsys activity activities |grep -m1 "id.sofiaali.skyways.hp461/" > activity.txt || true
+adb shell dumpsys activity activities |grep -m1 "id.sofiaali.skyways.hp463/" > activity.txt || true
 test -s activity.txt
 adb logcat -d -s chromium:E AndroidRuntime:E |tail -25
 echo "PASS: Android offline WebView entered free flight; screen-flight.png records the rendered view."

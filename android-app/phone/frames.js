@@ -4,18 +4,80 @@ window.SkyPhoneFrames=(()=>{
  let job=null,buffer=null,atlasSkips=0,terrainSwaps=0;
  function due(t,mode){
   if(mode!==previousMode||t<lastSample){
-   next=t;previousMode=mode;count=0;lastSample=t;fps=null;layout=null;
+   resetWindow();next=t;previousMode=mode;count=0;lastSample=t;fps=null;layout=null;
   }
   if(mode==='hidden'||t+.6<next)return false;
-  const step=1000/(mode==='flight'?60:mode==='paused'?12:6);
+  const step=1000/(mode==='flight'?30:mode==='paused'?12:6);
   next+=step;
   // Missed refreshes must not cause a burst of queued draws.
   if(next<=t+.6)next=t+step;
   if(mode==='flight'){
-   if(t-lastSample>=1000){fps=Math.round(count*1000/(t-lastSample));count=0;lastSample=t}
+   if(t-lastSample>=1000){fps=Math.round(count*10000/(t-lastSample))/10;count=0;lastSample=t}
    count++;
   }
   return true;
+ }
+ // The controller only sees intervals between rendered flight frames.
+ // Ignore menus, pauses, atlas views and the first draw on resume.
+ const limits=[
+  {pixels:1650000,volumes:8,steps:64},
+  {pixels:940000,volumes:4,steps:32},
+  {pixels:660000,volumes:2,steps:22},
+  {pixels:440000,volumes:1,steps:14},
+  {pixels:300000,volumes:0,steps:12}
+ ];
+ let level=1,slow=0,severe=0,steady=0,ignore=true,hold=0,lastWidth=0,lastHeight=0;
+ function resetWindow(){slow=severe=steady=0;ignore=true}
+ function levelFor(mode){return Math.max(level,mode==='auto'?3:mode==='ultra'?2:0)}
+ function ratio(mode,dpr,w,h,maxTexture){
+  const cap=limits[levelFor(mode)].pixels;
+  return Math.min(maxTexture/Math.max(1,w,h),Math.max(1,dpr||1),Math.max(.65,Math.sqrt(cap/Math.max(1,w*h))));
+ }
+ function volumeCount(p,storm){return Math.min(p.cloudVolumes,limits[level].volumes,storm>.5?3:8)}
+ function samples(p,storm){return Math.min(p.cloudSteps,limits[level].steps,storm>.5?32:64)}
+ function pressure(ms,photo){
+  if(previousMode!=='flight'||photo||!Number.isFinite(ms)||ms<=0){resetWindow();return false}
+  if(ignore){ignore=false;return false}
+  // A single compilation or OS stall should not resize the drawing buffer.
+  severe=ms>=85?severe+1:0;
+  slow=ms>41?slow+1:Math.max(0,slow-1);
+  if(hold>0)hold--;
+  steady=ms<38&&hold===0?steady+1:0;
+  let nextLevel=level;
+  if(severe>=3||slow>=6)nextLevel=Math.min(4,level+(severe>=3?2:1));
+  else if(steady>=180)nextLevel=Math.max(0,level-1);
+  if(nextLevel===level)return false;
+  hold=nextLevel>level?240:0;
+  level=nextLevel;resetWindow();return true;
+ }
+ function tune(renderer,mode,ms,photo){
+  const changed=pressure(ms,photo);
+  if(!changed&&lastWidth===innerWidth&&lastHeight===innerHeight)return;
+  lastWidth=innerWidth;lastHeight=innerHeight;
+  const target=ratio(mode,devicePixelRatio,innerWidth,innerHeight,renderer.capabilities.maxTextureSize);
+  if(Math.abs(target-renderer.getPixelRatio())>.01)renderer.setPixelRatio(target);
+ }
+ // Near, detail and cruise can reference the same offline region. Keep one
+ // GPU texture until the last binding is gone. No inactive regions are held.
+ const tiles=new Map(),owners=new WeakMap();
+ let reused=0;
+ function borrow(im,create){
+  if(!im.region)return create(im);
+  let entry=tiles.get(im.region);
+  if(!entry){
+   entry={region:im.region,texture:create(im),refs:0};
+   tiles.set(im.region,entry);owners.set(entry.texture,entry);
+  }else reused++;
+  entry.refs++;
+  return entry.texture;
+ }
+ function release(texture){
+  const entry=owners.get(texture);
+  if(entry){
+   if(--entry.refs>0)return;
+   tiles.delete(entry.region);owners.delete(texture);
+  }
+  texture.dispose();
  }
  // Cache layout only. Instrument needles, warning lights and controls stay live.
  function deck(w,h,aircraft,wide,expanded,tools,calculate){
@@ -89,6 +151,6 @@ window.SkyPhoneFrames=(()=>{
   const snapshot=job.center;
   return work()?snapshot:null;
  }
- function stats(){return {fps,atlasSkips,terrainSwaps}}
- return {due,observe,deck,invalidate,stage,cancel,stats,busy:()=>job!==null,covered(){atlasSkips++}};
+ function stats(){return {fps,level,reused,tiles:tiles.size,atlasSkips,terrainSwaps}}
+ return {borrow,release,due,tune,pressure,ratio,samples,volumeCount,observe,deck,invalidate,stage,cancel,stats,busy:()=>job!==null,covered(){atlasSkips++}};
 })();

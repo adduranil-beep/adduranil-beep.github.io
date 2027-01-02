@@ -16,7 +16,7 @@ def prepare(folder):
     a = s.index('<label class="incident-choice">ASET DROPBOX')
     b = s.index('</label>', a) + len('</label>')
     s = s[:a] + '''<div class="incident-choice" style="text-align:left">
-    <strong style="color:#83f6d4;font-size:12px">HP LOKAL · v4.62 · WAKTU 1×</strong>
+    <strong style="color:#83f6d4;font-size:12px">HP LOKAL · v4.63 · WAKTU 1×</strong>
     <small id="phone-assets" role="status" style="display:block;line-height:1.4;color:#d9eafa">Membaca peta lokal…</small>
     <small id="phone-services" style="display:block;line-height:1.4;color:#d9eafa"></small></div>''' + s[b:]
     html.write_text(s)
@@ -118,9 +118,30 @@ def prepare(folder):
     # Keep one second of airborne travel per elapsed second even at low frame
     # rates. Ignore hidden frames and cap long stalls at one second of work.
     edit(engine,'const dt=clamp((t-last)/1000,0,.12);last=t;acc+=dt;', 'const dt=SkyLocal.frameSeconds(t-last,!started||paused||document.hidden);last=t;acc+=dt;')
-    # Prioritise the nearest cloud interiors during heavy rain. Sprites fill the distance.
-    edit(engine,'near.slice(0,SkyProUltra.preset(graphicsMode).cloudVolumes)','near.slice(0,st.storm>.5?3:SkyProUltra.preset(graphicsMode).cloudVolumes)')
-    edit(engine,'u.sampleSteps.value=SkyProUltra.preset(graphicsMode).cloudSteps;', 'u.sampleSteps.value=Math.min(st.storm>.5?32:64,SkyProUltra.preset(graphicsMode).cloudSteps);')
+    # Store one reference per populated uniform, even when two slots
+    # sample the same local image. Keep the separate land-cover texture.
+    edit(engine,'const texture=satelliteTexture(im);','const texture=phoneFrames.borrow(im,satelliteTexture);')
+    edit(engine,'old.dispose();d.textures=d.textures.filter(t=>t!==old)',
+         'phoneFrames.release(old);const index=d.textures.indexOf(old);if(index>=0)d.textures.splice(index,1)')
+    edit(engine,'root.userData.natural?.textures||[])t.dispose();','root.userData.natural?.textures||[])phoneFrames.release(t);')
+    edit(engine,'const tex=satelliteTexture(im);','const tex=phoneFrames.borrow(im,satelliteTexture);')
+    edit(engine,'if(old&&old!==naturalBlank)old.dispose();u[','if(old&&old!==naturalBlank)phoneFrames.release(old);u[')
+    edit(engine,'if(tex&&tex!==naturalBlank)tex.dispose();','if(tex&&tex!==naturalBlank)phoneFrames.release(tex);')
+    # The WebGL layer has its own pixel budget. DOM instruments, atlas, aircraft,
+    # simulation and elevation mesh stay independent of the adaptive renderer.
+    edit(html,'PRO ULTRA · kualitas sinematik','PRO ULTRA · adaptif 30 FPS')
+    edit(engine,'Math.min(SkyProUltra.preset(graphicsMode).shadowSize,','Math.min(2048,SkyProUltra.preset(graphicsMode).shadowSize,')
+    src=engine.read_text()
+    a=src.index('let frameCost=0,frameCount=0;')
+    b=src.index('function loop(t)',a)
+    src=src[:a]+src[b:]
+    assert src.count('SkyProUltra.pixelRatio(')==2
+    engine.write_text(src.replace('SkyProUltra.pixelRatio(', 'phoneFrames.ratio('))
+    edit(engine,'tuneResolution(t-lastFrame);','phoneFrames.tune(renderer,graphicsMode,t-lastFrame,photoMode());')
+    edit(engine,'u.proDetail.value=graphicsMode==="pro"?1:0;\n }\n st.cbRaw=', 'u.proDetail.value=graphicsMode==="pro"&&u.sampleSteps.value>=32?1:0;\n }\n st.cbRaw=')
+    # Keep the nearest interiors and let existing sprites fill distant clouds.
+    edit(engine,'near.slice(0,SkyProUltra.preset(graphicsMode).cloudVolumes)','near.slice(0,phoneFrames.volumeCount(SkyProUltra.preset(graphicsMode),st.storm))')
+    edit(engine,'u.sampleSteps.value=SkyProUltra.preset(graphicsMode).cloudSteps;', 'u.sampleSteps.value=phoneFrames.samples(SkyProUltra.preset(graphicsMode),st.storm);')
 
 if __name__=='__main__':
     prepare(Path(sys.argv[1]))

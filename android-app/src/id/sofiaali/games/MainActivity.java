@@ -278,7 +278,7 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,-2);
         p.setMargins(0,dp(margin),0,0); v.addView(child,p);
     }
-    private boolean phoneEdition(){return "id.sofiaali.skyways.hp461".equals(getPackageName());}
+    private boolean phoneEdition(){return "id.sofiaali.skyways.hp463".equals(getPackageName());}
     // One fixed version string. No flight/identity information, redirects or downloads.
     private String phoneVersionStatus(){
         HttpsURLConnection cn=null;
@@ -298,8 +298,8 @@ public final class MainActivity extends Activity {
                 if(n<buf.length&&v.matches("[0-9]{1,3}\\.[0-9]{1,3}")){
                     String[] parts=v.split("\\.");
                     int major=Integer.parseInt(parts[0]),minor=Integer.parseInt(parts[1]);
-                    if(major>4||(major==4&&minor>62))return "Pembaruan v"+v+" tersedia. Periksa folder Skyways di Dropbox.";
-                    return "Versi HP 4.62 sudah terbaru.";
+                    if(major>4||(major==4&&minor>63))return "Pembaruan v"+v+" tersedia. Periksa folder Skyways di Dropbox.";
+                    return "Versi HP 4.63 sudah terbaru.";
                 }
             }
         }catch(IOException|RuntimeException ignored){
@@ -316,7 +316,7 @@ public final class MainActivity extends Activity {
         menu.setPadding(dp(22),dp(18),dp(22),dp(18));
         scroll.addView(menu,new ScrollView.LayoutParams(-1,-2));
         add(menu,label("✈   SKYWAYS",32,0xfff0f8ff,Typeface.BOLD),0);
-        add(menu,label("HP LOKAL   /   4.62   •   1×",13,0xff83f6d4,Typeface.BOLD),4);
+        add(menu,label("HP LOKAL   /   4.63   •   1×",13,0xff83f6d4,Typeface.BOLD),4);
         add(menu,label("Pesawat, bandara, peta, medan dan suara sudah ada di HP.",15,0xffcee4ee,Typeface.NORMAL),15);
         add(menu,card("Terbang offline",0xff087869,new View.OnClickListener(){
             public void onClick(View v){launch(ORIGIN+"/flight/");}

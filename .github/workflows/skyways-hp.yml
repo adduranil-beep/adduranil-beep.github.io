@@ -2,7 +2,7 @@ name: Skyways HP offline
 on:
   workflow_dispatch:
   push:
-    branches: [nil/hdr-realism-hp462]
+    branches: [nil/hdr-realism-hp463]
 permissions:
   contents: read
 jobs:
