@@ -2,7 +2,7 @@ name: Skyways HP offline
 on:
   workflow_dispatch:
   push:
-    branches: [nil/hdr-realism-hp460, nil/hdr-realism-hp460-rain]
+    branches: [nil/hdr-realism-hp461]
 permissions:
   contents: read
 jobs:
@@ -48,7 +48,7 @@ jobs:
       fail-fast: false
       matrix:
         profile: [standard, pro-rain]
-    timeout-minutes: 8
+    timeout-minutes: 10
     env:
       SKYWAYS_PROFILE: ${{ matrix.profile }}
     steps:

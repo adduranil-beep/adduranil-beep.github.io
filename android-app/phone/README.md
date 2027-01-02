@@ -1,12 +1,12 @@
-# Skyways HP 4.60
+# Skyways HP 4.61
 
-Edisi uji Android memakai ID terpisah `id.sofiaali.skyways.hp460`. Pilih **Terbang offline** untuk cuaca simulasi dan radar SIM. Pilih **Terbang dengan data live** untuk mengizinkan permintaan cuaca dan kontak ADS-B. Data satelit, peta malam, lokasi bandara, model, kontrol dan suara bawaan dibaca langsung dari APK di kedua mode. Wilayah tanpa cakupan 4K memakai citra 2K atau peta dunia bawaan. Citra EOX 2024 bersifat historis. Aplikasi ini untuk hiburan.
+Edisi uji Android memakai ID terpisah `id.sofiaali.skyways.hp461`. Pilih **Terbang offline** untuk cuaca simulasi dan radar SIM. Tekan **Cek pembaruan** di beranda untuk mengambil nomor versi dari berkas publik android-app/phone/version.txt di main. Pemeriksaan dilakukan hanya atas permintaan. Data satelit, peta malam, lokasi bandara, model, kontrol dan suara bawaan dibaca langsung dari APK tanpa jaringan. Wilayah tanpa cakupan 4K memakai citra 2K atau peta dunia bawaan. Citra EOX 2024 bersifat historis. Aplikasi ini untuk hiburan.
 
 ## Pembuatan APK
 
 1. Dari checkout bersih dengan JDK 17 dan Android SDK 35, jalankan `bash android-app/phone/build.sh "$PWD/out"`. Basis khusus Skyways berisi 26 citra. Hasilnya belum ditandatangani.
 2. Di mesin privat, jalankan `python3 android-app/phone/assemble.py out/base.apk Skyways-v4.58-Realism.zip phone.apk`. Arsip dibaca lokal dan harus cocok dengan hash paket asli. Tahap ini hanya menggunakan gambar, data elevasi serta keterangan lisensi. Tidak ada token atau akun Dropbox di dalam aplikasi.
-3. Periksa dengan `zipalign -c 4 phone.apk`, tandatangani dengan `apksigner sign --ks KEYSTORE --out Skyways-v4.60-HP-Realism.apk phone.apk`, lalu jalankan `apksigner verify --verbose Skyways-v4.60-HP-Realism.apk`. Gunakan kunci uji sendiri dan simpan di luar repositori.
+3. Periksa dengan `zipalign -c 4 phone.apk`, tandatangani dengan `apksigner sign --ks KEYSTORE --out Skyways-v4.61-HP-Lokal.apk phone.apk`, lalu jalankan `apksigner verify --verbose Skyways-v4.61-HP-Lokal.apk`. Gunakan kunci uji sendiri dan simpan di luar repositori.
 4. Ekstrak hanya subfolder assets/web ke folder sementara lalu jalankan `node android-app/phone/check.cjs TMP/assets/web/flight 31`. Angka pengujian untuk basis sebelum penambahan 4K adalah 26.
 
-Uji penggunaan di HP dengan mode pesawat. Buka Terbang offline, periksa jumlah citra, isi nama pilot, pilih Terbang bebas, ubah kamera dan buka radar SIM. Hentikan aplikasi, buka kembali tanpa jaringan dan ulangi. Aktifkan jaringan jika ingin memakai opsi data live.
+Uji penggunaan di HP dengan mode pesawat. Buka Terbang offline, periksa jumlah citra, isi nama pilot, pilih Terbang bebas, ubah kamera dan buka radar SIM. Hentikan aplikasi, buka kembali tanpa jaringan dan ulangi. Uji tampilan status HP LOKAL dan perubahan sudut kamera. Laju geografis 1× berlaku juga dalam CITRA. Tombol Langsung dekati tujuan tetap tersedia. Simulasi kecepatan memakai profil permainan, angin, hambatan dan ketinggian. Transisi ke pendekatan akhir merupakan penyederhanaan permainan.

@@ -278,10 +278,35 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1,-2);
         p.setMargins(0,dp(margin),0,0); v.addView(child,p);
     }
-    private boolean phoneEdition(){return "id.sofiaali.skyways.hp460".equals(getPackageName());}
-    private volatile boolean phoneLive;
+    private boolean phoneEdition(){return "id.sofiaali.skyways.hp461".equals(getPackageName());}
+    // One fixed version string. No flight/identity information, redirects or downloads.
+    private String phoneVersionStatus(){
+        HttpsURLConnection cn=null;
+        try{
+            cn=(HttpsURLConnection)new URL("https://raw.githubusercontent.com/adduranil-beep/adduranil-beep.github.io/main/android-app/phone/version.txt").openConnection();
+            cn.setInstanceFollowRedirects(false);
+            cn.setUseCaches(false);
+            cn.setConnectTimeout(5000);
+            cn.setReadTimeout(5000);
+            if(cn.getResponseCode()==200){
+                byte[] buf=new byte[24];
+                int n=0;
+                try(InputStream input=cn.getInputStream()){
+                    for(int b;n<buf.length&&(b=input.read())!=-1;)buf[n++]=(byte)b;
+                }
+                String v=new String(buf,0,n,"US-ASCII").trim();
+                if(n<buf.length&&v.matches("[0-9]{1,3}\\.[0-9]{1,3}")){
+                    String[] parts=v.split("\\.");
+                    int major=Integer.parseInt(parts[0]),minor=Integer.parseInt(parts[1]);
+                    if(major>4||(major==4&&minor>61))return "Pembaruan v"+v+" tersedia. Periksa folder Skyways di Dropbox.";
+                    return "Versi HP 4.61 sudah terbaru.";
+                }
+            }
+        }catch(IOException|RuntimeException ignored){
+        }finally{if(cn!=null)cn.disconnect();}
+        return "Versi belum bisa diperiksa. Penerbangan lokal tetap tersedia.";
+    }
     private void phoneHome(){
-        phoneLive=false;
         ScrollView scroll=new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setBackground(paint(0xff071a2e,0xff124154,0));
@@ -291,16 +316,27 @@ public final class MainActivity extends Activity {
         menu.setPadding(dp(22),dp(18),dp(22),dp(18));
         scroll.addView(menu,new ScrollView.LayoutParams(-1,-2));
         add(menu,label("✈   SKYWAYS",32,0xfff0f8ff,Typeface.BOLD),0);
-        add(menu,label("EDISI HP   /   4.60 UJI",13,0xff83f6d4,Typeface.BOLD),4);
+        add(menu,label("HP LOKAL   /   4.61   •   1×",13,0xff83f6d4,Typeface.BOLD),4);
         add(menu,label("Pesawat, bandara, peta, medan dan suara sudah ada di HP.",15,0xffcee4ee,Typeface.NORMAL),15);
         add(menu,card("Terbang offline",0xff087869,new View.OnClickListener(){
-            public void onClick(View v){phoneLive=false;launch(ORIGIN+"/flight/");}
+            public void onClick(View v){launch(ORIGIN+"/flight/");}
         }),22);
         add(menu,label("Cuaca dan radar simulasi. Bisa dimainkan tanpa sinyal.",13,0xffc7e0e9,Typeface.NORMAL),5);
-        add(menu,card("Terbang dengan data live",0xff255378,new View.OnClickListener(){
-            public void onClick(View v){phoneLive=true;launch(ORIGIN+"/flight/?data=live");}
+        final TextView status=label("Internet hanya digunakan saat memeriksa versi.",13,0xffc7e0e9,Typeface.NORMAL);
+        add(menu,card("Cek pembaruan",0xff255378,new View.OnClickListener(){
+            public void onClick(final View v){
+                v.setEnabled(false);status.setText("Memeriksa versi…");
+                new Thread(()->{
+                    final String result=phoneVersionStatus();
+                    runOnUiThread(()->{
+                        if(!isFinishing()&&!isDestroyed()&&v.isAttachedToWindow()){
+                            status.setText(result);v.setEnabled(true);
+                        }
+                    });
+                },"SkywaysVersion").start();
+            }
         }),16);
-        add(menu,label("Hanya cuaca dan radar yang memakai internet. Visual tetap dibaca dari HP.",13,0xffc7e0e9,Typeface.NORMAL),5);
+        add(menu,status,5);
         setContentView(scroll);
     }
     private void home() {
@@ -641,7 +677,7 @@ public final class MainActivity extends Activity {
             if("/flight/airport-layout".equals(path)||"/flight/night-live".equals(path)||
                 "/flight/satellite-live".equals(path)||"/flight/elevation-live".equals(path))
                 return failure(404,"Packaged scenery");
-            if(!phoneLive&&("/flight/weather-live".equals(path)||"/flight/metar-live".equals(path)||"/flight/traffic-live".equals(path)))
+            if("/flight/weather-live".equals(path)||"/flight/metar-live".equals(path)||"/flight/traffic-live".equals(path))
                 return failure(403,"Simulation mode");
         }
         if(local(uri)&&"/flight/cb-haptic".equals(uri.getPath()))return cbHapticRequest(request);
@@ -655,6 +691,7 @@ public final class MainActivity extends Activity {
         if(path==null)return failure(404,"Not Found");
         String kind=mime(path);
         Map<String,String> hdr = new HashMap<>(); hdr.put("Cache-Control","no-store");hdr.put("X-Content-Type-Options","nosniff");
+        if(phoneEdition())hdr.put("Content-Security-Policy","default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; object-src 'none'; frame-src 'none'; base-uri 'none'");
         try{
             if(path.endsWith(".mp3")){
                 // The bundled, user-provided audio asset supports seekable media requests.

@@ -9,6 +9,34 @@ for(const js of fs.readdirSync(folder).filter(k=>k.endsWith('.js')))new vm.Scrip
 for(const name of ['ultra-manifest','ultra','navigation','elevation-offline','ultra-elevations','elevation','pro-ultra'])
  vm.runInNewContext(src(name+'.js'),env);
 const {SkyUltra:U,SkyNav:N,SkyElevation:E,SkyProUltra:P}=env.window;
+// Execute the actual packaged tables, wind model and route integrator.
+for(const name of ['performance','routes'])vm.runInNewContext(src(name+'.js'),env);
+const local=vm.runInNewContext('SkyLocal',env),perf=env.window.SkyPerformance,routes=env.window.SkyRoutes;
+const flight=src('flight.js');
+assert.ok(flight.includes('R.advance(r,s.gs,dt)')&&!flight.includes('r.speedup'));
+assert.ok(!flight.includes('waktu dipercepat'));
+for(const name of ['weather','radar','elevation','navigation','airport-layout','flight']){
+ assert.ok(!/\bfetch\s*\(/.test(src(name+'.js')),name+' cannot fetch remote data');
+}
+const jet=perf.get('A320'),atr=perf.get('ATR72-600');
+assert.ok(local.eta(atr,850)>local.eta(jet,850));
+assert.equal(local.track(120,0,0,{x:0,z:-10}).gs,130);
+assert.equal(local.track(120,0,0,{x:0,z:10}).gs,110);
+assert.equal(local.track(100,0,0,{x:60,z:0}).gs,80);
+const throttle=local.response({spool:0},1,1/60,false);
+assert.ok(throttle>0&&throttle<.05);
+assert.ok(Math.abs(local.turnRate(.3,200))<Math.abs(local.turnRate(.3,100)));
+for(const id of Object.keys(perf.rows)){
+ const p=perf.get(id),v=perf.normalTAS(p,p.cruiseAlt);
+ const leg=routes.route(['CGK',0,0,0,-6.12,106.65],['DPS',0,0,0,-8.74,115.17]);
+ assert.equal(leg.speedup,1);
+ for(let i=0;i<3600;i++)routes.advance(leg,v,1/60);
+ assert.ok(Math.abs(leg.km*leg.progress*1000-v*60)<.01,id);
+ const low=local.profile(p,500,700,p.cruiseAlt,0);
+ assert.ok(low.vs>0&&low.goal<v,id);
+ assert.ok(local.profile(p,p.cruiseAlt,60,p.cruiseAlt,0).vs<0,id);
+}
+console.log('Real-time distance, wind and climb checks',Object.keys(perf.rows).length,'types');
 (async()=>{
  const entries=U.regions();
  assert.equal(entries.length,Number(process.argv[3]));

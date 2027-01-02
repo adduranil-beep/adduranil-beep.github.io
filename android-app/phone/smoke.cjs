@@ -12,25 +12,31 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   });
   p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
   p.on('console',m=>{if(/THREE.WebGLProgram.*error|shader error|VALIDATE_STATUS/i.test(m.text()))errors.push(m.text().slice(0,450))});
-  await p.goto(root+'flight/',{timeout:90000});
+  await p.goto(root+'flight/?data=live',{timeout:90000});
   await p.waitForFunction(()=>document.querySelector('#airline-select').options.length>1||!document.querySelector('#err').hidden,undefined,{timeout:90000});
   assert.ok(await p.locator('#err').isHidden(),await p.locator('#err').textContent());
   assert.match(await p.locator('#phone-services').textContent(),/Tanpa internet/);
   assert.equal(await p.evaluate(()=>SkyRadar.status().mode),'sim');
   assert.equal(await p.evaluate(()=>SkyWeather.mode),'scattered');
-  if(!proRain)await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-menu.png',timeout:120000});
+  assert.match(await p.locator('#brand').textContent(),/HP LOKAL/);
+  assert.ok(await p.locator('#radar-live').isHidden());
+  assert.ok(await p.locator('#weather-live').isHidden());
+  await p.evaluate(()=>{SkyWeather.live();document.getElementById('radar-live').click()});
+  assert.equal(await p.evaluate(()=>SkyWeather.mode),'scattered');
+  assert.equal(await p.evaluate(()=>SkyRadar.status().mode),'sim');
+  if(!proRain)await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-menu.png',timeout:165000});
   await p.locator('#pilot-name').fill('Test');
   await p.locator('[data-mission="free"]').evaluate(el=>el.click());
   await p.waitForFunction(()=>document.querySelector('#overlay').hidden&&Number(document.querySelector('#metric-alt').textContent.replace(/\D/g,''))>300,undefined,{timeout:45000});
   await p.locator('#view').evaluate(el=>el.click());
   if(!proRain){
    await p.waitForTimeout(1500);
-   await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-flight.png',timeout:120000});
+   await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-flight.png',timeout:165000});
   }
   const view=()=>p.locator('#view').evaluate(el=>el.click());
   await view();await view();
   await p.waitForFunction(()=>document.querySelector('#weatherfx').dataset.nadir==='atlas',undefined,{timeout:45000});
-  if(!proRain)await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-photo.png',timeout:120000});
+  if(!proRain)await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-photo.png',timeout:165000});
   await p.locator('#camera-photo').evaluate(el=>el.click());
   await p.waitForFunction(()=>!document.querySelector('#weatherfx').dataset.nadir);
   // The PRO run must exercise the default preset, including after leaving CITRA.
@@ -72,11 +78,11 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   }
   assert.notEqual(before.stamp,after.stamp);
   assert.ok(await p.locator('#cockpit').isVisible());
-  await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-cockpit-'+quality+'.png',timeout:120000});
+  await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-cockpit-'+quality+'.png',timeout:165000});
   if(!proRain){
    await view();await p.evaluate(()=>SkyWeather.manual('evening'));
    await painted('1','evening');
-   await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-sunset.png',timeout:120000});
+   await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-sunset.png',timeout:165000});
   }
   assert.deepEqual(errors,[]);assert.deepEqual(blocked,[]);
   console.log('PASS local flight, simulated weather and radar, no external requests');
