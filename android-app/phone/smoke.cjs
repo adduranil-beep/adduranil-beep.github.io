@@ -3,6 +3,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try{
   const proRain=process.env.SKYWAYS_PROFILE==='pro-rain';
+  if(!proRain)await checkNav(browser);
   const root='http://127.0.0.1:8777/',errors=[],blocked=[];
   const p=await browser.newPage({isMobile:true,hasTouch:true,deviceScaleFactor:1,viewport:{width:844,height:390}});
   await p.route('**/*',r=>{
@@ -98,3 +99,61 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   console.log('PASS local flight, simulated weather and radar, no external requests');
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exit(1)});
+
+// Exercise the packaged NAV on its own, with synthetic ADS-B responses.
+// All traffic and asset URLs are intercepted. No provider calls from CI.
+async function checkNav(b){
+ const fs=require('fs');
+ for(const online of [true,false]){
+ const p=await b.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true});
+ const errors=[],req=[];
+ p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
+ const base='flight/';
+ let source=fs.readFileSync(base+'index.html','utf8');
+ let html=source.slice(0,source.indexOf('<body'))+'<body>'+source.match(/<aside id="nav-panel"[\s\S]+?<\/aside>/)[0]+'<button id="nav-launch"></button><script>window.skyHybrid='+online+'; document.body.classList.toggle("nav-online",window.skyHybrid);</script><script src="navigation.js"></script><script src="radar.js"></script></body></html>';
+ await p.route('**/*',r=>{
+  const path=new URL(r.request().url()).pathname.split('/').pop();
+  if(path==='traffic-live'){
+   req.push(r.request().url());
+   const ac=Array.from({length:19},(_,i)=>({hex:(0xab1234+i).toString(16),flight:'GIA'+(105+i),lat:-4.078+(i===0?.81:1.51*Math.cos(i*1.6)*Math.sin(i)),lon:107.868+(i===0?.62:1.47*Math.cos(i*3.7)),seen_pos:1,track:i===3?undefined:65*i%360,gs:425,t:'A320',alt_baro:27000}));
+   return r.fulfill({json:{now:Date.now(),ac}});
+  }
+  if(!path)return r.fulfill({contentType:'text/html',body:html});
+  if(['navigation.js','radar.js','indonesia.webp','earth.webp'].includes(path))return r.fulfill({path:base+path});
+  return r.abort();
+ });
+ await p.goto('https://appassets.androidplatform.net/flight/');
+ await p.evaluate(()=>{
+  const state={started:true,heading:30,lat:-4.078,lon:107.868,clouds:[],cloudWeather:'MODEL 08:15 UTC'};
+  window.draw=()=>SkyNav.draw(state);
+  SkyNav.init({state:()=>state});draw();document.getElementById('nav-full').click();
+ });
+ await p.waitForFunction(()=>document.getElementById("nav-panel").classList.contains("expanded"));await p.evaluate(()=>draw());
+ const text=id=>p.locator('#'+id).textContent();
+ if(online){
+  await p.waitForFunction(()=>SkyRadar.status().stamp);
+  await p.evaluate(()=>draw());await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-nav-wide.png'});
+  console.log(await text('nav-traffic-info'),await text('nav-traffic'),await text('nav-scale'));
+  assert.match(await text('nav-traffic'),/ADS-B · [1-9]/);
+  const rect=await p.locator('#nav-canvas').boundingBox();
+  await p.touchscreen.tap(rect.x+rect.width/2+.62*rect.height/3.6,rect.y+rect.height/2-.81*rect.height/3.6);
+  await p.waitForFunction(()=>document.getElementById("nav-traffic-info").textContent.includes("GIA105"));
+  console.log(await text('nav-traffic-info'));
+  assert.match(await text('nav-traffic-info'),/GIA105 .*A320.*27000 ft.*425 kt/);
+  await p.locator('#nav-minus').tap(); await p.locator('#nav-minus').tap();
+  await p.evaluate(()=>draw());await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-nav-667.png'});
+  assert.equal(await text('nav-scale'),'667 km');
+  await p.locator('#nav-traffic').tap();await p.evaluate(()=>draw());assert.match(await text('nav-traffic'),/OFF/);
+  await p.locator('#nav-traffic').tap();await p.locator('#nav-full').tap();await p.evaluate(()=>draw());
+  assert.equal(await text('nav-scale'),'6.7 km');
+  await p.locator('#nav-full').tap();
+  await p.setViewportSize({width:390,height:844});await p.evaluate(()=>draw());await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-nav-portrait.png'});
+  assert.equal(await text('nav-scale'),'667 km');
+  assert.equal(req.length,1);
+ }else{
+  assert.equal(req.length,0);assert.ok(await p.locator('#nav-traffic').isHidden());
+ }
+ assert.deepEqual(errors,[]);console.log(online?'Hybrid NAV OK':'Offline NAV OK');
+ await p.close();
+ }
+}

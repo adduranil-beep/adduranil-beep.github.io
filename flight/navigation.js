@@ -115,6 +115,98 @@
   }
   g.restore();
  }
+ // NAV uses reported coordinates only. All traffic shares radar's provider quota.
+ let trafficOn=false,markers=[],selected=null,miniRange=null,wideRange=3.6;
+ function trafficControls(canvas){
+  if(!window.skyHybrid)return;
+  trafficOn=true;
+  const button=$('nav-traffic');
+  button.addEventListener('click',()=>{
+   trafficOn=!trafficOn;selected=null;
+   button.setAttribute('aria-pressed',String(trafficOn));requestDraw();
+  });
+  let tap=null;
+  canvas.addEventListener('pointerdown',e=>{
+   tap=expanded&&trafficOn&&e.isPrimary?{id:e.pointerId,x:e.clientX,y:e.clientY}:null;
+  });
+  canvas.addEventListener('pointercancel',()=>{tap=null});
+  canvas.addEventListener('pointerup',e=>{
+   const start=tap;tap=null;
+   if(!expanded||!trafficOn||!start||start.id!==e.pointerId||Math.hypot(e.clientX-start.x,e.clientY-start.y)>8)return;
+   const rect=canvas.getBoundingClientRect();
+   let best=20,hit=null;
+   for(const m of markers){
+    const d=Math.hypot(e.clientX-rect.left-m.x,e.clientY-rect.top-m.y);
+    if(d<best){hit=m.a.call;best=d}
+   }
+   selected=hit===selected?null:hit;requestDraw();
+  });
+ }
+ function trafficZoom(){
+  // Keep the small airport map at its own zoom when returning from NAV.
+  if(!window.skyHybrid)return;
+  selected=null;markers=[];
+  if(expanded){miniRange=mapRange;mapRange=wideRange}
+  else if(miniRange!==null){wideRange=mapRange;mapRange=miniRange;miniRange=null}
+  zoomAt=Date.now();
+ }
+ function drawTraffic(g,s,X,Y,w,h){
+  if(!expanded||!window.skyHybrid)return;
+  const button=$('nav-traffic'),info=$('nav-traffic-info');
+  markers=[];info.hidden=!trafficOn;
+  if(!trafficOn){button.textContent='ADS-B OFF';return}
+  const data=window.SkyRadar.mapSnapshot(s);
+  const cx=w/2,cy=h/2;
+  for(const a of data.rows){
+   const x=X(a.lon),y=Y(a.lat);
+   if(x<0||x>w||y<0||y>h)continue;
+   markers.push({x,y,a});
+  }
+  const active=markers.find(m=>m.a.call===selected);
+  if(!active)selected=null;
+  button.textContent='ADS-B · '+markers.length;
+  const detail=a=>a.call+' · '+a.type+' · '+(a.alt==null?'—':a.alt===0?'Darat':Math.round(a.alt)+' ft')+
+    ' · '+(a.speed==null?'—':Math.round(a.speed)+' kt')+' · '+Math.max(0,Math.floor((data.now-a.at)/1000))+' dtk';
+  const hint=markers.length?'Ketuk pesawat':data.rows.length?'Perkecil peta':'Tanpa kontak';
+  info.textContent=active?detail(active.a):'adsb.lol · '+(data.age==null?data.message:
+   data.age+' dtk · 100 NM · '+hint);
+  info.dataset.state=data.age==null?'unavailable':'snapshot';
+  if(!markers.length)return;
+  g.save();g.lineJoin='round';g.lineWidth=2.6;g.strokeStyle='#082134';
+  const amber='#ffcc56',ink='#102231';
+  // Keep icons geographically exact, including when they cluster. Ownship draws last.
+  function drawContact({x,y,a},focus){
+   g.save();g.translate(x,y);g.fillStyle=focus?'#8effec':amber;
+   if(focus){g.strokeStyle='#87ffe1';g.lineWidth=1.5;g.beginPath();g.arc(0,0,13,0,2*Math.PI);g.stroke();g.strokeStyle=ink;g.lineWidth=2.6}
+   g.beginPath();
+   if(a.track==null)g.arc(0,0,4.5,0,2*Math.PI);
+   else{
+    g.rotate(rad(a.track));g.moveTo(0,-9);g.lineTo(1.7,-2);g.lineTo(8,1);g.lineTo(8,3);
+    g.lineTo(1.6,2);g.lineTo(1.3,5);g.lineTo(3,7);g.lineTo(-3,7);g.lineTo(-1.3,5);
+    g.lineTo(-1.6,2);g.lineTo(-8,3);g.lineTo(-8,1);g.lineTo(-1.7,-2);g.closePath();
+   }
+   g.stroke();g.fill();g.restore();
+  }
+  for(const m of markers)if(m!==active)drawContact(m,false);
+  if(active)drawContact(active,true);
+  g.font='bold 11px monospace';g.textAlign='left';g.textBaseline='middle';
+  const boxes=[[cx-17,cy-17,cx+17,cy+17],[0,0,60,50],[0,h-23,146,h],[w*.78-20,h-30,w,h]];
+  for(const {x,y} of markers)boxes.push([x-10,y-10,x+10,y+10]);
+  let budget=Math.min(14,Math.max(3,Math.floor(w*h/10000)));
+  const order=active?[active,...markers.filter(m=>m!==active)]:markers;
+  for(const {x,y,a} of order){
+   if(!budget)break;
+   const len=Math.ceil(g.measureText(a.call).width)+8;
+   for(const [l,t] of [[x+11,y-9],[x-11-len,y-9],[x-len/2,y-29],[x-len/2,y+12]]){
+    const r=l+len,b=t+16;
+    if(l<2||r>w-2||t<2||b>h-2||boxes.some(q=>l<q[2]&&r>q[0]&&t<q[3]&&b>q[1]))continue;
+    boxes.push([l-2,t-2,r+2,b+2]);budget--;
+    g.fillStyle='#091e30e8';g.fillRect(l,t,len,16);
+    g.fillStyle=a.call===selected?'#8effec':amber;g.fillText(a.call,l+4,t+8);break;
+   }
+  }
+  g.restore();
+ }
  function draw(s){
   const panel=$('nav-panel'),canvas=$('nav-canvas');if(!s||!opts||!s.started){panel.hidden=true;return}panel.hidden=false;
   const w=canvas.clientWidth,h=canvas.clientHeight;if(w<2||h<2)return;const d=Math.min(devicePixelRatio||1,1.5);if(canvas.width!==Math.round(w*d)||canvas.height!==Math.round(h*d)){canvas.width=Math.round(w*d);canvas.height=Math.round(h*d)}
@@ -153,6 +245,7 @@
   if(s.guide)read.textContent=s.route.from[0]+' → '+s.route.to[0]+' • '+s.guide.label+' (SIM) • '+s.guide.km.toFixed(1)+' km';
 
   // aircraft icon north-up; heading needle / track match true geographic movement.
+  drawTraffic(g,s,X,Y,w,h);
   g.save();g.translate(w/2,h/2);g.rotate(rad(s.heading));g.strokeStyle='#071725';g.lineWidth=2;g.fillStyle='#fff';g.beginPath();g.moveTo(0,-13);g.lineTo(3,-1);g.lineTo(12,5);g.lineTo(12,8);g.lineTo(3,4);g.lineTo(2,12);g.lineTo(-2,12);g.lineTo(-3,4);g.lineTo(-12,8);g.lineTo(-12,5);g.lineTo(-3,-1);g.closePath();g.stroke();g.fill();g.restore();
   if(h>=48){g.fillStyle='#101f31dc';g.fillRect(4,4,27,27);g.fillStyle='#e0fcff';g.font='bold 10px sans-serif';g.textAlign='center';g.fillText('N',17,15);g.beginPath();g.moveTo(17,18);g.lineTo(13,27);g.lineTo(21,27);g.closePath();g.fill();
   g.textAlign='left';g.font='10px sans-serif';g.fillStyle='#102136d8';g.fillRect(4,h-20,Math.min(w-8,138),16);g.fillStyle='#cfefff';g.fillText(using?'EOX Sentinel-2 • 2024':'NASA Blue Marble • 2004',8,h-9);}
@@ -160,16 +253,17 @@
   if(h>=100&&w>=150){const km=mapRange*111.195,raw=km*w/h*.20,mag=Math.pow(10,Math.floor(Math.log10(raw))),nice=[1,2,5].map(n=>n*mag).filter(n=>n<=raw).pop()||mag/2;const px=nice/km*h;g.fillStyle='#102136e0';g.fillRect(w-px-16,h-28,px+12,24);g.strokeStyle='#e1f6ee';g.lineWidth=2;g.beginPath();g.moveTo(w-px-10,h-11);g.lineTo(w-px-10,h-7);g.lineTo(w-10,h-7);g.lineTo(w-10,h-11);g.stroke();g.fillStyle='#e1f6ee';g.textAlign='center';g.font='10px sans-serif';g.fillText(nice<1?Math.round(nice*1000)+' m':nice+' km',w-px/2-10,h-15);g.textAlign='left';}
   else if(h>=18){g.fillStyle='#102136e0';g.fillRect(w-52,2,50,14);g.fillStyle='#e1f6ee';g.textAlign='right';g.font='bold 9px sans-serif';g.fillText(scaleLabel(mapRange),w-5,12);g.textAlign='left'}
   $('nav-readout').textContent=String(Math.round(s.heading)%360).padStart(3,'0')+'° T  |  '+s.lat.toFixed(3)+', '+s.lon.toFixed(3);
-  updateZoom();$('nav-rwy').textContent=s.layout?((s.targetPreview?'TUJUAN ':'')+s.airport?.[0]+' • '+(s.layout.actual?(s.layout.other.length+1)+' runway data'+(s.layout.omitted?' · '+s.layout.omitted+' data kurang':''):'layout latihan')+(s.airportMap?' • '+(s.airportMap.stands?.length||0)+' stand peta • © OpenStreetMap contributors':' • apron SIM') ):'';$('nav-source').textContent=using?'EOX 2024':'NASA offline';
+  updateZoom();$('nav-rwy').textContent=s.layout?((s.targetPreview?'TUJUAN ':'')+s.airport?.[0]+' • '+(s.layout.actual?(s.layout.other.length+1)+' runway data'+(s.layout.omitted?' · '+s.layout.omitted+' data kurang':''):'layout latihan')+(s.airportMap?' • '+(s.airportMap.stands?.length||0)+' stand peta • © OpenStreetMap contributors':' • apron SIM') ):'';$('nav-source').textContent=using?'EOX 2024':window.skyHybrid?'NASA lokal':'NASA offline';
   $('nav-credit').hidden=!using;fitMapImage(s,w,h);
  }
  function tick(t){if(!opts||t-lastDraw<300)return;lastDraw=t;draw(opts.state())}
  function init(o){opts=o;const panel=$('nav-panel'),canvas=$('nav-canvas'),points=new Map();
   const distance=()=>{const [a,b]=points.values();return a&&b?Math.hypot(a.x-b.x,a.y-b.y):0};
+  trafficControls(canvas);
   $('nav-plus').addEventListener('click',()=>zoomBy(1.5));$('nav-minus').addEventListener('click',()=>zoomBy(1/1.5));
   $('nav-reset').addEventListener('click',resetZoom);
   $('nav-weather').addEventListener('click',()=>{cloudOverlay=!cloudOverlay;$('nav-weather').setAttribute('aria-pressed',String(cloudOverlay));requestDraw()});
-  function toggle(){if(!opts.state()?.started)return;expanded=!expanded;panel.classList.toggle('expanded',expanded);$('nav-full').textContent=expanded?'Tutup':'Buka';$('nav-full').setAttribute('aria-expanded',String(expanded));$('nav-launch').setAttribute('aria-expanded',String(expanded));points.clear();requestDraw()}
+  function toggle(){if(!opts.state()?.started)return;expanded=!expanded;trafficZoom();panel.classList.toggle('expanded',expanded);$('nav-full').textContent=expanded?'Tutup':'Buka';$('nav-full').setAttribute('aria-expanded',String(expanded));$('nav-launch').setAttribute('aria-expanded',String(expanded));points.clear();requestDraw()}
   $('nav-full').addEventListener('click',toggle);$('nav-launch').addEventListener('click',toggle);
   canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||points.size>=2||!opts.state()?.started)return;e.preventDefault();points.set(e.pointerId,{x:e.clientX,y:e.clientY});canvas.setPointerCapture(e.pointerId)});
   canvas.addEventListener('pointermove',e=>{if(!points.has(e.pointerId))return;e.preventDefault();const a=distance();points.set(e.pointerId,{x:e.clientX,y:e.clientY});const b=distance();if(a>8&&b>8)zoomBy(b/a)});

@@ -30,8 +30,8 @@
  function setNext(t){next=t;try{localStorage.setItem('skyways-radar-next',String(t))}catch{}}
  function retryAfter(value,now){const seconds=Number(value),date=Date.parse(value);return Math.max(now+INTERVAL,Math.min(now+86400000,value&&Number.isFinite(seconds)?now+seconds*1000:Number.isFinite(date)?date:now+INTERVAL))}
  function url(p){const lat=p.lat.toFixed(2),lon=p.lon.toFixed(2);return location.hostname==='appassets.androidplatform.net'?'/flight/traffic-live?lat='+lat+'&lon='+lon:RELAY+'/traffic?lat='+lat+'&lon='+lon}
- async function refresh(p,now=Date.now()){
-  if(!open||mode!=='live'||loading||now<next||!p||!valid(p.lat,-90,90)||!valid(p.lon,-180,180))return false;
+ async function refresh(p,now=Date.now(),fromMap=false){
+  if((!fromMap&&(!open||mode!=='live'))||loading||now<next||!p||!valid(p.lat,-90,90)||!valid(p.lon,-180,180))return false;
   const id=++generation;requested={lat:p.lat,lon:p.lon};loading=true;status='Memuat ADS-B…';setNext(now+POLL_INTERVAL);
   const ctrl=new AbortController();controller=ctrl;const timer=setTimeout(()=>ctrl.abort(),16000);
   try{const r=await fetch(url(p),{credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer',signal:ctrl.signal});
@@ -44,8 +44,8 @@
   finally{clearTimeout(timer);if(id===generation){loading=false;controller=null;lastPaint=0}}
  }
  function stop(){generation++;controller?.abort();controller=null;loading=false}
- function toggle(v){open=v;$('radar-panel').hidden=!v;$('radar-open').setAttribute('aria-expanded',String(v));if(!v)stop();else{lastPaint=0;if(latest)tick(performance.now(),latest)}}
- function setMode(m){if(m!=='live'&&m!=='sim')return;stop();mode=m;status='';lastPaint=0;for(const k of ['live','sim'])$('radar-'+k).setAttribute('aria-pressed',String(k===mode));if(latest)tick(performance.now(),latest)}
+ function toggle(v){open=v;$('radar-panel').hidden=!v;$('radar-open').setAttribute('aria-expanded',String(v));if(!v){if(!window.skyHybrid)stop()}else{lastPaint=0;if(latest)tick(performance.now(),latest)}}
+ function setMode(m){if(m!=='live'&&m!=='sim')return;if(!window.skyHybrid)stop();mode=m;status='';lastPaint=0;for(const k of ['live','sim'])$('radar-'+k).setAttribute('aria-pressed',String(k===mode));if(latest)tick(performance.now(),latest)}
  function paint(t,p,now){
   const canvas=$('radar-canvas'),rect=canvas.getBoundingClientRect(),ratio=Math.min(2,devicePixelRatio||1),w=Math.max(1,Math.round(rect.width)),h=Math.max(1,Math.round(rect.height));
   if(canvas.width!==Math.round(w*ratio)||canvas.height!==Math.round(h*ratio)){canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio)}
@@ -75,6 +75,17 @@
   if(!snap||now-snap.stamp>MAX_AGE||polar(p,snap.center).nm+range>RADIUS)return {available:false};
   const rows=locate(snap.contacts,p,range,now);return {available:true,sim:false,time:snap.stamp,range,count:rows.length,nearest:rows[0]?.nm??null}
  }
+ // Map traffic never calls simulated(). Keep the snapshot's reported positions
+ // fixed, and drop expired contacts even when radar falls back to SIM.
+ function mapSnapshot(p,now=Date.now()){
+  const empty=message=>({rows:[],now,age:null,message});
+  if(!window.skyHybrid||!p?.started||document.hidden)return empty('Offline');
+  if(!loading&&now>=next)void refresh(p,now,true);
+  const wait=Math.max(0,Math.ceil((next-now)/1000));
+  if(!snap||now-snap.stamp>MAX_AGE||polar(p,snap.center).nm>RADIUS)
+   return empty(loading?'Memuat…':(status||'Menunggu data')+' · '+wait+' dtk');
+  return {rows:locate(snap.contacts,p,RADIUS,now),now,age:Math.max(0,Math.floor((now-snap.stamp)/1000))};
+ }
  function tick(t,p){latest=p;if(!open||document.hidden||!p?.started)return;const now=Date.now();if(mode==='live'&&!loading&&now>=next)void refresh(p,now);if(t-lastPaint<350&&lastPaint)return;lastPaint=t;paint(t,p,now)}
  function init(){
   $('radar-open').addEventListener('click',()=>toggle(!open));$('radar-close').addEventListener('click',()=>toggle(false));
@@ -82,5 +93,5 @@
   for(const b of document.querySelectorAll('[data-radar-range]'))b.addEventListener('click',()=>{range=Number(b.dataset.radarRange);for(const x of document.querySelectorAll('[data-radar-range]'))x.setAttribute('aria-pressed',String(x===b));lastPaint=0;if(latest)tick(performance.now(),latest)});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});window.addEventListener('pagehide',stop);
  }
- window.SkyRadar={init,tick,toggle,report,parse,polar,locate,simulated,retryAfter,url,status:()=>({open,mode,range,loading,next,stamp:snap?.stamp,contacts:snap?.contacts.length})};
+ window.SkyRadar={init,tick,toggle,report,mapSnapshot,parse,polar,locate,simulated,retryAfter,url,status:()=>({open,mode,range,loading,next,stamp:snap?.stamp,contacts:snap?.contacts.length})};
 })();
