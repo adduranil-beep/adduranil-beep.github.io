@@ -16,7 +16,7 @@ def prepare(folder):
     a = s.index('<label class="incident-choice">ASET DROPBOX')
     b = s.index('</label>', a) + len('</label>')
     s = s[:a] + '''<div class="incident-choice" style="text-align:left">
-    <strong style="color:#83f6d4;font-size:12px">HP LOKAL · v4.64 · WAKTU 1×</strong>
+    <strong style="color:#83f6d4;font-size:12px">HP LOKAL · v4.65 · WAKTU 1×</strong>
     <small id="phone-assets" role="status" style="display:block;line-height:1.4;color:#d9eafa">Membaca peta lokal…</small>
     <small id="phone-services" style="display:block;line-height:1.4;color:#d9eafa"></small></div>''' + s[b:]
     html.write_text(s)
@@ -152,6 +152,8 @@ def prepare(folder):
     engine.write_text(s[:a]+local+s[b:c]+s[d:])
     edit(engine,"'JELAJAH ×'+(photoMode()?Math.round(r.speedup*.25):r.speedup)","((state.vs>1?'NAIK':state.vs<-1?'TURUN':'JELAJAH')+' 1× • '+Math.round(speedGS(state)*3.6)+' km/j')")
     edit(engine,'const availableThr=SkyPanels.motion(panelState,dt,s.thr);','const availableThr=SkyLocal.response(s,SkyPanels.motion(panelState,dt,s.thr),dt,SkyPerformance.get(variant).prop);')
+    pitch_line='s.p=clamp((pitch||s.ap)?s.p+pitch*rad(14)*dt:mix(s.p,pitchTrim+rad((s.trim||0)*3),dt*(s.assist?.8:.18)),rad(-20),rad(22));'
+    edit(engine,pitch_line,'const requestedPitch='+pitch_line[4:]+'s.p=SkyLocal.assistPitch(prof,s,speedIAS(s),requestedPitch,dt);')
     edit(engine,'-Math.sin(s.r)*rad(13)','SkyLocal.turnRate(s.r,s.v)')
     edit(engine,'SkyPerformance.airStep(prof,s.v,speedAltitude(s),availableThr,s.flaps,s.gear,s.spoiler,dt)','SkyLocal.airStep(prof,s,speedAltitude(s),availableThr,dt)')
     edit(engine,'s.ground?0:s.assist?.065:.30','s.ground?0:1')

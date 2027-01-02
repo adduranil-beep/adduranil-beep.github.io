@@ -118,6 +118,50 @@ for(const id of Object.keys(perf.rows)){
  assert.ok(low.vs>0&&low.goal<v,id);
  assert.ok(local.profile(p,p.cruiseAlt,60,p.cruiseAlt,0).vs<0,id);
 }
+// Run the packaged airborne equations, including the stall term and spool
+// delay. Reproduce a low-speed climb with the stick centred and held aft.
+const airborne=flight.slice(flight.indexOf('s.airTime+=dt;const pitchTrim='),flight.indexOf('if(stall>.25)say'));
+assert.ok(airborne.includes('integrateAltitude(s,dt)'));
+const step=vm.runInNewContext(`(s,prof,dt,pitch,command)=>{
+ const incident={},roll=0,yaw=0,mission='takeoff',rad=x=>x*Math.PI/180;
+ const clamp=(x,l,h)=>Math.max(l,Math.min(x,h)),mix=(a,b,q)=>a+(b-a)*q,wrap=x=>x;
+ const speedAltitude=s=>s.y-3.31,speedIAS=s=>SkyPerformance.indicated(prof,s.v,speedAltitude(s));
+ const SIM_CEILING=14000;
+ ${flight.slice(flight.indexOf('function integrateAltitude('),flight.indexOf('function poseBridge('))}
+ const availableThr=SkyLocal.response(s,command,dt,prof.prop);
+ ${airborne}
+ return stall;
+}`,env);
+function recovery(power,pull,seconds=10,assist=true){
+ const s={v:108*perf.KT,vs:-156/197,y:3978*.3048+3.31,r:0,p:10*Math.PI/180,h:0,
+  gear:true,flaps:1,spoiler:0,ap:false,assist,thr:.84,trim:0,airTime:0};
+ let stall;
+ for(let i=0;i<seconds*60;i++)stall=step(s,jet,1/60,pull,power);
+ return {tas:s.v/perf.KT,pitch:s.p*180/Math.PI,stall};
+}
+const normal=recovery(.84,0),full=recovery(1,0),held=recovery(.84,1),heldFull=recovery(1,1);
+console.log('A320 recovery after 10s, centred 84/100 and held 84/100 (kt)',...[normal,full,held,heldFull].map(x=>x.tas.toFixed(1)));
+assert.ok(full.tas>normal.tas+4&&normal.tas>135);
+assert.ok(heldFull.tas>held.tas+4&&held.tas>125&&held.stall===0);
+assert.ok(recovery(.84,1,10,false).pitch>21);
+assert.ok(flight.includes('SkyLocal.driveStep(p,s,h,availableThr,dt,command.goal)'));
+for(const id of Object.keys(perf.rows)){
+ const p=perf.get(id),h=1200,dt=1/60;
+ const s={v:p.approach*.78,vs:0,r:0,gear:true,flaps:1,spoiler:0};
+ const dv=(power,patch={})=>local.driveStep(p,{...s,...patch},h,power,dt);
+ assert.ok(dv(1)>dv(.84)&&dv(.84)>dv(.61)&&dv(.61)>0,id);
+ assert.ok(dv(.84,{gear:false})>dv(.84)&&dv(.84,{flaps:2})<dv(.84),id);
+ assert.ok(dv(.84,{spoiler:2})<dv(.84)&&dv(0)<=0,id);
+ assert.ok(local.airStep(p,{...s,vs:6},h,.84,dt)<local.airStep(p,s,h,.84,dt),id);
+ assert.equal(local.airStep(p,{...s,v:0},h,0,dt),0);
+ const level=perf.toTAS(p.approach,h);
+ assert.ok(Math.abs(dv(perf.landingThrottle(p,h),{v:level,flaps:2}))<.00001,id);
+ assert.equal(local.assistPitch(p,{assist:true,p:.4},s.v,-.05,dt),-.05);
+ assert.equal(local.assistPitch(p,{assist:true,ap:true,p:.4},s.v,.35,dt),.35);
+ const powered={...s};
+ for(let i=0;i<3600;i++)powered.v=local.airStep(p,powered,h,1,dt);
+ assert.ok(powered.v<=perf.toTAS(p.gearIAS,h)+1e-6,id);
+}
 console.log('Real-time distance, wind and climb checks',Object.keys(perf.rows).length,'types');
 (async()=>{
  const entries=U.regions();

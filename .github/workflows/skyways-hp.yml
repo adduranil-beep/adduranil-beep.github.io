@@ -2,7 +2,7 @@ name: Skyways HP hybrid
 on:
   workflow_dispatch:
   push:
-    branches: [nil/hdr-realism-hp464]
+    branches: [nil/hdr-realism-hp465]
 permissions:
   contents: read
 jobs:
