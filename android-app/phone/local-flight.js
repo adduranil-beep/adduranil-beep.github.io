@@ -1,6 +1,10 @@
 // Installed only in Skyways HP. SI units internally. Illustrative game model.
 const SkyLocal=(()=>{
  const P=SkyPerformance,clamp=(v,l,h)=>Math.max(l,Math.min(v,h));
+ // Bound work per visual frame, including on slow software renderers.
+ function frameSeconds(milliseconds,stopped){
+  return stopped?0:clamp(milliseconds/1000,0,1);
+ }
  function response(s,command,dt,prop){
   const spool=s.spool??s.thr;
   return s.spool=spool+(command-spool)*(1-Math.exp(-dt/(prop?1.1:2.1)));
@@ -36,5 +40,5 @@ const SkyLocal=(()=>{
   const climb=P.toTAS((p.prop?185:250)*P.KT,h);
   return {vs,goal:Math.min(slow,h<3048?climb:normal)};
  }
- return {response,turnRate,airStep,eta,track,profile};
+ return {frameSeconds,response,turnRate,airStep,eta,track,profile};
 })();

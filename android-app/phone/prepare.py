@@ -116,8 +116,8 @@ def prepare(folder):
     edit(engine,'s.ground?0:s.assist?.065:.30','s.ground?0:1')
     edit(engine,"'IAS EST '+Math.round(speedIAS(s)","'HP LOKAL • 1× • '+Math.round(speedGS(s)*3.6)+' km/j • IAS EST '+Math.round(speedIAS(s)")
     # Keep one second of airborne travel per elapsed second even at low frame
-    # rates. Drop long pauses instead of fast-forwarding on resume.
-    edit(engine,'const dt=clamp((t-last)/1000,0,.12);last=t;acc+=dt;', 'const dt=document.hidden||t-last>1000?0:clamp((t-last)/1000,0,1);last=t;acc+=dt;')
+    # rates. Ignore hidden frames and cap long stalls at one second of work.
+    edit(engine,'const dt=clamp((t-last)/1000,0,.12);last=t;acc+=dt;', 'const dt=SkyLocal.frameSeconds(t-last,!started||paused||document.hidden);last=t;acc+=dt;')
     # Prioritise the nearest cloud interiors during heavy rain. Sprites fill the distance.
     edit(engine,'near.slice(0,SkyProUltra.preset(graphicsMode).cloudVolumes)','near.slice(0,st.storm>.5?3:SkyProUltra.preset(graphicsMode).cloudVolumes)')
     edit(engine,'u.sampleSteps.value=SkyProUltra.preset(graphicsMode).cloudSteps;', 'u.sampleSteps.value=Math.min(st.storm>.5?32:64,SkyProUltra.preset(graphicsMode).cloudSteps);')

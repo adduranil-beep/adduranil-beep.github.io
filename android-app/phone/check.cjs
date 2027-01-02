@@ -18,6 +18,11 @@ assert.ok(!flight.includes('waktu dipercepat'));
 for(const name of ['weather','radar','elevation','navigation','airport-layout','flight']){
  assert.ok(!/\bfetch\s*\(/.test(src(name+'.js')),name+' cannot fetch remote data');
 }
+assert.ok(flight.includes('SkyLocal.frameSeconds(t-last,!started||paused||document.hidden)'));
+assert.equal(local.frameSeconds(10000,true),0);
+assert.equal(local.frameSeconds(5100,false),1);
+assert.equal(local.frameSeconds(250,false),.25);
+assert.equal(local.frameSeconds(-1,false),0);
 const jet=perf.get('A320'),atr=perf.get('ATR72-600');
 assert.ok(local.eta(atr,850)>local.eta(jet,850));
 assert.equal(local.track(120,0,0,{x:0,z:-10}).gs,130);
