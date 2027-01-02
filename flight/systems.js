@@ -92,6 +92,7 @@
   const safe=x=>typeof x==='string'?x.normalize('NFKD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9 .'-]/g,' ').replace(/ +/g,' ').trim().slice(0,48):'';
   const r=routeContext(s),from=safe(s.route?.fromCity)||r.from||safe(s.airportCity)||code(s.airport),to=safe(s.route?.toCity)||r.to||safe(s.airportCity)||code(s.airport),dest=to?' '+to:' tujuan',destEn=to?' '+to:' our destination',airline=safe(s.airline)||'Skyways';
   const choices={
+   free:{id:'Selamat datang di penerbangan '+airline+'. Selamat menikmati perjalanan.',en:'Welcome aboard '+airline+'. Enjoy the flight.'},
    ready:{id:'Selamat datang di penerbangan '+airline+'.'+(from&&r.to?' Perjalanan dari '+from+' menuju '+to+'.':'')+' Mohon kenakan sabuk pengaman.',en:'Welcome aboard '+airline+'.'+(from&&r.to?' From '+from+' to '+to+'.':'')+' Please fasten your seat belt.'},
    cruise:{id:'Bapak dan Ibu, kita telah berada pada fase jelajah'+(r.to?' menuju '+to:'')+'. Terima kasih telah terbang bersama kami.',en:'Ladies and gentlemen, we are now cruising'+(r.to?' towards '+to:'')+'. Thank you for flying with us.'},
    approach:{id:'Bapak dan Ibu, kita mendekati'+dest+'. Mohon kembali ke tempat duduk dan kenakan sabuk pengaman.',en:'Ladies and gentlemen, we are approaching'+destEn+'. Please return to your seat and fasten your seat belt.'},
@@ -99,7 +100,7 @@
    parked:{id:'Pesawat telah tiba di tempat parkir. Terima kasih telah terbang bersama '+airline+'.',en:'We have arrived at our parking stand. Thank you for flying with '+airline+'.'},
    incident:{id:'Bapak dan Ibu, mohon tetap tenang dan kenakan sabuk pengaman.',en:'Ladies and gentlemen, please remain calm and fasten your seat belts.'}
   };
-  const a=choices[r.p],name=captain(s);return a&&name?{id:'Kapten '+name+' menyampaikan: '+a.id,en:'Captain '+name+' speaking. '+a.en}:a||null;
+  const a=choices[r.p],name=captain(s);return a&&name?{id:'Di sini Kapten '+name+' berbicara. '+a.id,en:'Captain '+name+' speaking. '+a.en}:a||null;
  }
  function boundedSpeech(text){if(text.length<=420)return text.trim();const end=text.lastIndexOf('. ',418);return end>0?text.slice(0,end+1):text.slice(0,420).trim()}
  function rShort(s){const r=routeContext(s);return r.station+' simulator to '+call(s,true)+'. '+(r.pairEn?'Route '+r.pairEn+'. ':'')}
@@ -176,8 +177,8 @@
   $('radio-caption').textContent=speaker+' · '+line;$('radio-caption').hidden=false;
  }
  function setRadioStatus(x){voiceStatus=x;$('radio-state').textContent=x}
- function cancel(){epoch++;running=false;pending=null;cabinPending=null;SkyAudio.stopVoice();$('radio-caption').hidden=true;setRadioStatus(enabled?'STANDBY':'OFF')}
- function reset(keepHistory=false){cancel();phaseBefore=null;nextAuto=0;snap=null;lastAutoAt=-Infinity;lastOff=null;lastStation=null;cabinPending=null;phaseAt=0;nextCabin=0;lastIncident=-Infinity;announced.clear();if(!keepHistory){last=null;lastSpoken=null;heard=[];$('radio-log').replaceChildren()}}
+ function cancel(){epoch++;paActive=weatherPA=false;running=false;pending=null;cabinPending=null;SkyAudio.stopVoice();$('radio-caption').hidden=true;setRadioStatus(enabled?'STANDBY':'OFF')}
+ function reset(keepHistory=false){cancel();watch=newWatch();phaseBefore=null;nextAuto=0;snap=null;lastAutoAt=-Infinity;lastOff=null;lastStation=null;cabinPending=null;phaseAt=0;nextCabin=0;lastIncident=-Infinity;announced.clear();if(!keepHistory){last=null;lastSpoken=null;heard=[];$('radio-log').replaceChildren()}}
  async function dialogue(job){
   if(!enabled||!snap?.active||document.hidden)return false;
   const key=['ready','climb','cruise','approach','landed','free','taxi','parked','incident'].includes(job.key)?phase(snap):job.key,repeat=key==='repeat';if(repeat&&!last||!repeat&&!pilots[key])return false;
@@ -204,19 +205,106 @@
   running=false;lastAutoAt=performance.now();nextAuto=lastAutoAt+RADIO_GAP;nextCabin=lastAutoAt+PA_GAP;const sound=SkyAudio.status();setRadioStatus(spoken===false&&sound.enabled&&sound.volume>0?'TEKS • SUARA TIDAK TERSEDIA':'STANDBY');
   setTimeout(()=>{if(id===epoch&&!running)$('radio-caption').hidden=true},4500);return true;
  }
- async function announceCabin(){
-  const msg=cabinReport(snap);if(!msg||!cabin||!enabled||!snap?.active)return;
-  running=true;const id=++epoch;setRadioStatus('PA KABIN · ID / EN');announced.add(phase(snap));SkyAudio.cabinChime?.();
-  const valid=()=>id===epoch&&enabled&&snap?.active&&!document.hidden;
-  transcript('id',msg.id);const clips=SkyAudio.say&&window.SkyRadioVoice?.cabin(phase(snap),code(snap.route?.to));let spokenId=null;if(clips)spokenId=await SkyAudio.say(clips,'cabin-id');if(!valid())return;if(spokenId===null)spokenId=await SkyAudio.speak?.(msg.id,'id','cabin');if(!valid())return;await sleep(650);if(!valid())return;
-  transcript('en',msg.en);let spokenEn=null;if(clips)spokenEn=await SkyAudio.say(clips,'cabin');if(!valid())return;if(spokenEn===null)spokenEn=await SkyAudio.speak?.(msg.en,'en','cabin');if(!valid())return;
-  running=false;nextAuto=Math.max(nextAuto,performance.now()+PA_GAP);nextCabin=performance.now()+RADIO_GAP;
-  const sound=SkyAudio.status();setRadioStatus((spokenId===false||spokenEn===false)&&sound.enabled&&sound.volume>0?'TEKS • SUARA KABIN BELUM LENGKAP':'STANDBY');
-  setTimeout(()=>{if(id===epoch&&!running)$('radio-caption').hidden=true},4500);
+ // One weather PA per episode, with a second call if conditions become severe.
+ // Use the simulator's aircraft contact for turbulence. A regional forecast
+ // alone does not imply turbulence or precipitation at cruise altitude.
+ const conditions={
+  rain:['hujan','rain'],snow:['salju','snow'],fog:['kabut','fog'],
+  storm:['badai petir','thunderstorms']
+ };
+ let setBelts=null,paActive=false,weatherPA=false;
+ function newWatch(){return {kind:null,since:0,level:0,clearSince:null,last:-Infinity}}
+ let watch=newWatch();
+ function cabinWeather(s){
+  if(s.ground)return null;
+  if(s.incident==='turbulensi CB')return 'turbulence';
+  const w=s.weather,d=w?.data;
+  if(!d||w.mode==='live'&&!currentWeather(s,Date.now()))return null;
+  if(d.kind==='storm'||d.kind==='snow'||d.kind==='rain')return d.kind;
+  if(d.code===45||d.code===48)return 'fog';
+  return 'clear';
+ }
+ function monitorWeather(s,now){
+  if(s.ground){if(watch.kind||watch.level)watch=newWatch();return null}
+  const kind=cabinWeather(s);
+  if(kind!==watch.kind){watch.kind=kind;watch.since=now}
+  if(kind!=='clear')watch.clearSince=null;
+  if(!kind)return null;
+  if(kind==='clear'){
+   if(watch.clearSince===null)watch.clearSince=now;
+   if(now-watch.clearSince>=60000)watch.level=0;
+   return null;
+  }
+  const level=kind==='storm'||kind==='turbulence'?2:1;
+  if(now-watch.since<(kind==='turbulence'?0:2000)||level<=watch.level||now-watch.last<30000)return null;
+  return {kind,level};
+ }
+ function weatherCabinReport(s,kind){
+  const name=captain(s);
+  const id=kind==='turbulence'?'Kita sedang mengalami turbulensi.':
+   'Cuaca di wilayah yang kita lintasi berubah. Ada '+conditions[kind][0]+' di sekitar kita.';
+  const en=kind==='turbulence'?'We are experiencing turbulence.':
+   'The weather has changed. We have reports of '+conditions[kind][1]+' in the area.';
+  return {
+   id:'Bapak dan Ibu, ini Kapten'+(name?' '+name:'')+' berbicara. '+id+
+      ' Mohon kembali ke tempat duduk masing-masing dan kenakan kembali sabuk pengaman. Terima kasih.',
+   en:'This is your captain'+(name?', '+name:'')+', speaking. '+en+
+      ' Please return to your seats and fasten your seat belts again. Thank you.'
+  };
+ }
+ // A fixed recording cannot pronounce a player-chosen name. Prefer a local
+ // device voice and keep the original audio packs as the offline fallback.
+ async function cabinLine(msg,lang,kind,clips,valid){
+  transcript(lang,msg[lang]);
+  if(await SkyAudio.speak?.(msg[lang],lang,'cabin'))return true;
+  if(!valid()||!SkyAudio.say)return false;
+  const id=lang==='id';
+  if(kind&&kind!=='turbulence'){
+   await SkyAudio.say([kind],id?'atc-id':'control');
+   if(!valid())return false;
+  }
+  const ids=kind?['seats']:clips;
+  if(ids)await SkyAudio.say(ids,id?'cabin-id':'cabin');
+  return false;
+ }
+ async function announceCabin(alert=null){
+  const kind=alert?.kind,p=phase(snap);
+  const msg=kind?weatherCabinReport(snap,kind):cabinReport(snap);
+  if(!msg||!cabin||!auto||!enabled||!snap.active)return;
+  if(alert){
+   watch.level=alert.level;watch.last=performance.now();setBelts?.();
+   // Do not follow the weather warning with a second generic greeting.
+   if(cabinPending){announced.add(cabinPending);cabinPending=null}
+  }else announced.add(p);
+  running=paActive=true;weatherPA=!!alert;
+  const id=++epoch,valid=()=>id===epoch&&enabled&&auto&&cabin&&snap?.active&&!document.hidden&&(!kind||!snap.ground);
+  setRadioStatus(kind?'PA KAPTEN · SABUK ON':'PA KABIN · ID / EN');
+  SkyAudio.cabinChime?.();
+  const clips=kind?null:p==='free'?['welcomeany']:window.SkyRadioVoice?.cabin(p,code(snap.route?.to));
+  let complete=false;
+  try{
+   await sleep(500);if(!valid())return;
+   const spokenId=await cabinLine(msg,'id',kind,clips,valid);
+   if(!valid())return;
+   await sleep(spokenId?650:3200);if(!valid())return;
+   const spokenEn=await cabinLine(msg,'en',kind,clips,valid);
+   complete=spokenId&&spokenEn;
+  }finally{
+   if(id===epoch){
+    running=paActive=weatherPA=false;
+    nextAuto=Math.max(nextAuto,performance.now()+PA_GAP);nextCabin=performance.now()+RADIO_GAP;
+    const sound=SkyAudio.status();
+    if(kind&&!complete)$('radio-caption').textContent='KAPTEN · '+msg.id;
+    setRadioStatus(!complete&&sound.enabled&&sound.volume>0?'NAMA DI TEKS · CEK SUARA LOKAL ID/EN':'STANDBY');
+    setTimeout(()=>{if(id===epoch&&!running)$('radio-caption').hidden=true},kind?8500:4500);
+   }
+  }
  }
  function update(s){
   snap=s;if(!s.active||document.hidden){if(running||pending||cabinPending)cancel();return}
   const p=phase(s),r=routeContext(s),now=performance.now();
+  if(weatherPA&&s.ground)cancel();
+  const alert=monitorWeather(s,now);
   const first=phaseBefore===null,phaseChanged=p!==phaseBefore,changed=phaseChanged||r.station!==lastStation,routeChanged=lastOff!==null&&lastOff!==r.offRoute;
   if(changed){
    phaseBefore=p;lastStation=r.station;phaseAt=first?now-PHASE_SETTLE:now;
@@ -225,7 +313,7 @@
     if(p!=='incident'||now-lastIncident>=90000)pending={key:p,manual:false};
     else pending=null;
    }
-   if(phaseChanged)cabinPending=auto&&cabin&&enabled&&!announced.has(p)&&cabinReport(s)?p:null;
+   if(phaseChanged)cabinPending=auto&&cabin&&enabled&&s.incident!=='turbulensi CB'&&!announced.has(p)&&cabinReport(s)?p:null;
   }else if(auto&&enabled&&!pending?.manual&&!s.ground&&p!=='incident'){
    if(routeChanged&&r.pair&&!pending)pending={key:'deviation',manual:false};
    else if(!pending&&now-lastAutoAt>=CRUISE_GAP)pending={key:'progress',manual:false};
@@ -236,6 +324,9 @@
   const sound=SkyAudio.status(),ready=!sound.enabled||sound.volume===0||sound.active&&sound.context==='running';
   if(!enabled||running)return;
   if(pending?.manual){const want=pending;pending=null;dialogue(want);return}
+  if(ready&&alert&&auto&&cabin&&(!s.incident||s.incident==='turbulensi CB')){
+   announceCabin(alert);return;
+  }
   if(!ready||now-phaseAt<PHASE_SETTLE)return;
   if(pending?.key==='incident'&&now-lastIncident>=90000){lastIncident=now;const want=pending;pending=null;dialogue(want);return}
   if(cabinPending&&cabin&&now>=nextCabin&&(!pending||['progress','deviation'].includes(pending.key)||now<nextAuto)){
@@ -245,7 +336,7 @@
  }
  function notify(key){if(key==='manual')return;if(auto&&enabled&&snap?.active&&pilots[key]&&!pending?.manual)pending={key,manual:false}}
  function request(key){if(enabled&&snap?.active&&(pilots[key]||key==='repeat'&&last)){pending={key,manual:true};nextAuto=0}}
- function configure(o){refreshWeather=o?.refreshWeather||null}
+ function configure(o){refreshWeather=o?.refreshWeather||null;setBelts=o?.setBelts||null}
  function open(tab){
   for(const b of document.querySelectorAll('[data-sys-tab]')){const on=b.dataset.sysTab===tab;b.setAttribute('aria-selected',String(on));b.classList.toggle('on',on)}
   for(const body of document.querySelectorAll('[data-sys-body]'))body.hidden=body.dataset.sysBody!==tab;
@@ -256,8 +347,8 @@
   $('lights-default').addEventListener('click',()=>{Object.assign(lights,DEFAULT);paint()});
   for(const b of document.querySelectorAll('[data-sys-tab]'))b.addEventListener('click',()=>open(b.dataset.sysTab));
   $('radio-enable').addEventListener('click',()=>{enabled=!enabled;if(!enabled)cancel();else if(auto&&snap?.active)pending={key:phase(snap),manual:false};try{localStorage.setItem('skyways-radio-enabled',enabled?'on':'off')}catch{}paint()});
-  $('radio-auto').addEventListener('click',()=>{auto=!auto;if(!auto){pending=null;cabinPending=null;}else if(snap?.active)pending={key:phase(snap),manual:false};try{localStorage.setItem('skyways-radio-auto',auto?'on':'off')}catch{}paint()});
-  $('cabin-enable').addEventListener('click',()=>{cabin=!cabin;if(!cabin)cabinPending=null;else if(auto&&snap?.active&&!announced.has(phase(snap))&&cabinReport(snap))cabinPending=phase(snap);try{localStorage.setItem('skyways-cabin-enabled',cabin?'on':'off')}catch{}paint()});
+  $('radio-auto').addEventListener('click',()=>{auto=!auto;if(!auto){if(paActive)cancel();pending=null;cabinPending=null;}else if(snap?.active)pending={key:phase(snap),manual:false};try{localStorage.setItem('skyways-radio-auto',auto?'on':'off')}catch{}paint()});
+  $('cabin-enable').addEventListener('click',()=>{cabin=!cabin;if(!cabin){if(paActive)cancel();cabinPending=null;}else if(auto&&snap?.active&&!announced.has(phase(snap))&&cabinReport(snap))cabinPending=phase(snap);try{localStorage.setItem('skyways-cabin-enabled',cabin?'on':'off')}catch{}paint()});
   $('radio-lang').addEventListener('click',()=>{radioLang=radioLang==='en'?'id':'en';try{localStorage.setItem('skyways-radio-lang',radioLang)}catch{}paint()});
   $('radio-ptt').addEventListener('click',()=>request(snap?phase(snap):'ready'));$('radio-weather').addEventListener('click',()=>request('weather'));
   $('radio-repeat').addEventListener('click',()=>request('repeat'));$('radio-traffic').addEventListener('click',()=>request('traffic'));

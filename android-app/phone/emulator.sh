@@ -53,6 +53,7 @@ window.addEventListener('load',()=>{
   document.querySelector('[data-mission="free"]').click();
   el('view').click();
   if(hybrid)el('nav-full').click();
+  else SkyWeather.manual('rain');
   const check=setInterval(()=>{
    const altitude=Number(el('metric-alt').textContent.replace(/\D/g,''));
    const speed=Number(el('metric-speed').textContent.replace(/\D/g,''));
@@ -64,6 +65,11 @@ window.addEventListener('load',()=>{
        !el('nav-traffic-info').dataset.state||!el('nav-traffic').offsetWidth)return;
     console.log('SKYWAYS_NAV',el('nav-traffic').textContent,el('nav-traffic-info').dataset.state);
     console.log('SKYWAYS_SOURCES',SkyWeather.status,SkyWeather.current?.source||'SIM',SkyRadar.status().stamp?'ADS-B':'SIM');
+   }
+   if(!hybrid){
+    const pa=SkySystems.status().heard.find(x=>x.line.includes('Kapten Test')&&x.line.includes('hujan')&&x.line.includes('sabuk pengaman'));
+    if(!pa)return;
+    console.log('SKYWAYS_PA_OK',pa.speaker,SkyAudio.status().context);
    }
    clearInterval(check);
    requestAnimationFrame(()=>requestAnimationFrame(()=>{
@@ -166,5 +172,9 @@ adb shell dumpsys webviewupdate | grep 'Current WebView package' || true
 adb shell dumpsys activity activities |grep -m1 "id.sofiaali.skyways.hp463/" > activity.txt || true
 test -s activity.txt
 adb logcat -d -s chromium:E AndroidRuntime:E |tail -25
-if [ "${SKYWAYS_MODE:-offline}" = hybrid ]; then adb logcat -d -s chromium |grep SKYWAYS_SOURCES; fi
+if [ "${SKYWAYS_MODE:-offline}" = hybrid ]; then
+  adb logcat -d -s chromium |grep SKYWAYS_SOURCES
+else
+  adb logcat -d -s chromium |grep SKYWAYS_PA_OK
+fi
 echo "PASS: Android ${SKYWAYS_MODE:-offline} WebView entered free flight; screen-flight.png records the rendered view."
