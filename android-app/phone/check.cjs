@@ -13,6 +13,49 @@ const {SkyUltra:U,SkyNav:N,SkyElevation:E,SkyProUltra:P}=env.window;
 for(const name of ['performance','routes'])vm.runInNewContext(src(name+'.js'),env);
 const local=vm.runInNewContext('SkyLocal',env),perf=env.window.SkyPerformance,routes=env.window.SkyRoutes;
 const flight=src('flight.js');
+// Deterministic refresh opportunities, not a GPU speed measurement.
+const frames=env.window.SkyPhoneFrames;
+for(const hz of [60,90,120]){
+ frames.due(0,'hidden');
+ let draws=0;
+ for(let i=0;i<hz;i++)if(frames.due(i*1000/hz,'flight'))draws++;
+ assert.equal(draws,60);
+ frames.due(1000,'flight');
+ assert.equal(frames.stats().fps,60);
+ assert.equal(frames.due(1001,'hidden'),false);
+ assert.equal(frames.due(1002,'paused'),true);
+ assert.equal(frames.due(1020,'paused'),false);
+ assert.equal(frames.due(1021,'flight'),true);
+}
+// Compare a complete PRO grid against the synchronous Three.js reference.
+const T=require(require('node:path').resolve(folder,'../legenda/three.min.js'));
+const seg=P.preset('pro').cruiseSegments,mesh=new T.PlaneGeometry(76000,76000,seg,seg);
+const n=mesh.attributes.position.count;
+assert.equal(n,83521);
+mesh.setAttribute('cruiseElev',new T.BufferAttribute(new Float32Array(n),1));
+const ref=mesh.clone(),height=(y,x)=>Math.sin(x*31)*125+Math.cos(y*15)*800;
+const {position,uv,cruiseElev}=ref.attributes;
+for(let i=0;i<n;i++){
+ const z=height(uv.getY(i)-.5,uv.getX(i)-.5);
+ cruiseElev.setX(i,z);position.setZ(i,Math.max(0,z)-800);
+}
+ref.computeVertexNormals();
+let ticks=0,rounds=0,result=null;
+env.performance={now:()=>++ticks};
+const advance=center=>frames.stage(mesh,'local',center,0,0,1,1,76000,false,()=>height);
+assert.equal(advance('old'),null);frames.cancel();
+while(result===null&&rounds<1500){
+ result=advance(rounds++?'moving':'first');
+ if(result===null)assert.equal(mesh.attributes.position.version,0);
+}
+assert.equal(result,'first');assert.ok(rounds>1);
+assert.equal(frames.stats().terrainSwaps,1);
+for(const attr of ['position','cruiseElev','normal']){
+ const output=mesh.attributes[attr].array,expected=ref.attributes[attr].array;
+ for(let i=0;i<output.length;i++)assert.ok(Math.abs(output[i]-expected[i])<1e-5,attr);
+}
+console.log('Phone scheduling and staged terrain OK',n);
+
 assert.ok(flight.includes('R.advance(r,s.gs,dt)')&&!flight.includes('r.speedup'));
 assert.ok(!flight.includes('waktu dipercepat'));
 for(const name of ['weather','radar','elevation','navigation','airport-layout','flight']){
