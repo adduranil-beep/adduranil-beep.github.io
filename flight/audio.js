@@ -133,6 +133,12 @@
   return packs.get(name);
  }
  async function clip(name,id){
+  // The seat reminder is followed by a landing-only crew call. End the
+  // weather variant in the silence before that call, after codec padding.
+  if(id==='weatherSeats'&&(name==='cabin-id'||name==='cabin')){
+   const seats=await clip(name,'seats');
+   return {...seats,length:Math.min(seats.length,name==='cabin-id'?5.80:4.16)};
+  }
   const key=name+'/'+id;let c=clipCache.get(key);if(c)return c;
   const p=await pack(name),at=p?.index[id];if(!at)throw Error('voice clip '+key);
   const buffer=await ctx.decodeAudioData(p.bytes.slice(p.base+at[0],p.base+at[0]+at[1])),d=buffer.getChannelData(0);

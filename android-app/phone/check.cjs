@@ -271,6 +271,14 @@ async function testDataMode(hybrid){
 }
 // Execute the real cabin queue offline with a deterministic clock and speech sink.
 async function checkCaptain(){
+ // The weather reminder must not play the landing-only crew command.
+ const source=src('audio.js'),start=source.indexOf(' async function clip(name,id){');
+ const clip=vm.runInNewContext('('+source.slice(start,source.indexOf(' // Pause after a clip',start))+')',
+  {clipCache:new Map([['cabin/seats',{length:6.2}],['cabin-id/seats',{length:8.5}]])});
+ assert.equal((await clip('cabin','weatherSeats')).length,4.16);
+ assert.equal((await clip('cabin-id','weatherSeats')).length,5.80);
+ assert.equal((await clip('cabin-id','seats')).length,8.5);
+
  let t=0,tts=true,belts=0,chimes=0,held=null;
  const nodes={},lines=[],clips=[];
  const el=()=>({children:[],classList:{toggle(){}},append(){},prepend(){},replaceChildren(){},setAttribute(){},
@@ -309,7 +317,7 @@ async function checkCaptain(){
  assert.equal(belts,4);assert.match(lines.at(-2).line,/turbulensi/);
  s.incident=null;S.reset();wx('snow',73);tts=false;
  await tick(10);await tick(2400);
- assert.equal(belts,5);assert.ok(clips.includes('atc-id/snow')&&clips.includes('cabin-id/seats'));
+ assert.equal(belts,5);assert.ok(clips.includes('atc-id/snow')&&clips.includes('cabin-id/weatherSeats')&&clips.includes('cabin/weatherSeats'));
  assert.ok(S.status().heard.some(x=>x.line.includes('Kapten Raka Putra')&&x.line.includes('salju')));
  for(const id of ['cabin-enable','radio-enable','radio-auto']){
   S.reset();node(id).click();await tick(10);await tick(3000);node(id).click();

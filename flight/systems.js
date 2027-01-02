@@ -263,7 +263,7 @@
    await SkyAudio.say([kind],id?'atc-id':'control');
    if(!valid())return false;
   }
-  const ids=kind?['seats']:clips;
+  const ids=kind?['weatherSeats']:clips;
   if(ids)await SkyAudio.say(ids,id?'cabin-id':'cabin');
   return false;
  }
