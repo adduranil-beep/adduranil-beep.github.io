@@ -1,4 +1,4 @@
-/* Skyways Pro Ultra v4.58 — original procedural, weather-aware rendering.
+/* Skyways Pro Ultra v4.61 — original procedural, weather-aware rendering.
  * Only visual quality; no simulation, route, radar, or save-state changes. */
 'use strict';
 const SkyProUltra=(()=>{
@@ -92,6 +92,15 @@ const SkyProUltra=(()=>{
    col+=vec3(.14,.039,.018)*slant*dusk*(.35+.65*s)*(1.-storm);
    // Retain a small bright solar disk instead of a broad flat white patch.
    col+=sunTint*smoothstep(.99995,.999985,s)*.38*clearFactor;
+   // Twilight gradient opposite the sun, fading into the blue earth shadow.
+   float antiSun=clamp(-dot(d,normalize(sunDir)),0.,1.);
+   float twilight=dusk*antiSun*(1.-alpha)*(1.-storm)*smoothstep(-.05,.03,d.y);
+   float roseBand=exp(-abs(d.y-.115)*17.);
+   col=mix(col,vec3(.29,.32,.49),twilight*(1.-smoothstep(.01,.13,d.y))*.56);
+   col+=vec3(.18,.065,.046)*roseBand*twilight;
+   // Backlit upper cloud rims use the existing noise sheet, without extra textures.
+   float edgeLight=4.*alpha*(1.-alpha)*smoothstep(.53,1.,s)*day*(1.-storm);
+   col+=edgeLight*mix(vec3(.09,.10,.12),vec3(.24,.125,.043),dusk);
    float cirrus=texture2D(cloudMap,p*1.5+cloudShift*.4+vec2(.75,.17)).r;
    cirrus=smoothstep(.62,.85,cirrus)*smoothstep(.12,.38,up)*(1.-above);
    col=mix(col,cloudLight,cirrus*cloudCover*(1.-storm)*.16);
@@ -158,6 +167,10 @@ const SkyProUltra=(()=>{
     vec3 seabed=mix(vec3(.012,.065,.115),vec3(.027,.22,.235),coast*.77);
     float seaWeight=blueSea*uHorizonFade*uProWeather.y;
     diffuseColor.rgb=mix(diffuseColor.rgb,seabed,seaWeight*(.52-.36*actualPhoto));
+    // Contour the shallows; keep the satellite-only camera ungraded.
+    float banks=1.-smoothstep(.10,.51,abs(blueSea-.48));
+    float surfLine=smoothstep(.35,.68,strata)*banks*coast*seaWeight;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.19,.42,.45),surfLine*.37);
     float ridgeLight=smoothstep(300.,2600.,vCruiseElev)-.42;
     diffuseColor.rgb*=1.+land3D*crease*ridgeLight*.18*uProWeather.y;
    }
@@ -180,6 +193,11 @@ const SkyProUltra=(()=>{
     float texturedLand=dryLand*(1.-airfield)*(1.-uPhoto)*farFade;
     float roughCanopy=.73+.52*groveDepth+.12*(windrow-.5);
     natural*=mix(1.,mix(.91+.18*windrow,roughCanopy,greenLand),texturedLand);
+    // Field margins and wet canopy contrast, anchored to the ground.
+    float fieldBoundary=1.-smoothstep(.01,.09,abs(windrow-.53));
+    float margin=fieldBoundary*texturedLand*greenLand*detailFade;
+    natural*=1.-margin*.13;
+    natural=mix(natural,natural*vec3(.82,.92,.96),uProWeather.z*texturedLand);
     float foamBand=smoothstep(.015,.38,sea)*(1.-smoothstep(.48,.98,sea));
     float foamBreak=smoothstep(.43,.72,surfaceDetail+.09*sin(p.x*.26+p.y*.17+uTerrainTime*.72));
     natural=mix(natural,vec3(.68,.82,.81),foamBand*foamBreak*fine*(1.-uPhoto)*.41);
@@ -238,7 +256,12 @@ const SkyProUltra=(()=>{
      if(proDetail>.5){
       float glint=pow(max(dot(reflect(-normalize(sunDir),n),viewDir),0.),145.);
       col+=vec3(1.,.93,.81)*glint*day*.23;
-      col=mix(col,reflected,clamp(fresnel*.14,0.,.14));
+      float grazing=1.-smoothstep(.0,.48,abs(viewDir.y));
+      float twilightSea=1.-smoothstep(.05,.4,abs(sunDir.y));
+      vec3 reflectionTint=mix(reflected,vec3(.97,.51,.28),twilightSea*day*.72);
+      col=mix(col,reflectionTint,grazing*(.08+.18*fresnel));
+      float trail=pow(max(0.,dot(reflect(-normalize(sunDir),n),viewDir)),14.);
+      col+=vec3(.23,.135,.064)*trail*twilightSea*day;
      }
      gl_FragColor=vec4(col,1.);`);
   mat.fragmentShader=s;return mat;

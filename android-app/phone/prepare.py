@@ -16,31 +16,29 @@ def prepare(folder):
     a = s.index('<label class="incident-choice">ASET DROPBOX')
     b = s.index('</label>', a) + len('</label>')
     s = s[:a] + '''<div class="incident-choice" style="text-align:left">
-    <strong style="color:#83f6d4;font-size:12px">TERSIMPAN DI HP · v4.60</strong>
+    <strong style="color:#83f6d4;font-size:12px">HP LOKAL · v4.61 · WAKTU 1×</strong>
     <small id="phone-assets" role="status" style="display:block;line-height:1.4;color:#d9eafa">Membaca peta lokal…</small>
     <small id="phone-services" style="display:block;line-height:1.4;color:#d9eafa"></small></div>''' + s[b:]
     html.write_text(s)
     anchor = '<script src="../legenda/three.min.js"></script>'
     edit(html, anchor, '''<script>
-    window.skyPhoneLive = new URLSearchParams(location.search).get('data') === 'live';
-    if (!window.skyPhoneLive) {
+
       document.querySelector('.weather-live-actions').style.display='none';
       document.getElementById('radar-live').style.display='none';
-    }
     </script>''' + anchor)
     edit(html, '<script src="ultra.js?v=458"></script>', '''<script src="ultra.js?v=458"></script>
     <script>
     const phoneRegions=window.SKY_ULTRA_REGIONS;
     const count4k=phoneRegions.filter(r=>r.width===4096).length;
     document.getElementById('phone-assets').textContent=phoneRegions.length+' citra satelit'+(count4k?' · '+count4k+' wilayah 4K':'')+' · Peta elevasi lokal';
-    document.getElementById('phone-services').textContent=window.skyPhoneLive?'Cuaca dan radar aktual bila tersedia':'Tanpa internet · Cuaca dan radar simulasi';
+    document.getElementById('phone-services').textContent='Tanpa internet · Grafis, cuaca dan radar diproses di HP';
     </script>''')
     engine = folder/'flight.js'
     src = engine.read_text()
     i = src.index("window.SkyUltra.bind($('pro-atlas-files')")
     j = src.index("reset('takeoff');initSelectors()",i)
     engine.write_text(src[:i]+src[j:])
-    edit(engine,'WX.locationChanged()}requestAnimationFrame(loop)',"if(window.skyPhoneLive)WX.locationChanged();else WX.manual('scattered')}requestAnimationFrame(loop)")
+    edit(engine,'WX.locationChanged()}requestAnimationFrame(loop)',"WX.manual('scattered')}requestAnimationFrame(loop)")
     edit(engine,'if(cityDetail&&nightContains(cityDetail,p,.16)||cityPending||t-cityRequestAt<45000)return;', 'return; // Night lights are packaged with the phone build.')
     # Remove unreachable remote night image fetch from the packaged engine.
     s=engine.read_text()
@@ -53,10 +51,20 @@ def prepare(folder):
      graphicsMode='auto';$('graphics-quality').value='auto';
      renderer=new T.WebGLRenderer({canvas:$('scene'),antialias:false,alpha:false,powerPreference:'default'});
     }""")
-    edit(folder/'radar.js',"function init(){","function init(){if(!window.skyPhoneLive)setMode('sim');")
-    edit(folder/'weather.js',"let callbacks=null,mode='live',","let callbacks=null,mode=window.skyPhoneLive?'live':'scattered',")
+    edit(folder/'radar.js',"function init(){","function init(){setMode('sim');")
+    edit(folder/'weather.js',"let callbacks=null,mode='live',","let callbacks=null,mode='scattered',")
+    edit(html,'<b>SKYWAYS</b>','<b style="color:#91f5d6">HP LOKAL</b>')
+    edit(html,'Cuaca terkini','Cuaca simulasi')
+    edit(html,'Data aktual mengikuti laporan/model terbaru yang tersedia, bukan pengukuran setiap detik.','Cuaca diproses sepenuhnya di HP.')
+    edit(html,'LIVE BELUM TERSEDIA','RADAR SIM • HP')
+    edit(folder/'radar.js',"if(m!=='live'&&m!=='sim')","if(m!=='sim')")
+    edit(folder/'weather.js',"function live(){if(mode!=='live'){mode='live';current=null;sampleLoc=null;status='offline';lastLoc=null}request(callbacks.location(),true)}","function live(){return false}")
+    # Only local simulated data is reachable, including via embedded controls.
     # Keep the local routines. Do not enqueue network requests in either mode.
     for name,begin,end,replacement in [
+        ('elevation.js',' async function tile(z,x,y){',' function plan(lat,lon,span,high,low){',''),
+        ('weather.js',' async function getJson(url,signal){',' function manual(which){',' async function request(){return false}\n'),
+        ('radar.js',' async function refresh(p,now=Date.now()){',' function stop(){',' async function refresh(){return false}\n'),
         ('airport-layout.js',' async function load(ap){',' function project(',' async function load(ap){return get(ap)}\n'),
         ('navigation.js',' async function imageAt(lat,lon,span=.12,refine=false){',' function fitMapImage(',''' async function imageAt(lat,lon,span=.12){
   if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>84)return null;
@@ -83,6 +91,36 @@ def prepare(folder):
     s=s[:a]+' const generation=0;\n function available(){return regions}\n'+s[b:]
     s=s.replace('importFiles,bind,readPack,hasLocal:id=>imports.has(id),','')
     p.write_text(s)
+
+    # Phone-only physics and 1x route. Leave the public web game unchanged.
+    here=Path(__file__).parent
+    perf=folder/'performance.js'
+    perf.write_text(perf.read_text()+'\n'+(here/'local-flight.js').read_text())
+    routes=folder/'routes.js'
+    edit(routes,'speedup:Math.max(25,Math.round(km/14))','speedup:1')
+    edit(routes,'Math.max(0,dt)*r.speedup/1000','Math.max(0,dt)/1000')
+    t=routes.read_text().replace('point(r.from,r.to,','point(r.start||r.from,r.to,')
+    assert t.count('Math.round(r.km/850*60)')==2
+    routes.write_text(t.replace('Math.round(r.km/850*60)',"SkyLocal.eta(SkyPerformance.get($('fleet-select').value),r.km)").replace('perkiraan jelajah nyata','estimasi jelajah 1×'))
+    s=engine.read_text()
+    local=(here/'route-flight.js').read_text()
+    a=s.index('function beginCruise()')
+    b=s.index('function beginApproach()',a)
+    c=s.index('function cruiseSim(',b)
+    d=s.index('function updateCruiseMap()',c)
+    engine.write_text(s[:a]+local+s[b:c]+s[d:])
+    edit(engine,"'JELAJAH ×'+(photoMode()?Math.round(r.speedup*.25):r.speedup)","((state.vs>1?'NAIK':state.vs<-1?'TURUN':'JELAJAH')+' 1× • '+Math.round(speedGS(state)*3.6)+' km/j')")
+    edit(engine,'const availableThr=SkyPanels.motion(panelState,dt,s.thr);','const availableThr=SkyLocal.response(s,SkyPanels.motion(panelState,dt,s.thr),dt,SkyPerformance.get(variant).prop);')
+    edit(engine,'-Math.sin(s.r)*rad(13)','SkyLocal.turnRate(s.r,s.v)')
+    edit(engine,'SkyPerformance.airStep(prof,s.v,speedAltitude(s),availableThr,s.flaps,s.gear,s.spoiler,dt)','SkyLocal.airStep(prof,s,speedAltitude(s),availableThr,dt)')
+    edit(engine,'s.ground?0:s.assist?.065:.30','s.ground?0:1')
+    edit(engine,"'IAS EST '+Math.round(speedIAS(s)","'HP LOKAL • 1× • '+Math.round(speedGS(s)*3.6)+' km/j • IAS EST '+Math.round(speedIAS(s)")
+    # Keep one second of airborne travel per elapsed second even at low frame
+    # rates. Ignore hidden frames and cap long stalls at one second of work.
+    edit(engine,'const dt=clamp((t-last)/1000,0,.12);last=t;acc+=dt;', 'const dt=SkyLocal.frameSeconds(t-last,!started||paused||document.hidden);last=t;acc+=dt;')
+    # Prioritise the nearest cloud interiors during heavy rain. Sprites fill the distance.
+    edit(engine,'near.slice(0,SkyProUltra.preset(graphicsMode).cloudVolumes)','near.slice(0,st.storm>.5?3:SkyProUltra.preset(graphicsMode).cloudVolumes)')
+    edit(engine,'u.sampleSteps.value=SkyProUltra.preset(graphicsMode).cloudSteps;', 'u.sampleSteps.value=Math.min(st.storm>.5?32:64,SkyProUltra.preset(graphicsMode).cloudSteps);')
 
 if __name__=='__main__':
     prepare(Path(sys.argv[1]))
