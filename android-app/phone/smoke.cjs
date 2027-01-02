@@ -109,13 +109,13 @@ async function checkNav(b){
  const errors=[],req=[];
  p.on('pageerror',e=>{errors.push(e.message);console.error(e.message)});
  const base='flight/';
- let source=fs.readFileSync(base+'index.html','utf8');
- let html=source.slice(0,source.indexOf('<body'))+'<body>'+source.match(/<aside id="nav-panel"[\s\S]+?<\/aside>/)[0]+'<button id="nav-launch"></button><script>window.skyHybrid='+online+'; document.body.classList.toggle("nav-online",window.skyHybrid);</script><script src="navigation.js"></script><script src="radar.js"></script></body></html>';
+ const source=fs.readFileSync(base+'index.html','utf8');
+ const html=source.slice(0,source.indexOf('<body'))+'<body>'+source.match(/<aside id="nav-panel"[\s\S]+?<\/aside>/)[0]+'<button id="nav-launch"></button><script>window.skyHybrid='+online+'; document.body.classList.toggle("nav-online",window.skyHybrid);</script><script src="navigation.js"></script><script src="radar.js"></script></body></html>';
  await p.route('**/*',r=>{
   const path=new URL(r.request().url()).pathname.split('/').pop();
   if(path==='traffic-live'){
    req.push(r.request().url());
-   const ac=Array.from({length:19},(_,i)=>({hex:(0xab1234+i).toString(16),flight:'GIA'+(105+i),lat:-4.078+(i===0?.81:1.51*Math.cos(i*1.6)*Math.sin(i)),lon:107.868+(i===0?.62:1.47*Math.cos(i*3.7)),seen_pos:1,track:i===3?undefined:65*i%360,gs:425,t:'A320',alt_baro:27000}));
+   const ac=Array.from({length:19},(_,i)=>({hex:(0xab1234+i).toString(16),flight:'GIA'+(105+i),lat:-4.0+(i===0?.81:1.51*Math.cos(i*1.6)*Math.sin(i)),lon:108.0+(i===0?.62:1.47*Math.cos(i*3.7)),seen_pos:1,track:i===3?undefined:65*i%360,gs:425,t:'A320',alt_baro:27000}));
    return r.fulfill({json:{now:Date.now(),ac}});
   }
   if(!path)return r.fulfill({contentType:'text/html',body:html});
@@ -124,7 +124,8 @@ async function checkNav(b){
  });
  await p.goto('https://appassets.androidplatform.net/flight/');
  await p.evaluate(()=>{
-  const state={started:true,heading:30,lat:-4.078,lon:107.868,clouds:[],cloudWeather:'MODEL 08:15 UTC'};
+   window.SkyUltra={select:()=>null};
+  const state={started:true,heading:30,lat:-4.0,lon:108.0,clouds:[],cloudWeather:'MODEL 08:15 UTC'};
   window.draw=()=>SkyNav.draw(state);
   SkyNav.init({state:()=>state});draw();document.getElementById('nav-full').click();
  });
