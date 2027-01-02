@@ -300,8 +300,8 @@ public final class MainActivity extends Activity {
                 if(n<buf.length&&v.matches("[0-9]{1,3}\\.[0-9]{1,3}")){
                     String[] parts=v.split("\\.");
                     int major=Integer.parseInt(parts[0]),minor=Integer.parseInt(parts[1]);
-                    if(major>4||(major==4&&minor>65))return "Pembaruan v"+v+" tersedia. Periksa folder Skyways di Dropbox.";
-                    return "Versi HP 4.65 sudah terbaru.";
+                    if(major>4||(major==4&&minor>66))return "Pembaruan v"+v+" tersedia. Periksa folder Skyways di Dropbox.";
+                    return "Versi HP 4.66 sudah terbaru.";
                 }
             }
         }catch(IOException|RuntimeException ignored){
@@ -319,7 +319,7 @@ public final class MainActivity extends Activity {
         menu.setPadding(dp(22),dp(18),dp(22),dp(18));
         scroll.addView(menu,new ScrollView.LayoutParams(-1,-2));
         add(menu,label("✈   SKYWAYS",32,0xfff0f8ff,Typeface.BOLD),0);
-        add(menu,label("HP LOKAL   /   4.65   •   1×",13,0xff83f6d4,Typeface.BOLD),4);
+        add(menu,label("HP LOKAL   /   4.66   •   1×",13,0xff83f6d4,Typeface.BOLD),4);
         add(menu,label("Grafis di HP • Cuaca dan radar via internet",15,0xffcee4ee,Typeface.NORMAL),8);
         add(menu,card("Terbang LIVE",0xff087869,new View.OnClickListener(){
             public void onClick(View v){launch(HYBRID_FLIGHT);}

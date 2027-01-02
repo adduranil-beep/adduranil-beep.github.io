@@ -52,7 +52,7 @@ window.addEventListener('load',()=>{
   el('pilot-name').dispatchEvent(new Event('input',{bubbles:true}));
   document.querySelector('[data-mission="free"]').click();
   el('view').click();
-  if(hybrid)SkyRadar.toggle(true);
+  if(hybrid)el('nav-full').click();
   const check=setInterval(()=>{
    const altitude=Number(el('metric-alt').textContent.replace(/\D/g,''));
    const speed=Number(el('metric-speed').textContent.replace(/\D/g,''));
@@ -60,6 +60,9 @@ window.addEventListener('load',()=>{
       !el('scene').width||!el('scene').height||SkyRadar.status().mode!==(hybrid?'live':'sim'))return;
    if(hybrid){
     if(SkyWeather.mode!=='live'||SkyWeather.status==='loading'||SkyRadar.status().loading||!SkyRadar.status().next)return;
+    if(!el('nav-panel').classList.contains('expanded')||SkyRadar.status().open||
+       !el('nav-traffic-info').dataset.state||!el('nav-traffic').offsetWidth)return;
+    console.log('SKYWAYS_NAV',el('nav-traffic').textContent,el('nav-traffic-info').dataset.state);
     console.log('SKYWAYS_SOURCES',SkyWeather.status,SkyWeather.current?.source||'SIM',SkyRadar.status().stamp?'ADS-B':'SIM');
    }
    clearInterval(check);
@@ -67,7 +70,7 @@ window.addEventListener('load',()=>{
     const mark=document.createElement('div');
     mark.style='position:fixed;top:14%;left:30%;z-index:2147483640;color:white;background:black;font:24px monospace;padding:6px';
     mark.textContent='FLIGHT '+altitude+' FT '+speed+' KT';
-    document.body.appendChild(mark);
+    if(!hybrid)document.body.appendChild(mark);
     console.log('SKYWAYS_FLIGHT_OK',altitude,speed);
    }));
   },1000);

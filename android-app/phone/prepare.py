@@ -16,7 +16,7 @@ def prepare(folder):
     a = s.index('<label class="incident-choice">ASET DROPBOX')
     b = s.index('</label>', a) + len('</label>')
     s = s[:a] + '''<div class="incident-choice" style="text-align:left">
-    <strong style="color:#83f6d4;font-size:12px">HP LOKAL · v4.65 · WAKTU 1×</strong>
+    <strong style="color:#83f6d4;font-size:12px">HP LOKAL · v4.66 · WAKTU 1×</strong>
     <small id="phone-assets" role="status" style="display:block;line-height:1.4;color:#d9eafa">Membaca peta lokal…</small>
     <small id="phone-services" style="display:block;line-height:1.4;color:#d9eafa"></small></div>''' + s[b:]
     html.write_text(s)
@@ -35,6 +35,16 @@ def prepare(folder):
     document.getElementById('phone-assets').textContent=phoneRegions.length+' citra satelit'+(count4k?' · '+count4k+' wilayah 4K':'')+' · Peta elevasi lokal';
     document.getElementById('phone-services').textContent=window.skyHybrid?'HYBRID · Cuaca area dan radar ADS-B · Grafis lokal':'Tanpa internet · Grafis, cuaca dan radar diproses di HP';
     </script>''')
+    edit(html,'<div class="nav-zoom">','''<button id="nav-traffic" type="button" aria-pressed="true" aria-label="Lalu lintas ADS-B">ADS-B</button><div class="nav-zoom">''')
+    edit(html,'<span id="nav-scale">','''<span id="nav-traffic-info" hidden></span><span id="nav-scale">''')
+    edit(html,'#nav-weather-bar{display:none}', '''#nav-traffic{display:none}
+    body.nav-online #nav-panel.expanded #nav-traffic{display:block;min-height:34px;padding:5px 10px;color:#ffda81;font:bold 12px system-ui;border:1px solid #e9b54599;background:#3e3726}
+    #nav-traffic[aria-pressed="false"]{opacity:.65}
+    #nav-traffic-info{color:#ffda81;text-align:center;font:600 11px system-ui}
+    #nav-panel.expanded .nav-read{align-items:center;flex-wrap:wrap}
+    @media(max-width:570px){#nav-traffic-info{flex-basis:100%;order:3}}
+    #nav-weather-bar{display:none}''')
+    edit(html,"if(!window.skyHybrid){", "document.body.classList.toggle('nav-online',window.skyHybrid);if(!window.skyHybrid){")
     engine = folder/'flight.js'
     src = engine.read_text()
     i = src.index("window.SkyUltra.bind($('pro-atlas-files')")
@@ -78,7 +88,7 @@ def prepare(folder):
     edit(radar,"open=false,mode='live',","open=false,mode=window.skyHybrid?'live':'sim',")
     edit(radar,"function init(){","function init(){setMode(mode);")
     edit(radar,"if(m!=='live'&&m!=='sim')","if(m!=='sim'&&(!window.skyHybrid||m!=='live'))")
-    edit(radar,"if(!open||mode!=='live'||loading","if(!window.skyHybrid||!open||mode!=='live'||loading")
+    edit(radar,"if((!fromMap&&","if(!window.skyHybrid||(!fromMap&&")
     s=radar.read_text()
     i=s.index(' const native=')
     j=s.index(' const airliner=',i)
