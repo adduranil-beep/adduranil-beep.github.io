@@ -39,23 +39,29 @@ with zipfile.ZipFile('base/base.apk') as z:
 assert html.count('</body>')==1
 driver=r"""<script>
 window.addEventListener('load',()=>{
+ const hybrid=window.skyHybrid;
  const el=id=>document.getElementById(id);
  const start=setInterval(()=>{
   if(el('airline-select').options.length<2)return;
   clearInterval(start);
   if(!el('phone-assets').textContent.includes('26 citra satelit')||
-     !el('phone-services').textContent.includes('Tanpa internet'))return;
+     !el('phone-services').textContent.includes(hybrid?'HYBRID':'Tanpa internet'))return;
   el('graphics-quality').value='auto';
   el('graphics-quality').dispatchEvent(new Event('change',{bubbles:true}));
   el('pilot-name').value='Test';
   el('pilot-name').dispatchEvent(new Event('input',{bubbles:true}));
   document.querySelector('[data-mission="free"]').click();
   el('view').click();
+  if(hybrid)SkyRadar.toggle(true);
   const check=setInterval(()=>{
    const altitude=Number(el('metric-alt').textContent.replace(/\D/g,''));
    const speed=Number(el('metric-speed').textContent.replace(/\D/g,''));
    if(!el('overlay').hidden||!el('err').hidden||altitude<=300||speed<=100||
-      !el('scene').width||!el('scene').height||SkyRadar.status().mode!=='sim')return;
+      !el('scene').width||!el('scene').height||SkyRadar.status().mode!==(hybrid?'live':'sim'))return;
+   if(hybrid){
+    if(SkyWeather.mode!=='live'||SkyWeather.status==='loading'||SkyRadar.status().loading||!SkyRadar.status().next)return;
+    console.log('SKYWAYS_SOURCES',SkyWeather.status,SkyWeather.current?.source||'SIM',SkyRadar.status().stamp?'ADS-B':'SIM');
+   }
    clearInterval(check);
    requestAnimationFrame(()=>requestAnimationFrame(()=>{
     const mark=document.createElement('div');
@@ -85,10 +91,12 @@ done
 adb shell wm size 920x560
 adb shell wm density 160
 adb shell input keyevent 82
+if [ "${SKYWAYS_MODE:-offline}" = offline ]; then
 adb shell cmd connectivity airplane-mode enable
 adb shell svc wifi disable
 adb shell svc data disable
 adb shell settings get global airplane_mode_on | grep -Fx 1
+fi
 adb install -t trial.apk
 adb shell am start -W -n id.sofiaali.skyways.hp463/id.sofiaali.games.MainActivity
 # Use accessibility labels and prove a flight opens, not just an Activity.
@@ -130,7 +138,11 @@ tap_label() {
 }
 sleep 3
 adb exec-out screencap -p > screen-launcher.png
-tap_label '^Terbang offline$'
+if [ "${SKYWAYS_MODE:-offline}" = hybrid ]; then
+  tap_label '^Terbang LIVE$'
+else
+  tap_label '^Terbang offline$'
+fi
 # Check the in-flight HUD and capture the display, even if the WebView
 # accessibility tree is empty. The test marker reports live HUD values.
 for i in {1..42}; do
@@ -151,4 +163,5 @@ adb shell dumpsys webviewupdate | grep 'Current WebView package' || true
 adb shell dumpsys activity activities |grep -m1 "id.sofiaali.skyways.hp463/" > activity.txt || true
 test -s activity.txt
 adb logcat -d -s chromium:E AndroidRuntime:E |tail -25
-echo "PASS: Android offline WebView entered free flight; screen-flight.png records the rendered view."
+if [ "${SKYWAYS_MODE:-offline}" = hybrid ]; then adb logcat -d -s chromium |grep SKYWAYS_SOURCES; fi
+echo "PASS: Android ${SKYWAYS_MODE:-offline} WebView entered free flight; screen-flight.png records the rendered view."

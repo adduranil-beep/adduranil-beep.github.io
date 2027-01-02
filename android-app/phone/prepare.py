@@ -16,29 +16,31 @@ def prepare(folder):
     a = s.index('<label class="incident-choice">ASET DROPBOX')
     b = s.index('</label>', a) + len('</label>')
     s = s[:a] + '''<div class="incident-choice" style="text-align:left">
-    <strong style="color:#83f6d4;font-size:12px">HP LOKAL · v4.63 · WAKTU 1×</strong>
+    <strong style="color:#83f6d4;font-size:12px">HP LOKAL · v4.64 · WAKTU 1×</strong>
     <small id="phone-assets" role="status" style="display:block;line-height:1.4;color:#d9eafa">Membaca peta lokal…</small>
     <small id="phone-services" style="display:block;line-height:1.4;color:#d9eafa"></small></div>''' + s[b:]
     html.write_text(s)
-    anchor = '<script src="../legenda/three.min.js"></script>'
-    edit(html, anchor, '''<script>
-
-      document.querySelector('.weather-live-actions').style.display='none';
-      document.getElementById('radar-live').style.display='none';
-    </script>''' + anchor)
+    anchor='<script src="weather.js"></script>'
+    edit(html,anchor,'''<script>
+      window.skyHybrid=location.search==='?hybrid=1';
+      if(!window.skyHybrid){
+       document.querySelector('.weather-live-actions').style.display='none';
+       document.getElementById('radar-live').style.display='none';
+      }
+    </script>'''+anchor)
     edit(html, '<script src="ultra.js?v=458"></script>', '''<script src="ultra.js?v=458"></script>
     <script>
     const phoneRegions=window.SKY_ULTRA_REGIONS;
     const count4k=phoneRegions.filter(r=>r.width===4096).length;
     document.getElementById('phone-assets').textContent=phoneRegions.length+' citra satelit'+(count4k?' · '+count4k+' wilayah 4K':'')+' · Peta elevasi lokal';
-    document.getElementById('phone-services').textContent='Tanpa internet · Grafis, cuaca dan radar diproses di HP';
+    document.getElementById('phone-services').textContent=window.skyHybrid?'HYBRID · Cuaca area dan radar ADS-B · Grafis lokal':'Tanpa internet · Grafis, cuaca dan radar diproses di HP';
     </script>''')
     engine = folder/'flight.js'
     src = engine.read_text()
     i = src.index("window.SkyUltra.bind($('pro-atlas-files')")
     j = src.index("reset('takeoff');initSelectors()",i)
     engine.write_text(src[:i]+src[j:])
-    edit(engine,'WX.locationChanged()}requestAnimationFrame(loop)',"WX.manual('scattered')}requestAnimationFrame(loop)")
+    edit(engine,'WX.locationChanged()}requestAnimationFrame(loop)',"if(window.skyHybrid)WX.locationChanged();else WX.manual('scattered')}requestAnimationFrame(loop)")
     edit(engine,'if(cityDetail&&nightContains(cityDetail,p,.16)||cityPending||t-cityRequestAt<45000)return;', 'return; // Night lights are packaged with the phone build.')
     # Remove unreachable remote night image fetch from the packaged engine.
     s=engine.read_text()
@@ -51,20 +53,59 @@ def prepare(folder):
      graphicsMode='auto';$('graphics-quality').value='auto';
      renderer=new T.WebGLRenderer({canvas:$('scene'),antialias:false,alpha:false,powerPreference:'default'});
     }""")
-    edit(folder/'radar.js',"function init(){","function init(){setMode('sim');")
-    edit(folder/'weather.js',"let callbacks=null,mode='live',","let callbacks=null,mode='scattered',")
     edit(html,'<b>SKYWAYS</b>','<b style="color:#91f5d6">HP LOKAL</b>')
-    edit(html,'Cuaca terkini','Cuaca simulasi')
-    edit(html,'Data aktual mengikuti laporan/model terbaru yang tersedia, bukan pengukuran setiap detik.','Cuaca diproses sepenuhnya di HP.')
-    edit(html,'LIVE BELUM TERSEDIA','RADAR SIM • HP')
-    edit(folder/'radar.js',"if(m!=='live'&&m!=='sim')","if(m!=='sim')")
-    edit(folder/'weather.js',"function live(){if(mode!=='live'){mode='live';current=null;sampleLoc=null;status='offline';lastLoc=null}request(callbacks.location(),true)}","function live(){return false}")
-    # Only local simulated data is reachable, including via embedded controls.
-    # Keep the local routines. Do not enqueue network requests in either mode.
+    # Data access is opt-in per launch. Only the native game can service
+    # these three origin-relative requests, with fixed upstream hosts.
+    weather=folder/'weather.js'
+    radar=folder/'radar.js'
+    edit(weather,"const NATIVE=location.hostname==='appassets.androidplatform.net';","const NATIVE=true;")
+    edit(weather,"let callbacks=null,mode='live',","let callbacks=null,mode=window.skyHybrid?'live':'scattered',")
+    edit(weather,"if(mode!=='live'||!callbacks)return;", "if(!window.skyHybrid||mode!=='live'||!callbacks)return;")
+    edit(weather,"function live(){","function live(){if(!window.skyHybrid)return false;")
+    edit(weather,"if(pending||now<backoffUntil", """if(status==='offline'&&now-lastReq>=30000)force=true;
+  if(pending||now<backoffUntil""")
+    edit(weather,"document.addEventListener('visibilitychange'", """window.addEventListener('online',()=>{
+   if(window.skyHybrid&&!document.hidden&&callbacks.started()&&mode==='live')request(callbacks.location(),true);
+  });
+  document.addEventListener('visibilitychange'""")
+    edit(weather,"(old?'Terakhir • ':'')+title","(old?'Terakhir • ':'LIVE • ')+title")
+    edit(weather,"'Cuaca: '+(st==='loading'?'memuat…':'offline')","'Cuaca: '+(st==='loading'?'memuat…':'SIM • offline')")
+    s=weather.read_text()
+    i=s.index('if(NATIVE)return ')
+    j=s.index(' const cacheKey=',i)
+    weather.write_text(s[:i]+"""return '/flight/weather-live?lat='+lat+'&lon='+lon}
+"""+s[j:])
+    edit(radar,"open=false,mode='live',","open=false,mode=window.skyHybrid?'live':'sim',")
+    edit(radar,"function init(){","function init(){setMode(mode);")
+    edit(radar,"if(m!=='live'&&m!=='sim')","if(m!=='sim'&&(!window.skyHybrid||m!=='live'))")
+    edit(radar,"if(!open||mode!=='live'||loading","if(!window.skyHybrid||!open||mode!=='live'||loading")
+    s=radar.read_text()
+    i=s.index(' const native=')
+    j=s.index(' const airliner=',i)
+    s=s[:i]+" const native=true,POLL_INTERVAL=INTERVAL;\n"+s[j:]
+    i=s.index(' function url(p)')
+    j=s.index(' async function refresh',i)
+    radar.write_text(s[:i]+""" function url(p){return '/flight/traffic-live?lat='+p.lat.toFixed(2)+'&lon='+p.lon.toFixed(2)}
+"""+s[j:])
+    # Do not label generated traffic LIVE, even while retrying.
+    edit(radar,"const rows=mode==='sim'?simulated(t,range):usable?locate(snap.contacts,p,range,now):[];",
+         "const fallback=mode==='live'&&!usable&&!loading,rows=mode==='sim'||fallback?simulated(t,range):usable?locate(snap.contacts,p,range,now):[];")
+    edit(radar,"textContent=label;$('radar-state').dataset.sim=String(mode==='sim')",
+         "textContent=fallback?'SIM • ADS-B TIDAK TERSEDIA':label;$('radar-state').dataset.sim=String(mode==='sim'||fallback)")
+    edit(radar,"if(mode==='sim')return {available:true,sim:true", """if(mode==='sim'||(!loading&&(!snap||now-snap.stamp>MAX_AGE||polar(p,snap.center).nm+range>RADIUS)))return {available:true,sim:true""")
+    edit(radar,"controller=null;loading=false}", "controller=null;loading=false;if(status==='Memuat ADS-B…')status=''}")
+    edit(engine,"const fps=phoneFrames?.stats().fps;", """if(window.skyHybrid){
+  const stamp=new Date(),utc=stamp.toISOString().slice(11,16)+' UTC';
+  let clock=utc;
+  if(WX.mode==='live'&&WX.current?.timezone&&WX.current.timezone!=='UTC'){
+   try{clock+=' • '+stamp.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit',timeZone:WX.current.timezone})+' '+WX.current.timezone}catch{}
+  }
+  data.unshift(clock);
+ }
+ const fps=phoneFrames?.stats().fps;""")
+    # Keep all scenery and terrain on-device, including hybrid flights.
     for name,begin,end,replacement in [
         ('elevation.js',' async function tile(z,x,y){',' function plan(lat,lon,span,high,low){',''),
-        ('weather.js',' async function getJson(url,signal){',' function manual(which){',' async function request(){return false}\n'),
-        ('radar.js',' async function refresh(p,now=Date.now()){',' function stop(){',' async function refresh(){return false}\n'),
         ('airport-layout.js',' async function load(ap){',' function project(',' async function load(ap){return get(ap)}\n'),
         ('navigation.js',' async function imageAt(lat,lon,span=.12,refine=false){',' function fitMapImage(',''' async function imageAt(lat,lon,span=.12){
   if(!Number.isFinite(lat)||!Number.isFinite(lon)||Math.abs(lat)>84)return null;

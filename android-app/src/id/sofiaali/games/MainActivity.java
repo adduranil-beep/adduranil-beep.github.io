@@ -64,6 +64,7 @@ public final class MainActivity extends Activity {
     static final String ONLINE_FLIGHT = ONLINE+"flight/";
     private WebView game;
     private volatile String current;
+    private volatile boolean hybridSession;
     private volatile boolean cbForeground,cbFocused,cbFlightSession;
     private long lastCbHaptic=-10000,lastTouchHaptic=-10000;
     private volatile TextToSpeech radioTts;
@@ -223,6 +224,7 @@ public final class MainActivity extends Activity {
         finishAtlas(uri);
     }
     private void releaseGame() {
+        hybridSession=false;
         finishAtlas(null);
         cbFlightSession=false;cancelCbHaptic();releaseRadio();
         WebView previous = game;
@@ -298,14 +300,15 @@ public final class MainActivity extends Activity {
                 if(n<buf.length&&v.matches("[0-9]{1,3}\\.[0-9]{1,3}")){
                     String[] parts=v.split("\\.");
                     int major=Integer.parseInt(parts[0]),minor=Integer.parseInt(parts[1]);
-                    if(major>4||(major==4&&minor>63))return "Pembaruan v"+v+" tersedia. Periksa folder Skyways di Dropbox.";
-                    return "Versi HP 4.63 sudah terbaru.";
+                    if(major>4||(major==4&&minor>64))return "Pembaruan v"+v+" tersedia. Periksa folder Skyways di Dropbox.";
+                    return "Versi HP 4.64 sudah terbaru.";
                 }
             }
         }catch(IOException|RuntimeException ignored){
         }finally{if(cn!=null)cn.disconnect();}
         return "Versi belum bisa diperiksa. Penerbangan lokal tetap tersedia.";
     }
+    private static final String HYBRID_FLIGHT=ORIGIN+"/flight/?hybrid=1";
     private void phoneHome(){
         ScrollView scroll=new ScrollView(this);
         scroll.setFillViewport(true);
@@ -316,13 +319,17 @@ public final class MainActivity extends Activity {
         menu.setPadding(dp(22),dp(18),dp(22),dp(18));
         scroll.addView(menu,new ScrollView.LayoutParams(-1,-2));
         add(menu,label("✈   SKYWAYS",32,0xfff0f8ff,Typeface.BOLD),0);
-        add(menu,label("HP LOKAL   /   4.63   •   1×",13,0xff83f6d4,Typeface.BOLD),4);
-        add(menu,label("Pesawat, bandara, peta, medan dan suara sudah ada di HP.",15,0xffcee4ee,Typeface.NORMAL),15);
-        add(menu,card("Terbang offline",0xff087869,new View.OnClickListener(){
+        add(menu,label("HP LOKAL   /   4.64   •   1×",13,0xff83f6d4,Typeface.BOLD),4);
+        add(menu,label("Grafis di HP • Cuaca dan radar via internet",15,0xffcee4ee,Typeface.NORMAL),8);
+        add(menu,card("Terbang LIVE",0xff087869,new View.OnClickListener(){
+            public void onClick(View v){launch(HYBRID_FLIGHT);}
+        }),12);
+        add(menu,label("Lokasi pesawat simulasi tanpa GPS HP. Jika data tidak tersedia, penerbangan tetap berjalan.",13,0xffc7e0e9,Typeface.NORMAL),4);
+        add(menu,card("Terbang offline",0xff255378,new View.OnClickListener(){
             public void onClick(View v){launch(ORIGIN+"/flight/");}
-        }),22);
+        }),10);
         add(menu,label("Cuaca dan radar simulasi. Bisa dimainkan tanpa sinyal.",13,0xffc7e0e9,Typeface.NORMAL),5);
-        final TextView status=label("Internet hanya digunakan saat memeriksa versi.",13,0xffc7e0e9,Typeface.NORMAL);
+        final TextView status=label("Cek versi tanpa mengunduh aset game.",13,0xffc7e0e9,Typeface.NORMAL);
         add(menu,card("Cek pembaruan",0xff255378,new View.OnClickListener(){
             public void onClick(final View v){
                 v.setEnabled(false);status.setText("Memeriksa versi…");
@@ -477,6 +484,7 @@ public final class MainActivity extends Activity {
             c.setRequestMethod("GET");c.setRequestProperty("Accept","application/json");
             c.setRequestProperty("User-Agent","SkywaysGame/2.4 (Civil flight game)");
             int status=c.getResponseCode();
+            if(status==429)return trafficLimit(c.getHeaderField("Retry-After"));
             byte[] bytes;
             if(status==204)bytes="[]".getBytes("UTF-8");
             else if(status==200){
@@ -677,7 +685,7 @@ public final class MainActivity extends Activity {
             if("/flight/airport-layout".equals(path)||"/flight/night-live".equals(path)||
                 "/flight/satellite-live".equals(path)||"/flight/elevation-live".equals(path))
                 return failure(404,"Packaged scenery");
-            if("/flight/weather-live".equals(path)||"/flight/metar-live".equals(path)||"/flight/traffic-live".equals(path))
+            if((!hybridSession||!HYBRID_FLIGHT.equals(current))&&("/flight/weather-live".equals(path)||"/flight/metar-live".equals(path)||"/flight/traffic-live".equals(path)))
                 return failure(403,"Simulation mode");
         }
         if(local(uri)&&"/flight/cb-haptic".equals(uri.getPath()))return cbHapticRequest(request);
@@ -734,6 +742,7 @@ public final class MainActivity extends Activity {
     private void launchGame(String url) {
         if(!local(Uri.parse(url)))return;
         releaseGame();
+        hybridSession=HYBRID_FLIGHT.equals(url);
         current=url;cbFlightSession=url.startsWith(ORIGIN+"/flight/");if(cbFlightSession)initRadio();game=new WebView(this);game.setBackgroundColor(0xff101a35);
         WebSettings s=game.getSettings();s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);s.setAllowContentAccess(false);s.setAllowFileAccessFromFileURLs(false);
