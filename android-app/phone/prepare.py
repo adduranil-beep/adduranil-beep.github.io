@@ -118,6 +118,15 @@ def prepare(folder):
     # Keep one second of airborne travel per elapsed second even at low frame
     # rates. Ignore hidden frames and cap long stalls at one second of work.
     edit(engine,'const dt=clamp((t-last)/1000,0,.12);last=t;acc+=dt;', 'const dt=SkyLocal.frameSeconds(t-last,!started||paused||document.hidden);last=t;acc+=dt;')
+    # Store one reference per populated uniform, even when two slots
+    # sample the same local image. Keep the separate land-cover texture.
+    edit(engine,'const texture=satelliteTexture(im);','const texture=phoneFrames.borrow(im,satelliteTexture);')
+    edit(engine,'old.dispose();d.textures=d.textures.filter(t=>t!==old)',
+         'phoneFrames.release(old);const index=d.textures.indexOf(old);if(index>=0)d.textures.splice(index,1)')
+    edit(engine,'root.userData.natural?.textures||[])t.dispose();','root.userData.natural?.textures||[])phoneFrames.release(t);')
+    edit(engine,'const tex=satelliteTexture(im);','const tex=phoneFrames.borrow(im,satelliteTexture);')
+    edit(engine,'if(old&&old!==naturalBlank)old.dispose();u[','if(old&&old!==naturalBlank)phoneFrames.release(old);u[')
+    edit(engine,'if(tex&&tex!==naturalBlank)tex.dispose();','if(tex&&tex!==naturalBlank)phoneFrames.release(tex);')
     # The WebGL layer has its own pixel budget. DOM instruments, atlas, aircraft,
     # simulation and elevation mesh stay independent of the adaptive renderer.
     edit(html,'PRO ULTRA · kualitas sinematik','PRO ULTRA · adaptif 30 FPS')

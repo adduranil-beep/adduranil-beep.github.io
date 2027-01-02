@@ -57,6 +57,28 @@ window.SkyPhoneFrames=(()=>{
   const target=ratio(mode,devicePixelRatio,innerWidth,innerHeight,renderer.capabilities.maxTextureSize);
   if(Math.abs(target-renderer.getPixelRatio())>.01)renderer.setPixelRatio(target);
  }
+ // Near, detail and cruise can reference the same offline region. Keep one
+ // GPU texture until the last binding is gone. No inactive regions are held.
+ const tiles=new Map(),owners=new WeakMap();
+ let reused=0;
+ function borrow(im,create){
+  if(!im.region)return create(im);
+  let entry=tiles.get(im.region);
+  if(!entry){
+   entry={region:im.region,texture:create(im),refs:0};
+   tiles.set(im.region,entry);owners.set(entry.texture,entry);
+  }else reused++;
+  entry.refs++;
+  return entry.texture;
+ }
+ function release(texture){
+  const entry=owners.get(texture);
+  if(entry){
+   if(--entry.refs>0)return;
+   tiles.delete(entry.region);owners.delete(texture);
+  }
+  texture.dispose();
+ }
  // Cache layout only. Instrument needles, warning lights and controls stay live.
  function deck(w,h,aircraft,wide,expanded,tools,calculate){
   const t=performance.now(),a=layout;
@@ -129,6 +151,6 @@ window.SkyPhoneFrames=(()=>{
   const snapshot=job.center;
   return work()?snapshot:null;
  }
- function stats(){return {fps,level,atlasSkips,terrainSwaps}}
- return {due,tune,pressure,ratio,samples,volumeCount,observe,deck,invalidate,stage,cancel,stats,busy:()=>job!==null,covered(){atlasSkips++}};
+ function stats(){return {fps,level,reused,tiles:tiles.size,atlasSkips,terrainSwaps}}
+ return {borrow,release,due,tune,pressure,ratio,samples,volumeCount,observe,deck,invalidate,stage,cancel,stats,busy:()=>job!==null,covered(){atlasSkips++}};
 })();

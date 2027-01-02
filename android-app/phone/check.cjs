@@ -122,6 +122,23 @@ console.log('Real-time distance, wind and climb checks',Object.keys(perf.rows).l
  assert.ok(!src('flight.js').includes('SkyUltra.bind'));
  assert.equal(await N.imageAt(55,65,.1),null);
  assert.equal(await E.loadField(-6.1,106.6,1,true),null);
+ // The first local detail request at CGK overlaps the airport's near tile.
+ const near=await N.imageAt(-6.13,106.65,.12),detail=await N.imageAt(-6.13,106.65,.06);
+ assert.ok(near&&detail);
+ let created=0,disposed=0;
+ const create=im=>{created++;return {image:im.image,dispose(){disposed++}}};
+ const a=frames.borrow(near,create),b=frames.borrow(detail,create);
+ if(entries.length===31)assert.equal(near.region,detail.region);
+ if(near.region===detail.region){
+  assert.equal(a,b);assert.equal(created,1);
+  frames.release(a);assert.equal(disposed,0);
+ }else frames.release(a);
+ const c=frames.borrow(detail,create);
+ frames.release(b);assert.equal(c,b);
+ frames.release(c);assert.equal(disposed,created);
+ assert.equal(frames.stats().tiles,0);
+ assert.equal(flight.split('phoneFrames.borrow(im,satelliteTexture)').length,3);
+ console.log('CGK near/detail texture allocations',created,near.region,detail.region);
  if(entries.length===31){
   const pro=entries.filter(e=>e.width===4096);assert.equal(pro.length,5);
   for(const e of pro){
