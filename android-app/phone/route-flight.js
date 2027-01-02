@@ -18,10 +18,7 @@ function cruiseSim(dt,availableThr=SkyPanels.effective(panelState)){
  const left=r.km*(1-r.progress),command=SkyLocal.profile(p,h,left,r.level,r.arrival);
  const wind=wxData?WX.localWind(WX.windAt(wxData,h),W.heading||0):{x:0,z:0};
  const course=R.bearing({lat:r.lat,lon:r.lon},R.point(r.start,r.to,Math.min(1,r.progress+.0002)))-rad(W.heading||0);
- const maxV=SkyPerformance.target(p,h,availableThr,s.flaps,s.gear,s.spoiler);
- const goal=Math.min(command.goal,maxV);
- const delta=(goal-s.v)*(1-Math.exp(-p.response*dt));
- s.v=Math.max(0,s.v+clamp(delta,-1.45*p.airAccel*dt,p.airAccel*dt));
+ s.v=Math.max(0,s.v+SkyLocal.driveStep(p,s,h,availableThr,dt,command.goal));
  const lift=clamp(speedIAS(s)/p.approach,0,1);
  s.vs=mix(s.vs,Math.min(command.vs,Math.max(0,availableThr-.32)*34)*lift-(1-lift)*8,dt*.65);
  integrateAltitude(s,dt,Math.min(s.y,170));

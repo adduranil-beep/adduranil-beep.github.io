@@ -12,12 +12,32 @@ const SkyLocal=(()=>{
  function turnRate(bank,tas){
   return -9.80665*Math.tan(bank)/Math.max(tas,35);
  }
+ // Both manual and route flight use delivered engine power after spool-up.
+ // P.target sets equilibrium speed, including configuration limits. At low
+ // speed the available acceleration depends on power and airframe drag.
+ function driveStep(p,s,h,thrust,dt,command=Infinity){
+  const power=clamp(thrust,0,1);
+  const goal=Math.min(command,P.target(p,h,power,s.flaps,s.gear,s.spoiler));
+  const drag=(s.gear?.075:0)+.045*s.flaps+.23*s.spoiler;
+  const lapse=1-.24*clamp(h/p.cruiseAlt,0,1);
+  const available=p.airAccel*lapse*Math.max(0,1.62*power-.045-drag);
+  const gain=p.response*(goal>s.v?1+.65*Math.max(0,power-.65):1);
+  const delta=(goal-s.v)*(-Math.expm1(-gain*dt));
+  return clamp(delta,-p.airAccel*1.55*dt,available*dt);
+ }
  function airStep(p,s,h,thrust,dt){
-  // Partition energy between acceleration and climbing. Preserve gear and flap drag.
-  const dv=P.airStep(p,s.v,h,thrust,s.flaps,s.gear,s.spoiler,dt)-s.v;
+  const dv=driveStep(p,s,h,thrust,dt);
   const gravity=9.80665*clamp(s.vs/Math.max(35,s.v),-.30,.30);
   const induced=.32*Math.tan(s.r)**2;
   return Math.max(0,s.v+dv-(gravity+induced)*dt);
+ }
+ // Assist only eases an excessive nose-up request as IAS drops. Do not
+ // override a push, the autopilot, throttle or a normal approach.
+ function assistPitch(p,s,ias,requested,dt){
+  if(!s.assist||s.ap||requested<=0)return requested;
+  const margin=clamp((ias/p.approach-.95)/.40,0,1);
+  const maxPitch=(7+15*margin*margin)*Math.PI/180;
+  return Math.min(requested,Math.max(maxPitch,s.p-10*Math.PI/180*dt));
  }
  function eta(p,km){
   const h=P.routeAltitude(p,km);
@@ -40,5 +60,5 @@ const SkyLocal=(()=>{
   const climb=P.toTAS((p.prop?185:250)*P.KT,h);
   return {vs,goal:Math.min(slow,h<3048?climb:normal)};
  }
- return {frameSeconds,response,turnRate,airStep,eta,track,profile};
+ return {frameSeconds,response,turnRate,driveStep,airStep,assistPitch,eta,track,profile};
 })();
