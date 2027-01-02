@@ -12,9 +12,9 @@ api="$ANDROID_HOME/platforms/android-35/android.jar"
 mkdir -p "$w/classes" "$w/dex"
 sed -e 's/package="id.sofiaali.games"/package="id.sofiaali.skyways.hp461"/' \
     -e 's/android:name=".MainActivity"/android:name="id.sofiaali.games.MainActivity"/' \
-    -e 's/android:label="[^"]*"/android:label="Skyways HP 4.61"/' \
-    -e 's/android:versionCode="[0-9]*"/android:versionCode="94"/' \
-    -e 's/android:versionName="[^"]*"/android:versionName="4.61"/' AndroidManifest.xml > "$w/AndroidManifest.xml"
+    -e 's/android:label="[^"]*"/android:label="Skyways HP 4.62"/' \
+    -e 's/android:versionCode="[0-9]*"/android:versionCode="95"/' \
+    -e 's/android:versionName="[^"]*"/android:versionName="4.62"/' AndroidManifest.xml > "$w/AndroidManifest.xml"
 python3 prepare_assets.py "$w/assets" --phone
 "$bt/aapt2" compile --dir res -o "$w/res.zip"
 "$bt/aapt2" link -I "$api" --manifest "$w/AndroidManifest.xml" --min-sdk-version 24 --target-sdk-version 35 -A "$w/assets" -0 mp3 -0 arsc -o "$w/base.apk" "$w/res.zip"
@@ -23,6 +23,6 @@ javac -source 8 -target 8 -bootclasspath "$api" -d "$w/classes" src/id/sofiaali/
 (cd "$w/dex" && zip -q "$w/base.apk" *.dex)
 "$bt/zipalign" -f -p 4 "$w/base.apk" "$out/base.apk"
 "$bt/aapt2" dump badging "$out/base.apk" > "$w/manifest.txt"
-grep -F "package: name='id.sofiaali.skyways.hp461' versionCode='94' versionName='4.61'" "$w/manifest.txt"
+grep -F "package: name='id.sofiaali.skyways.hp461' versionCode='95' versionName='4.62'" "$w/manifest.txt"
 grep -F "launchable-activity: name='id.sofiaali.games.MainActivity'" "$w/manifest.txt"
 python3 test_asset_routes.py "$out/base.apk"

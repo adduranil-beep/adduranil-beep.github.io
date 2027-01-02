@@ -16,7 +16,7 @@ def prepare(folder):
     a = s.index('<label class="incident-choice">ASET DROPBOX')
     b = s.index('</label>', a) + len('</label>')
     s = s[:a] + '''<div class="incident-choice" style="text-align:left">
-    <strong style="color:#83f6d4;font-size:12px">HP LOKAL · v4.61 · WAKTU 1×</strong>
+    <strong style="color:#83f6d4;font-size:12px">HP LOKAL · v4.62 · WAKTU 1×</strong>
     <small id="phone-assets" role="status" style="display:block;line-height:1.4;color:#d9eafa">Membaca peta lokal…</small>
     <small id="phone-services" style="display:block;line-height:1.4;color:#d9eafa"></small></div>''' + s[b:]
     html.write_text(s)
@@ -95,7 +95,7 @@ def prepare(folder):
     # Phone-only physics and 1x route. Leave the public web game unchanged.
     here=Path(__file__).parent
     perf=folder/'performance.js'
-    perf.write_text(perf.read_text()+'\n'+(here/'local-flight.js').read_text())
+    perf.write_text(perf.read_text()+'\n'+(here/'local-flight.js').read_text()+'\n'+(here/'frames.js').read_text())
     routes=folder/'routes.js'
     edit(routes,'speedup:Math.max(25,Math.round(km/14))','speedup:1')
     edit(routes,'Math.max(0,dt)*r.speedup/1000','Math.max(0,dt)/1000')
