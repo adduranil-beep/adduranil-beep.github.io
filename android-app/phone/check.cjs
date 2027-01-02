@@ -87,8 +87,13 @@ console.log('Phone scheduling and staged terrain OK',n);
 
 assert.ok(flight.includes('R.advance(r,s.gs,dt)')&&!flight.includes('r.speedup'));
 assert.ok(!flight.includes('waktu dipercepat'));
-for(const name of ['weather','radar','elevation','navigation','airport-layout','flight']){
+for(const name of ['elevation','navigation','airport-layout','flight']){
  assert.ok(!/\bfetch\s*\(/.test(src(name+'.js')),name+' cannot fetch remote data');
+}
+for(const name of ['weather','radar']){
+ const js=src(name+'.js');
+ assert.ok(js.includes('window.skyHybrid')&&js.includes('fetch('));
+ assert.ok(!js.includes('https://api.open-meteo.com')&&!js.includes('workers.dev'));
 }
 assert.ok(flight.includes('SkyLocal.frameSeconds(t-last,!started||paused||document.hidden)'));
 assert.equal(local.frameSeconds(10000,true),0);
@@ -156,3 +161,50 @@ console.log('Real-time distance, wind and climb checks',Object.keys(perf.rows).l
  }
  console.log('Local assets OK',entries.length);
 })().catch(e=>{console.error(e);process.exitCode=1});
+
+// Inject deterministic snapshots into the packaged modules. Never contact a
+// provider from these tests. Exercise expiry, loss and restoration of signal.
+async function testDataMode(hybrid){
+ let now=Date.now(),connected=true;
+ const requests=[],nodes={},listeners={};
+ const mock=()=>new Proxy(()=>{},{get:()=>mock()});
+ const node=id=>nodes[id]??=( {dataset:{},classList:{toggle(){}},addEventListener(k,f){this[k]=f},
+  setAttribute(){},replaceChildren(){},append(){},getContext:mock,getBoundingClientRect:()=>({width:240,height:240})} );
+ const window={skyHybrid:hybrid,addEventListener(k,f){listeners[k]=f}};
+ const sim={window,performance:{now:()=>now},devicePixelRatio:1,AbortController,setTimeout,clearTimeout,
+  Date:class extends Date{static now(){return now}},setInterval(){},document:{getElementById:node,addEventListener(){},
+  querySelectorAll:()=>[],createElement:()=>node(Math.random())},
+  async fetch(url){
+   requests.push(url);
+   if(!connected)throw Error('Offline');
+   const body=url.includes('metar-live')?[{icaoId:'WIII',obsTime:now/1000,temp:29,cover:'SCT',wdir:45,wspd:7,visib:'6+'}]:
+    url.includes('traffic-live')?{now,ac:[{flight:'GIA123',t:'A320',hex:'abcdef',lat:-6.15,lon:106.65,seen_pos:3}]}:
+    {timezone:'Asia/Jakarta',current:{time:now/1000,weather_code:2,wind_speed_10m:8}};
+   return {ok:true,status:200,json:async()=>body,text:async()=>JSON.stringify(body)};
+  }};
+ for(const file of ['weather.js','radar.js'])vm.runInNewContext(src(file),sim);
+ const W=window.SkyWeather,R=window.SkyRadar,point={lat:-6.13,lon:106.65,icao:'WIII',key:'airport:WIII',started:true,heading:0};
+ W.init({location:()=>point,started:()=>true,apply(){}});R.init();
+ const settle=()=>new Promise(resolve=>setImmediate(resolve));
+ if(!hybrid){
+  W.manual('scattered');W.live();node('radar-live').click();R.toggle(true);R.tick(now,point);
+  await settle();assert.equal(requests.length,0);assert.equal(W.mode,'scattered');assert.equal(R.status().mode,'sim');return;
+ }
+ await W.request(point);assert.equal(W.status,'live');assert.equal(W.current.source,'METAR');
+ assert.deepEqual(requests,['/flight/weather-live?lat=-6.13&lon=106.65','/flight/metar-live?icao=WIII']);
+ R.toggle(true);R.tick(now,point);await settle();R.tick(++now,point);
+ assert.equal(requests[2],'/flight/traffic-live?lat=-6.13&lon=106.65');
+ assert.equal(R.report(point).count,1);assert.equal(R.report(point).sim,false);
+ connected=false;now+=2*3600000;
+ await W.request(point);R.tick(now,point);await settle();R.tick(++now,point);
+ assert.equal(W.status,'offline');assert.equal(R.report(point).sim,true);
+ assert.match(node('radar-state').textContent,/^SIM/);
+ connected=true;now+=31000;point.icao='';point.key='area';
+ await W.request(point);assert.equal(W.current.source,'model');
+ now+=191000;R.tick(now,point);await settle();R.tick(++now,point);
+ assert.equal(R.report(point).sim,false);
+ W.manual('rain');R.toggle(false);const before=requests.length;
+ now+=360000;await W.request(point);R.tick(now,point);assert.equal(requests.length,before);
+ console.log('Hybrid fixtures OK: METAR, model, ADS-B, SIM fallback, recovery and offline isolation');
+}
+testDataMode(false).then(()=>testDataMode(true)).catch(e=>{console.error(e);process.exitCode=1});

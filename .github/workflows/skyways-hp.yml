@@ -1,8 +1,8 @@
-name: Skyways HP offline
+name: Skyways HP hybrid
 on:
   workflow_dispatch:
   push:
-    branches: [nil/hdr-realism-hp463]
+    branches: [nil/hdr-realism-hp464]
 permissions:
   contents: read
 jobs:
@@ -75,6 +75,12 @@ jobs:
     runs-on: ubuntu-24.04
     needs: build
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [offline, hybrid]
+    env:
+      SKYWAYS_MODE: ${{ matrix.mode }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v5
@@ -86,5 +92,5 @@ jobs:
       - uses: actions/upload-artifact@v5
         if: always()
         with:
-          name: HP-Android-screen
+          name: HP-Android-screen-${{ matrix.mode }}
           path: ${{ runner.temp }}/screen-*.png
