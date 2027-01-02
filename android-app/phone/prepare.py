@@ -16,7 +16,7 @@ def prepare(folder):
     a = s.index('<label class="incident-choice">ASET DROPBOX')
     b = s.index('</label>', a) + len('</label>')
     s = s[:a] + '''<div class="incident-choice" style="text-align:left">
-    <strong style="color:#83f6d4;font-size:12px">HP LOKAL · v4.66 · WAKTU 1×</strong>
+    <strong style="color:#83f6d4;font-size:12px">HP LOKAL · v4.67 · WAKTU 1×</strong>
     <small id="phone-assets" role="status" style="display:block;line-height:1.4;color:#d9eafa">Membaca peta lokal…</small>
     <small id="phone-services" style="display:block;line-height:1.4;color:#d9eafa"></small></div>''' + s[b:]
     html.write_text(s)
@@ -46,6 +46,9 @@ def prepare(folder):
     #nav-weather-bar{display:none}''')
     edit(html,"if(!window.skyHybrid){", "document.body.classList.toggle('nav-online',window.skyHybrid);if(!window.skyHybrid){")
     engine = folder/'flight.js'
+    edit(engine,'SkySystems.configure({refreshWeather:', '''SkySystems.configure({
+      setBelts:()=>{if(!panelState.flags.seatbelt)SkyPanels.toggle(panelState,'seatbelt')},
+      refreshWeather:''')
     src = engine.read_text()
     i = src.index("window.SkyUltra.bind($('pro-atlas-files')")
     j = src.index("reset('takeoff');initSelectors()",i)

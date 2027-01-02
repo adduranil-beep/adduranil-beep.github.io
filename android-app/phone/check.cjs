@@ -269,4 +269,67 @@ async function testDataMode(hybrid){
  now+=360000;await W.request(point);R.tick(now,point);assert.equal(requests.length,before);
  console.log('Hybrid fixtures OK: METAR, model, ADS-B, SIM fallback, recovery and offline isolation');
 }
-testDataMode(false).then(()=>testDataMode(true)).catch(e=>{console.error(e);process.exitCode=1});
+// Execute the real cabin queue offline with a deterministic clock and speech sink.
+async function checkCaptain(){
+ // The weather reminder must not play the landing-only crew command.
+ const source=src('audio.js'),start=source.indexOf(' async function clip(name,id){');
+ const clip=vm.runInNewContext('('+source.slice(start,source.indexOf(' // Pause after a clip',start))+')',
+  {clipCache:new Map([['cabin/seats',{length:6.2}],['cabin-id/seats',{length:8.5}]])});
+ assert.equal((await clip('cabin','weatherSeats')).length,4.16);
+ assert.equal((await clip('cabin-id','weatherSeats')).length,5.80);
+ assert.equal((await clip('cabin-id','seats')).length,8.5);
+
+ let t=0,tts=true,belts=0,chimes=0,held=null;
+ const nodes={},lines=[],clips=[];
+ const el=()=>({children:[],classList:{toggle(){}},append(){},prepend(){},replaceChildren(){},setAttribute(){},
+  addEventListener(k,f){this[k]=f}});
+ const node=k=>nodes[k]??=el();
+ const audio={status:()=>({active:true,enabled:true,volume:1,context:'running'}),
+  stopVoice(){},cabinChime(){chimes++},async say(ids,pack){clips.push(pack+'/'+ids.join(','));return true},
+  async speak(line,lang,role){if(role==='cabin')lines.push({line,lang});return held||tts}};
+ const c={window:{addEventListener(){}},SkyAudio:audio,performance:{now:()=>t},
+  setTimeout:f=>queueMicrotask(f),document:{getElementById:node,createElement:el,querySelectorAll:()=>[],addEventListener(){}}};
+ vm.runInNewContext(src('systems.js'),c);
+ const S=c.window.SkySystems;
+ S.init();S.configure({setBelts:()=>belts++});
+ const s={active:true,ground:false,mission:'free',pilotName:'Raka Putra',altitude:16000,
+  weather:{mode:'clear',data:{kind:'none',code:0}}};
+ const tick=async ms=>{t+=ms;S.update(s);await new Promise(resolve=>setImmediate(resolve))};
+ const wx=(kind,code)=>s.weather={mode:kind,data:{kind,code}};
+ await tick(0);await tick(12500);
+ assert.match(lines[0].line,/Kapten Raka Putra/);
+ assert.match(lines[1].line,/Captain Raka Putra/);
+ wx('rain',63);await tick(1);await tick(2100);
+ assert.equal(belts,1);assert.equal(lines[2].lang,'id');
+ assert.match(lines[2].line,/Kapten Raka Putra.*hujan.*kembali ke tempat duduk.*sabuk pengaman/);
+ assert.match(lines[3].line,/captain, Raka Putra.*rain.*return to your seats.*seat belts/);
+ assert.ok(lines.every(x=>x.line.length<420));
+ await tick(40000);assert.equal(belts,1);
+ wx('storm',95);await tick(10);await tick(2100);assert.equal(belts,2);
+ assert.match(lines.at(-2).line,/badai petir/);
+ wx('none',0);await tick(1);await tick(60100);
+ s.weather={mode:'live',distance:1,data:{source:'model',time:Date.now()-3600000,kind:'rain',code:63}};
+ await tick(10);await tick(3000);assert.equal(belts,2);
+ s.weather.data.time=Date.now();s.weather.distance=200;await tick(5000);assert.equal(belts,2);
+ s.weather.distance=2;await tick(5);await tick(2100);assert.equal(belts,3);
+ S.reset();s.ground=true;await tick(100);await tick(3500);assert.equal(belts,3);
+ S.reset();s.ground=false;s.incident='turbulensi CB';await tick(100);await tick(1000);
+ assert.equal(belts,4);assert.match(lines.at(-2).line,/turbulensi/);
+ s.incident=null;S.reset();wx('snow',73);tts=false;
+ await tick(10);await tick(2400);
+ assert.equal(belts,5);assert.ok(clips.includes('atc-id/snow')&&clips.includes('cabin-id/weatherSeats')&&clips.includes('cabin/weatherSeats'));
+ assert.ok(S.status().heard.some(x=>x.line.includes('Kapten Raka Putra')&&x.line.includes('salju')));
+ for(const id of ['cabin-enable','radio-enable','radio-auto']){
+  S.reset();node(id).click();await tick(10);await tick(3000);node(id).click();
+  assert.equal(belts,5);
+ }
+ S.reset();s.active=false;await tick(100);await tick(3000);assert.equal(belts,5);
+ s.active=true;tts=true;let release;held=new Promise(resolve=>release=resolve);
+ await tick(1);await tick(3000);assert.equal(belts,5,'Wait for radio before PA');
+ s.ground=true;release(true);held=null;await tick(50);await tick(3000);
+ assert.equal(belts,5,'No obsolete weather PA after touchdown');
+ assert.ok(chimes>=6);
+ assert.ok(flight.includes("if(!panelState.flags.seatbelt)SkyPanels.toggle(panelState,'seatbelt')"));
+ console.log('Captain PA OK: name, ID/EN, rain, escalation, LIVE validity, CB, ground, switches and fallback');
+}
+testDataMode(false).then(()=>testDataMode(true)).then(checkCaptain).catch(e=>{console.error(e);process.exitCode=1});

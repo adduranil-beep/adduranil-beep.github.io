@@ -2,7 +2,7 @@ name: Skyways HP hybrid
 on:
   workflow_dispatch:
   push:
-    branches: [nil/skyways-nav-traffic466]
+    branches: [nil/skyways-captain467]
 permissions:
   contents: read
 jobs:
