@@ -2,6 +2,7 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
 (async()=>{
  const browser=await chromium.launch({channel:'chrome',headless:true,args:['--no-sandbox','--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  try{
+  const proRain=process.env.SKYWAYS_PROFILE==='pro-rain';
   const root='http://127.0.0.1:8777/',errors=[],blocked=[];
   const p=await browser.newPage({isMobile:true,hasTouch:true,viewport:{width:844,height:390}});
   await p.route('**/*',r=>{
@@ -17,27 +18,29 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
   assert.match(await p.locator('#phone-services').textContent(),/Tanpa internet/);
   assert.equal(await p.evaluate(()=>SkyRadar.status().mode),'sim');
   assert.equal(await p.evaluate(()=>SkyWeather.mode),'scattered');
-  await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-menu.png',timeout:120000});
+  if(!proRain)await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-menu.png',timeout:120000});
   await p.locator('#pilot-name').fill('Test');
   await p.locator('[data-mission="free"]').evaluate(el=>el.click());
   await p.waitForFunction(()=>document.querySelector('#overlay').hidden&&Number(document.querySelector('#metric-alt').textContent.replace(/\D/g,''))>300,undefined,{timeout:45000});
   await p.locator('#view').evaluate(el=>el.click());
-  await p.waitForTimeout(1500);
-  await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-flight.png',timeout:120000});
+  if(!proRain){
+   await p.waitForTimeout(1500);
+   await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-flight.png',timeout:120000});
+  }
   const view=()=>p.locator('#view').evaluate(el=>el.click());
   await view();await view();
   await p.waitForFunction(()=>document.querySelector('#weatherfx').dataset.nadir==='atlas',undefined,{timeout:45000});
-  await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-photo.png',timeout:120000});
+  if(!proRain)await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-photo.png',timeout:120000});
   await p.locator('#camera-photo').evaluate(el=>el.click());
   await p.waitForFunction(()=>!document.querySelector('#weatherfx').dataset.nadir);
-  // Keep PRO for the exterior and atlas. Exercise the phone's low-cost
-  // preset for wet-weather and dusk on this software-only renderer.
-  await p.locator('#graphics-quality').evaluate(el=>{
+  // The PRO run must exercise the default preset, including after leaving CITRA.
+  if(!proRain)await p.locator('#graphics-quality').evaluate(el=>{
    el.value='auto';el.dispatchEvent(new Event('change',{bubbles:true}));
   });
-  assert.equal(await p.locator('#graphics-quality').inputValue(),'auto');
+  const quality=proRain?'pro':'auto';
+  assert.equal(await p.locator('#graphics-quality').inputValue(),quality);
   await view();
-  console.log('Offline atlas to 3D OK. Capturing cockpit in RINGAN.');
+  console.log('Offline atlas to 3D OK. Testing rain',quality);
   await p.evaluate(()=>SkyWeather.manual('rain'));
   // A fixed delay can expire before SwiftShader has painted the new view.
   const painted=async(camera,weather)=>{
@@ -46,11 +49,35 @@ const {chromium}=require('playwright'),assert=require('node:assert/strict');
    assert.ok(await p.locator('#err').isHidden(),await p.locator('#err').textContent());
   };
   await painted('0','rain');
-  console.log('Rain active, cockpit rendered');
-  await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-cockpit.png',timeout:120000});
-  await view();await p.evaluate(()=>SkyWeather.manual('evening'));
-  await painted('1','evening');
-  await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-sunset.png',timeout:120000});
+  // Read two distinct, nonempty weather layers. A changed label alone
+  // cannot demonstrate that rain was drawn or that frames still advance.
+  const rainFrame=()=>p.evaluate(()=>{
+   const fx=document.querySelector('#weatherfx');
+   const pixels=fx.getContext('2d').getImageData(0,0,fx.width,fx.height).data;
+   let ink=0,stamp=0;
+   for(let i=3;i<pixels.length;i+=4)if(pixels[i]){
+    ink++;stamp=(Math.imul(stamp,31)+i+pixels[i])>>>0;
+   }
+   return {ink,stamp,kind:SkyWeather.current.kind,pro:SkyProUltra.highResolution()};
+  });
+  const before=await rainFrame();
+  console.log('First weather frame',before);
+  await painted('0','rain');
+  const after=await rainFrame();
+  console.log('Second weather frame',after);
+  for(const sample of [before,after]){
+   assert.equal(sample.kind,'rain');
+   assert.equal(sample.pro,proRain);
+   assert.ok(sample.ink>100);
+  }
+  assert.notEqual(before.stamp,after.stamp);
+  assert.ok(await p.locator('#cockpit').isVisible());
+  await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-cockpit-'+quality+'.png',timeout:120000});
+  if(!proRain){
+   await view();await p.evaluate(()=>SkyWeather.manual('evening'));
+   await painted('1','evening');
+   await p.screenshot({path:process.env.RUNNER_TEMP+'/hp-sunset.png',timeout:120000});
+  }
   assert.deepEqual(errors,[]);assert.deepEqual(blocked,[]);
   console.log('PASS local flight, simulated weather and radar, no external requests');
  }finally{await browser.close()}
